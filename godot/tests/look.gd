@@ -13,8 +13,8 @@ func _ready() -> void:
 	main.quiet = true
 	add_child(main)
 	p = main.player
-	main.settings.quality = 0
-	main.settings.scale = 0.7
+	main.settings.quality = 1
+	main.settings.scale = 1.0
 	main._apply()
 	seed(4)
 	await _wait(6)
@@ -84,7 +84,14 @@ func raid() -> void:
 	main.profile.examine("scope4")
 	for id: String in ["dot", "brake", "vgrip", "scope4", "plate3", "field"]:
 		main.profile.examine(id)
-	await _wait(30)
+	await _wait(6)
+	# What is left on screen once nothing has changed for a while.
+	p.mag = 30
+	for part: String in main.hud._up:
+		main.hud._up[part] = 0.0
+		main.hud._shown[part] = 0.0
+	await _shot("raid_quiet")
+	await _wait(24)
 	main.open_bag(null)
 	await _wait(6)
 	await _shot("raid_bag")
@@ -215,3 +222,39 @@ func chart() -> void:
 	main.chart.visible = true
 	await _wait(10)
 	await _shot("chart")
+
+## Everyone you can meet, side by side, by day.
+func people() -> void:
+	_begin(_kit("kr5"))
+	p.bot = { ready = true }
+	p.set_physics_process(false)
+	for e: Enemy in main.enemies:
+		e.queue_free()
+	main.enemies.clear()
+	main.hud.visible = false
+	p.camera.get_children().map(func(c: Node) -> void: if c is Node3D: c.visible = false)
+	var from := Vector3(-46, 0, 19)
+	p.global_position = from
+	p._was = from
+	p.yaw = -PI / 2
+	p.pitch = -0.08
+	var all := [["scav", "", ""], ["scav", "", ""], ["scav", "vest2", "cap2"], ["scav", "", ""], ["deserter", "plate3", "helm3"], ["guard", "heavy4", "helm4"],
+		["rival", "fort5", "helm4"], ["crew", "vest2", ""], ["boss", "plate3", ""], ["butcher", "", ""], ["vesna", "vest2", "helm3"], ["heron", "", ""], ["harbor", "", ""]]
+	for i in all.size():
+		var e := Enemy.new()
+		var row := i / 5
+		var at := from + Vector3(2.7, 0, (i % 5 - 2.0) * 0.85)
+		e.setup(main, { kind = all[i][0], route = [at, at + Vector3.LEFT] })
+		e.body.armor = all[i][1]
+		e.body.helmet = all[i][2]
+		add_child(e)
+		e._facing = PI / 2 + 0.35
+		e.calm = true
+		await _wait(4)
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+		if i % 5 == 4 or i == all.size() - 1:
+			await _wait(4)
+			await _shot("people_%d" % row)
+			for c in get_children():
+				if c is Enemy:
+					c.free()

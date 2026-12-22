@@ -96,7 +96,7 @@ func puff(at: Vector3, speed: Vector3, from: float, to: float, color: Color, lif
 	if _puffs.size() < PUFFS:
 		_puffs.append({ at = at, speed = speed, from = from, to = to, color = color, life = life, full = life })
 
-func tracer(from: Vector3, to: Vector3, color := Color(1.0, 0.8, 0.5, 0.7)) -> void:
+func tracer(from: Vector3, to: Vector3, color := Color(1.0, 0.8, 0.55, 0.25)) -> void:
 	if _lines.size() < LINES and from.distance_to(to) > 2.0:
 		_lines.append({ from = from, to = to, along = 0.0, color = color })
 
@@ -116,7 +116,7 @@ func impact(at: Vector3, normal: Vector3, kind: String) -> void:
 	for i in 7:
 		var d := (normal + Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * 0.7) * randf_range(1.2, 3.6)
 		var spark := kind == "metal" and i < 5
-		_bit(at, d * (1.8 if spark else 1.0), Vector3.ONE * randf_range(0.012, 0.035), Color(2.2, 1.4, 0.6) if spark else dust, randf_range(0.25, 0.7))
+		_bit(at, d * (1.8 if spark else 1.0), Vector3.ONE * randf_range(0.012, 0.035), Color(1.6, 1.0, 0.45) if spark else dust, randf_range(0.25, 0.7))
 	dust.a = 0.42
 	puff(at + normal * 0.08, normal * 0.9 + Vector3.UP * 0.25, 0.12, 0.75, dust, 0.7)
 	var up := Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT
@@ -127,8 +127,8 @@ func impact(at: Vector3, normal: Vector3, kind: String) -> void:
 
 func blood(at: Vector3, along: Vector3) -> void:
 	for i in 8:
-		_bit(at, (along + Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)) * 0.6) * randf_range(0.8, 2.6), Vector3.ONE * randf_range(0.015, 0.035), Color(0.24, 0.035, 0.03), randf_range(0.3, 0.7))
-	puff(at, along * 0.8, 0.12, 0.45, Color(0.27, 0.05, 0.04, 0.5), 0.35)
+		_bit(at, (along + Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)) * 0.6) * randf_range(0.8, 2.6), Vector3.ONE * randf_range(0.015, 0.035), Color(0.16, 0.025, 0.02), randf_range(0.3, 0.7))
+	puff(at, along * 0.8, 0.12, 0.45, Color(0.19, 0.035, 0.03, 0.55), 0.35)
 
 ## Takes a gun or magazine and lets it tumble to the ground, where it ends up on its side.
 func drop(node: Node3D, speed: Vector3) -> void:
@@ -196,7 +196,7 @@ func blast(at: Vector3) -> void:
 	puff(at, Vector3.UP, 0.8, 3.0, Color(1.0, 0.75, 0.4, 0.9), 0.14)
 
 func drip(at: Vector3) -> void:
-	_bit(at, Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), Vector3.ONE * 0.025, Color(0.24, 0.035, 0.03), 4.0)
+	_bit(at, Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), Vector3.ONE * 0.025, Color(0.16, 0.025, 0.02), 4.0)
 
 ## A round caught by armor: dust and fibres, no blood.
 func caught(at: Vector3, along: Vector3) -> void:
@@ -227,10 +227,10 @@ func rain(much: float) -> void:
 	_drops.visible = much > 0.0
 	_drops.multimesh.visible_instance_count = int(900 * much) if much > 0.0 else 0
 
-## Rain stays outside: `roofs` is a plan of the map with everything covered in white.
-func shelter(roofs: Texture2D, half: Vector2) -> void:
+## Rain stays outside: `plan` has the height of every roof in green.
+func shelter(plan: Texture2D, half: Vector2) -> void:
 	if _drops != null:
-		_drops.material_override.set_shader_parameter("roofs", roofs)
+		_drops.material_override.set_shader_parameter("plan", plan)
 		_drops.material_override.set_shader_parameter("half_map", half)
 
 func clear() -> void:
@@ -250,7 +250,7 @@ func _process(dt: float) -> void:
 	_smoke_wait -= dt
 	if _smoke_wait < 0.0 and not _smoke_at.is_empty():
 		_smoke_wait = 0.16 / _smoke_at.size()
-		puff(_smoke_at.pick_random() + Vector3(randf_range(-0.1, 0.1), 0.15, randf_range(-0.1, 0.1)), Vector3(0.5, 1.15, 0.12), 0.3, 2.6, Color(0.30, 0.48, 0.24, 0.42), 3.6)
+		puff(_smoke_at.pick_random() + Vector3(randf_range(-0.1, 0.1), 0.15, randf_range(-0.1, 0.1)), Vector3(0.5, 1.15, 0.12), 0.3, 2.6, Color(0.33, 0.4, 0.29, 0.42), 3.6)
 	for i in range(_bits.size() - 1, -1, -1):
 		var b := _bits[i]
 		b.life -= dt

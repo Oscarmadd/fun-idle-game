@@ -28,11 +28,11 @@ const BLEED_CHANCE := 0.3
 const BLEED := 0.9
 
 const PLAYER := {
-	walk = 3.9, run = 6.4, sneak = 1.9, aiming = 0.6,
+	walk = 3.6, run = 5.9, sneak = 1.7, aiming = 0.6,
 	stamina = 9.0, rest = 7.0, heal = 130.0, heal_time = 3.2, bandage = 15.0, swap = 0.55,
 	## Share of a round's damage you take, so one bad second doesn't end a raid.
-	toughness = 1.1,
-	jump = 3.6,
+	toughness = 1.15,
+	jump = 3.3,
 }
 ## How far each kind of step can be heard.
 const NOISE := { walk = 7.0, run = 15.0, sneak = 1.5 }

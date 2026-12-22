@@ -35,6 +35,8 @@ func _ready() -> void:
 	_slider(left, "Mouse speed", "sensitivity", 0.2, 4.0, 0.05, func(v: float) -> String: return "%.2f" % v)
 	_slider(left, "Field of view", "fov", 60.0, 100.0, 1.0, func(v: float) -> String: return "%d" % roundi(v))
 	_slider(left, "Volume", "volume", 0.0, 1.0, 0.05, func(v: float) -> String: return "%d%%" % roundi(v * 100))
+	_choice(left, "On screen", "display", ["Only what you need", "Everything, always"])
+	_choice(left, "Frame counter", "frames", ["Shown", "Hidden"])
 	_choice(left, "Frame limit", "limit", ["None", "Match the screen"])
 	_choice(left, "Window", "window", ["Full screen", "Windowed"])
 	var right := Ui.column(columns, 12)

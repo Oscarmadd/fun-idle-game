@@ -1,35 +1,140 @@
 class_name Looks
 ## Shared materials. One shader paints nearly everything, so there is little to switch between.
 
+## The surfaces in textures/surfaces.png, from top to bottom.
+enum { PAINT, PLASTER, BRICK, STEEL, PLANKS, CLOTH, DIRT, TURF, PAVING, SHEET, BARK, GUNMETAL, SKIN }
+
+## Metres of wall that one square of texture covers.
+const TILE := 1.6
+
+const _LIGHT := "
+uniform sampler2D plan : filter_linear, repeat_disable;
+uniform vec2 half_map = vec2(1000.0);
+uniform float wet = 0.0;
+// How much of the sky reaches a spot: 1 outdoors, and less the farther you are from a door or a window.
+float sky_at(vec3 at) {
+	vec2 spot = at.xz / half_map * 0.5 + 0.5;
+	if (spot.x < 0.0 || spot.y < 0.0 || spot.x > 1.0 || spot.y > 1.0) { return 1.0; }
+	vec2 here = textureLod(plan, spot, 0.0).rg;
+	return at.y > here.g * 12.0 ? 1.0 : here.r;
+}
+"
+
 const GRUNGE := "
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
+uniform sampler2DArray surfaces : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float grime = 1.0;
-uniform float rough = 0.92;
 uniform float rim = 0.0;
 uniform float heat = 0.0;
+uniform float tile = 1.6;
 varying vec3 world;
-varying vec3 face;
+varying vec3 facing;
+varying flat int stuff;
+" + _LIGHT + "
+const vec4 UNDER[13] = vec4[13](vec4(0.12, 0.11, 0.1, 0.35), vec4(0.15, 0.13, 0.115, 0.8), vec4(0.17, 0.165, 0.155, 0.9), vec4(0.115, 0.06, 0.035, 0.9),
+	vec4(0.16, 0.15, 0.14, 0.5), vec4(0.06, 0.055, 0.045, 0.45), vec4(0.17, 0.16, 0.145, 0.5), vec4(0.1, 0.095, 0.05, 0.3), vec4(0.1, 0.1, 0.098, 0.2),
+	vec4(0.115, 0.06, 0.035, 0.9), vec4(0.1, 0.11, 0.08, 0.4), vec4(0.05, 0.045, 0.04, 0.35), vec4(0.1, 0.07, 0.055, 0.2));
+// How far each one is spread out
+const float SCALE[13] = float[13](1.3, 1.9, 1.0, 1.4, 1.0, 0.5, 1.0, 1.0, 1.7, 1.2, 0.7, 0.4, 0.3);
+// Roughness, shine, and how deep the bumps look
+const vec3 FEEL[13] = vec3[13](vec3(0.7, 0.35, 0.7), vec3(0.95, 0.15, 0.55), vec3(0.95, 0.15, 0.9), vec3(0.62, 0.4, 0.55), vec3(0.88, 0.2, 1.0), vec3(0.98, 0.1, 0.8),
+	vec3(1.0, 0.1, 1.0), vec3(1.0, 0.05, 1.0), vec3(0.93, 0.2, 0.9), vec3(0.6, 0.5, 1.0), vec3(1.0, 0.1, 1.0), vec3(0.42, 0.75, 0.6), vec3(0.72, 0.3, 0.6));
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	face = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	facing = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	stuff = int(UV2.x + 0.5);
+	UV /= tile * SCALE[stuff];
 }
 void fragment() {
-	vec3 a = abs(face);
-	vec2 uv = a.y > a.x && a.y > a.z ? world.xz : (a.x > a.z ? world.zy : world.xy);
-	float big = texture(noise, uv * 0.11).r;
-	float small = texture(noise, uv * 0.9 + 0.37).r;
-	float streak = a.y > 0.6 ? big : texture(noise, vec2(uv.x * 0.7, uv.y * 0.06)).r;
-	float fine = texture(noise, uv * 3.7 + 0.11).r;
-	float dirt = mix(1.0, (0.76 + big * 0.14 + small * 0.2 + fine * 0.16) * (0.9 + streak * 0.2), grime);
-	float low = mix(1.0, smoothstep(-0.5, 1.6, world.y) * 0.4 + 0.62, grime * step(a.y, 0.6));
+	vec4 t = texture(surfaces, vec3(UV, float(stuff)));
+	vec3 base = pow(COLOR.rgb, vec3(1.75)) * 1.05;
+	base = mix(base, vec3(dot(base, vec3(0.3, 0.55, 0.15))), 0.42);
+	vec4 under = UNDER[stuff];
+	vec2 flat_uv = abs(facing.y) > 0.6 ? world.xz : vec2(world.x + world.z, world.y);
+	float big = grime > 0.0 ? texture(noise, flat_uv * 0.075).r : 0.5;
+	// Some spots are far more worn than others.
+	float worn = grime > 0.0 && stuff != 2 ? smoothstep(0.42, 0.62, big) * 0.9 + 0.08 : 1.0;
+	base = mix(base, under.rgb, t.a * under.a * worn);
+	vec3 feel = FEEL[stuff];
+	float up = facing.y;
+	float sky = up > 0.5 && world.y > 2.5 ? 1.0 : sky_at(world + facing * 0.4);
+	if (grime > 0.0) {
+		float damp = abs(up) > 0.6 ? 0.0 : 1.0 - smoothstep(0.0, 0.5 + big * 0.9, world.y);
+		base *= mix(1.0, (0.6 + big * 0.62) * (1.0 - damp * 0.42), grime);
+		float pool = wet * smoothstep(0.5, 0.62, big) * step(0.9, up) * smoothstep(0.75, 1.0, sky);
+		base *= 1.0 - wet * 0.35 * smoothstep(0.6, 1.0, sky) - pool * 0.4;
+		feel = mix(feel, vec3(0.12, 0.6, 0.05), pool);
+		feel.x -= wet * 0.25 * smoothstep(0.6, 1.0, sky);
+		EMISSION = vec3(0.3, 0.33, 0.35) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * pool * 0.55;
+	}
 	// A light edge keeps people from melting into the background.
-	EMISSION = COLOR.rgb * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	EMISSION += vec3(0.9, 0.85, 0.75) * heat;
-	ALBEDO = pow(COLOR.rgb, vec3(1.9)) * 1.25 * dirt * low;
-	ROUGHNESS = rough;
-	SPECULAR = 0.25;
+	EMISSION += base * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * sky + vec3(0.9, 0.85, 0.75) * heat;
+	ALBEDO = base * t.r * 2.0;
+	NORMAL_MAP = vec3(t.gb, 1.0);
+	NORMAL_MAP_DEPTH = feel.z;
+	ROUGHNESS = feel.x;
+	SPECULAR = feel.y;
+	AO = mix(0.34, 1.0, sky) * (up < -0.6 ? 0.6 : 1.0);
+}"
+
+## Open ground: bare dirt where people walk, and dead grass and needles everywhere else.
+const GROUND := "
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+uniform sampler2DArray surfaces : repeat_enable, filter_linear_mipmap;
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+varying vec3 world;
+" + _LIGHT + "
+void vertex() {
+	world = VERTEX;
+	TANGENT = vec3(1.0, 0.0, 0.0);
+	BINORMAL = vec3(0.0, 0.0, 1.0);
+}
+void fragment() {
+	float big = texture(noise, world.xz * 0.045).r;
+	float mid = texture(noise, world.xz * 0.21 + 0.4).r;
+	vec4 a = texture(surfaces, vec3(world.xz / 1.9, 6.0));
+	vec4 b = texture(surfaces, vec3(world.zx / 2.3, 7.0));
+	float grass = smoothstep(0.35, 0.65, COLOR.a + (mid - 0.5) * 0.9 + (b.r - a.r) * 0.35);
+	vec4 t = mix(a, b, grass);
+	vec3 base = pow(COLOR.rgb, vec3(1.75)) * 1.7 * mix(vec3(1.0, 0.95, 0.9), vec3(1.0), grass);
+	base = mix(base, vec3(dot(base, vec3(0.3, 0.55, 0.15))), 0.4) * (0.62 + big * 0.7);
+	float pool = wet * smoothstep(0.56, 0.66, mid) * (1.0 - grass) * step(world.y, 0.02);
+	base *= (1.0 - wet * 0.3) * (1.0 - pool * 0.45);
+	ALBEDO = base * t.r * 2.0;
+	EMISSION = vec3(0.3, 0.33, 0.35) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * pool * 0.55;
+	NORMAL_MAP = vec3(mix(t.g, 0.5, pool), mix(t.b, 0.5, pool), 1.0);
+	NORMAL_MAP_DEPTH = 1.1;
+	ROUGHNESS = mix(1.0, 0.14, pool);
+	SPECULAR = mix(0.08, 0.6, pool);
+	AO = mix(0.25, 1.0, sky_at(world));
+}"
+
+## Boughs, cut out of a picture of one.
+const NEEDLES := "
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
+uniform sampler2D bough : source_color, filter_linear_mipmap;
+uniform sampler2DArray surfaces : repeat_enable, filter_linear_mipmap;
+varying flat float wood;
+void vertex() {
+	vec3 root = MODEL_MATRIX[3].xyz;
+	VERTEX.xz += vec2(sin(TIME * 0.9 + root.x * 0.4 + root.z * 0.3), cos(TIME * 0.7 + root.z * 0.5)) * 0.006 * VERTEX.y * VERTEX.y;
+	wood = step(0.0, UV2.x);
+	VERTEX.y += sin(TIME * 1.9 + root.x + VERTEX.x * 9.0) * 0.004 * UV.x * (1.0 - wood);
+	UV = mix(UV, UV * 7.0, wood);
+}
+void fragment() {
+	vec4 leaf = texture(bough, UV);
+	vec4 bark = texture(surfaces, vec3(UV, 10.0));
+	leaf.rgb = mix(leaf.rgb, vec3(dot(leaf.rgb, vec3(0.33))), 0.35);
+	ALBEDO = mix(leaf.rgb * COLOR.rgb * 1.25, pow(COLOR.rgb, vec3(1.75)) * bark.r * 2.0, wood);
+	ALPHA = max(leaf.a, wood);
+	ALPHA_SCISSOR_THRESHOLD = 0.32;
+	ROUGHNESS = 1.0;
+	BACKLIGHT = vec3(0.05, 0.06, 0.03);
 }"
 
 const LEAVES := "
@@ -44,13 +149,13 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 void fragment() {
-	ALBEDO = pow(COLOR.rgb, vec3(1.9)) * (0.6 + up * 1.4);
+	ALBEDO = pow(COLOR.rgb, vec3(1.8)) * (0.4 + up * 1.7);
 }"
 
 const RAIN := "
 shader_type spatial;
 render_mode unshaded, cull_disabled, world_vertex_coords, shadows_disabled;
-uniform sampler2D roofs : filter_nearest;
+uniform sampler2D plan : filter_nearest;
 uniform vec2 half_map = vec2(100.0);
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -61,7 +166,7 @@ void vertex() {
 	vec3 to = p - CAMERA_POSITION_WORLD;
 	vec3 side = normalize(vec3(to.z, 0.0, -to.x));
 	VERTEX = p + side * local.x + vec3(0.09, 1.0, 0.0) * local.y;
-	bool under = textureLod(roofs, p.xz / half_map * 0.5 + 0.5, 0.0).r > 0.5;
+	bool under = p.y < textureLod(plan, p.xz / half_map * 0.5 + 0.5, 0.0).g * 12.0;
 	if (length(to.xz) < 0.6 || under || p.y < 0.0) { VERTEX = vec3(0.0, -90.0, 0.0); }
 }
 void fragment() {
@@ -76,14 +181,14 @@ uniform float night = 0.0;
 uniform float gloom = 0.0;
 void sky() {
 	float h = max(EYEDIR.y, 0.0);
-	vec3 low = vec3(0.64, 0.64, 0.61);
-	vec3 high = vec3(0.36, 0.42, 0.47);
+	vec3 low = vec3(0.56, 0.575, 0.565);
+	vec3 high = vec3(0.33, 0.37, 0.405);
 	vec3 c = mix(low, high, pow(h, 0.45));
 	vec2 uv = EYEDIR.xz / (h + 0.22);
 	float n = texture(noise, uv * 0.13 + TIME * 0.0012).r * 0.6 + texture(noise, uv * 0.37 - TIME * 0.0018).r * 0.4;
 	c *= mix(1.0, 0.62 + n * 0.75, smoothstep(0.02, 0.3, h));
 	float glow = pow(max(dot(EYEDIR, normalize(vec3(-0.62, 0.42, 0.5))), 0.0), 7.0);
-	vec3 day = mix(c + vec3(0.30, 0.23, 0.14) * glow, c * vec3(0.62, 0.68, 0.72), gloom);
+	vec3 day = mix(c + vec3(0.22, 0.19, 0.13) * glow, c * vec3(0.62, 0.68, 0.72), gloom);
 	vec3 dark = c * vec3(0.07, 0.095, 0.14) * (1.0 - gloom * 0.45) + vec3(0.16, 0.2, 0.28) * pow(max(dot(EYEDIR, normalize(vec3(-0.62, 0.42, 0.5))), 0.0), 60.0) * (1.0 - gloom);
 	COLOR = mix(day, dark, night);
 }"
@@ -106,6 +211,41 @@ static func setup() -> void:
 	noise.noise = f
 
 static var _shaders := {}
+static var _surfaces: Texture2DArray
+
+## Every surface in one stack, so nothing has to switch textures.
+static func surfaces() -> Texture2DArray:
+	if _surfaces == null:
+		var strip: Image = (load("res://textures/surfaces.png") as Texture2D).get_image()
+		if strip.is_compressed():
+			strip.decompress()
+		strip.convert(Image.FORMAT_RGBA8)
+		var side := strip.get_width()
+		var all: Array[Image] = []
+		for i in strip.get_height() / side:
+			var one := strip.get_region(Rect2i(0, i * side, side, side))
+			one.generate_mipmaps()
+			all.append(one)
+		_surfaces = Texture2DArray.new()
+		_surfaces.create_from_images(all)
+	return _surfaces
+
+## Changes something on every material at once: the plan of the map, or how wet it is.
+static func tell(what: String, value: Variant) -> void:
+	_told[what] = value
+	for m: Material in _made.values():
+		if m is ShaderMaterial:
+			m.set_shader_parameter(what, value)
+
+static var _told := {}
+
+static func _keep(key: String, m: ShaderMaterial) -> ShaderMaterial:
+	m.set_shader_parameter("noise", noise)
+	m.set_shader_parameter("surfaces", surfaces())
+	for what: String in _told:
+		m.set_shader_parameter(what, _told[what])
+	_made[key] = m
+	return m
 
 ## Materials with the same code share one shader, so the graphics card prepares it only once.
 static func from_code(code: String) -> ShaderMaterial:
@@ -116,17 +256,26 @@ static func from_code(code: String) -> ShaderMaterial:
 	m.shader = _shaders[code]
 	return m
 
-static func grunge(grime := 1.0, rough := 0.92, rim := 0.0) -> ShaderMaterial:
+## `grime` is for the world: stains, damp and puddles. `tile` shrinks the texture for small things.
+static func grunge(grime := 1.0, rim := 0.0, tile := TILE) -> ShaderMaterial:
 	setup()
-	var key := "%s/%s/%s" % [grime, rough, rim]
+	var key := "%s/%s/%s" % [grime, rim, tile]
 	if not _made.has(key):
-		var m := from_code(GRUNGE)
-		m.set_shader_parameter("noise", noise)
+		var m := _keep(key, from_code(GRUNGE))
 		m.set_shader_parameter("grime", grime)
-		m.set_shader_parameter("rough", rough)
 		m.set_shader_parameter("rim", rim)
-		_made[key] = m
+		m.set_shader_parameter("tile", tile)
 	return _made[key]
+
+static func ground() -> ShaderMaterial:
+	setup()
+	return _made.ground if _made.has("ground") else _keep("ground", from_code(GROUND))
+
+static func needles() -> ShaderMaterial:
+	setup()
+	if not _made.has("needles"):
+		_keep("needles", from_code(NEEDLES)).set_shader_parameter("bough", load("res://textures/branch.png"))
+	return _made.needles
 
 static func leaves() -> ShaderMaterial:
 	if not _made.has("leaves"):

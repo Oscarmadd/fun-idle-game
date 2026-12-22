@@ -37,10 +37,10 @@ func _draw() -> void:
 		for i in 41:
 			var z := lerpf(-h.y, h.y, i / 40.0)
 			bank.append(_spot(Vector3(map.river_x(z), 0, z)))
-		draw_polyline(bank, Color(0.42, 0.52, 0.55), map.river_wide * k)
+		draw_polyline(bank, Color(0.44, 0.49, 0.48), map.river_wide * k)
 	if map.shore < INF:
 		var sea := _spot(Vector3(-h.x, 0, map.shore - 1.5))
-		draw_rect(Rect2(sea, size * 0.5 + h * k + Vector2(10, 10) - sea), Color(0.42, 0.52, 0.55))
+		draw_rect(Rect2(sea, size * 0.5 + h * k + Vector2(10, 10) - sea), Color(0.44, 0.49, 0.48))
 	for track: Array in map.tracks:
 		var line := PackedVector2Array()
 		for p: Vector2 in track[0]:

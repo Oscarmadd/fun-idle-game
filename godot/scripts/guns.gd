@@ -56,39 +56,39 @@ static func loose(mod: String) -> Node3D:
 		if Data.all.mods[mod].slot == "grip":
 			_front_grip(mod, b)
 		else:
-			_stock(mod, b), 0.7)
+			_stock(mod, b), Looks.GUNMETAL)
 
 static func build(id: String, mods := {}) -> Node3D:
 	var gun := Node3D.new()
 	var s: Dictionary = SPEC[id]
-	var body := Models._part("gun_" + id, func(b: Blocks) -> void:
+	# The plain gun has iron sights, and one with glass on it does not, so they are kept apart.
+	var bare := mods.has("sight")
+	var body := Models._part("gun_%s%s" % [id, "_bare" if bare else ""], func(b: Blocks) -> void:
 		_body(id, b)
-		if not mods.has("sight"):
-			_irons(b, s), 0.55)
-	if mods.has("sight"):
-		body = Models._part("gun_%s_bare" % id, func(b: Blocks) -> void: _body(id, b), 0.55)
+		if not bare:
+			_irons(b, s), Looks.GUNMETAL)
 	gun.add_child(body)
 	var size: String = mods.get("magazine", "")
-	var mag := Models._part("mag_%s_%s" % [id, size], func(b: Blocks) -> void: _mag(id, size, b), 0.55)
+	var mag := Models._part("mag_%s_%s" % [id, size], func(b: Blocks) -> void: _mag(id, size, b), Looks.GUNMETAL)
 	mag.name = "Mag"
 	gun.add_child(mag)
-	var bolt := Models._part("bolt_" + id, func(b: Blocks) -> void: _bolt(id, b), 0.45)
+	var bolt := Models._part("bolt_" + id, func(b: Blocks) -> void: _bolt(id, b), Looks.GUNMETAL)
 	bolt.name = "Bolt"
 	gun.add_child(bolt)
 	if mods.has("sight"):
-		var glass := Models._part("glass_" + mods.sight, func(b: Blocks) -> void: _glass(mods.sight, b), 0.5)
+		var glass := Models._part("glass_" + mods.sight, func(b: Blocks) -> void: _glass(mods.sight, b), Looks.GUNMETAL)
 		glass.position = _v(0, s.rail.x, s.rail.y)
 		gun.add_child(glass)
 	if mods.has("grip"):
-		var grip := Models._part("grip_" + mods.grip, func(b: Blocks) -> void: _front_grip(mods.grip, b), 0.7)
+		var grip := Models._part("grip_" + mods.grip, func(b: Blocks) -> void: _front_grip(mods.grip, b), Looks.GUNMETAL)
 		grip.position = _v(0, minf(s.hold.y, 0.0) - 0.004, s.hold.z + 0.01)
 		gun.add_child(grip)
 	if mods.has("stock"):
-		var stock := Models._part("stock_%s" % mods.stock, func(b: Blocks) -> void: _stock(mods.stock, b), 0.75)
+		var stock := Models._part("stock_%s" % mods.stock, func(b: Blocks) -> void: _stock(mods.stock, b), Looks.GUNMETAL)
 		stock.position = _v(0, -0.035 if id in ["breaker", "harrow", "longbow"] else -0.01, 0.31)
 		gun.add_child(stock)
 	if mods.has("muzzle"):
-		var end := Models._part("end_" + mods.muzzle, func(b: Blocks) -> void: _end(mods.muzzle, b), 0.6)
+		var end := Models._part("end_" + mods.muzzle, func(b: Blocks) -> void: _end(mods.muzzle, b), Looks.GUNMETAL)
 		end.position = _v(0, BORE, -s.muzzle)
 		gun.add_child(end)
 	return gun
@@ -97,7 +97,10 @@ static func _barrel(b: Blocks, from: float, to: float, thick: float, color := LI
 	b.tube(_v(0, y, -(from + to) / 2), thick, to - from, color, 8, -1.0, Basis(Vector3.RIGHT, -PI / 2))
 
 static func _grip(b: Blocks, color: Color, tilt := -0.3) -> void:
-	b.box(_v(0, -0.075, 0.03), _v(0.03, 0.105, 0.046), color, "", Basis(Vector3.RIGHT, tilt))
+	b.loft([[_v(0, -0.055, 0.002), 0.0165, 0.025], [_v(0, -0.047, 0.002), 0.0175, 0.026], [_v(0, -0.02, 0.001), 0.0155, 0.022], [_v(0, 0.02, 0.0), 0.0155, 0.021], [_v(0, 0.055, 0.0), 0.0165, 0.026]], color, _stuff(color), 12, 0.75, Transform3D(Basis(Vector3.RIGHT, tilt), _v(0, -0.075, 0.03)))
+
+static func _stuff(color: Color) -> int:
+	return Looks.PLANKS if color.r > color.b * 1.45 else Looks.GUNMETAL
 
 static func _guard(b: Blocks) -> void:
 	b.box(_v(0, -0.056, -0.045), _v(0.012, 0.005, 0.075), METAL)
@@ -108,10 +111,17 @@ static func _guard(b: Blocks) -> void:
 
 ## A one-piece wooden or plastic stock that runs back from the receiver.
 static func _furniture(b: Blocks, color: Color, drop := 0.05) -> void:
-	b.box(_v(0, -0.028, 0.06), _v(0.036, 0.05, 0.12), color, "", Basis(Vector3.RIGHT, -0.55))
-	b.box(_v(0, -0.02 - drop * 0.4, 0.17), _v(0.036, 0.075, 0.18), color * 1.05, "", Basis(Vector3.RIGHT, 0.16))
-	b.box(_v(0, -0.03 - drop * 0.6, 0.29), _v(0.038, 0.115, 0.11), color, "", Basis(Vector3.RIGHT, 0.1))
-	b.box(_v(0, -0.034 - drop * 0.6, 0.352), _v(0.04, 0.12, 0.014), BLACK, "", Basis(Vector3.RIGHT, 0.1))
+	# A thin wrist, a rounded comb and a deep butt.
+	var wood := _stuff(color)
+	b.loft([[_v(0, -0.012, 0.0), 0.017, 0.024], [_v(0, -0.034, 0.05), 0.0155, 0.02], [_v(0, -0.036 - drop * 0.15, 0.1), 0.017, 0.027], [_v(0, -0.03 - drop * 0.35, 0.17), 0.019, 0.04], [_v(0, -0.03 - drop * 0.6, 0.27), 0.0205, 0.054], [_v(0, -0.032 - drop * 0.62, 0.345), 0.0205, 0.06]].map(_level),
+		color, wood, 14, 0.8, LEVEL)
+	b.loft([[_v(0, -0.032 - drop * 0.62, 0.345), 0.021, 0.0605], [_v(0, -0.032 - drop * 0.62, 0.36), 0.0205, 0.059]].map(_level), BLACK, Looks.GUNMETAL, 14, 0.8, LEVEL)
+
+## Lays a shape down so that it runs back from the gun. Its rings give the middle, half the width and half the height.
+const LEVEL := Transform3D(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0), Vector3.ZERO)
+
+static func _level(ring: Array) -> Array:
+	return [Vector3(ring[0].x, ring[0].z, -ring[0].y)] + ring.slice(1)
 
 static func _rail(b: Blocks, y: float, from: float, to: float) -> void:
 	b.box(_v(0, y - 0.01, -(from + to) / 2), _v(0.02, 0.01, to - from), METAL)
@@ -268,7 +278,6 @@ static func _body(id: String, b: Blocks) -> void:
 ## The KR-5, and the two guns that share its bones.
 static func _carbine(id: String, b: Blocks) -> void:
 	var fur: Color = { kr5 = TAN, wisp = BLACK * 1.8, vk308 = WALNUT * 1.1 }[id]
-	var tilt := Basis(Vector3.RIGHT, -0.3)
 	var along := Basis(Vector3.RIGHT, -PI / 2)
 	# Receiver
 	b.box(_v(0, 0.03, -0.03), _v(0.044, 0.05, 0.27), LIGHT)
@@ -280,10 +289,9 @@ static func _carbine(id: String, b: Blocks) -> void:
 	# Trigger guard and grip
 	b.box(_v(0, -0.056, -0.05), _v(0.012, 0.005, 0.075), METAL)
 	b.box(_v(0, -0.038, -0.045), _v(0.006, 0.026, 0.008), LIGHT)
-	b.box(_v(0, -0.075, 0.03), _v(0.03, 0.105, 0.046), fur, "", tilt)
+	_grip(b, fur * 0.85)
 	# Handguard with slots
-	b.box(_v(0, 0.026, -0.29), _v(0.046, 0.05, 0.25), fur)
-	b.box(_v(0, 0.026, -0.29), _v(0.052, 0.022, 0.235), fur * 0.85)
+	b.loft([[_v(0, 0.026, -0.415), 0.022, 0.024], [_v(0, 0.026, -0.405), 0.0255, 0.027], [_v(0, 0.026, -0.175), 0.0265, 0.028], [_v(0, 0.026, -0.165), 0.023, 0.025]].map(_level), fur * 0.85, _stuff(fur), 14, 0.7, LEVEL)
 	for i in 4:
 		b.box(_v(0, 0.038, -0.205 - i * 0.055), _v(0.0535, 0.01, 0.032), Color(0.06, 0.06, 0.06))
 	b.box(_v(0, -0.004, -0.31), _v(0.028, 0.012, 0.16), fur * 0.75)
@@ -304,10 +312,9 @@ static func _carbine(id: String, b: Blocks) -> void:
 		b.box(_v(0, BORE, -far + 0.03), _v(0.031, 0.008, 0.03), Color(0.04, 0.04, 0.04))
 	# Stock
 	b.tube(_v(0, 0.025, 0.17), 0.016, 0.16, METAL, 8, -1.0, along)
-	b.box(_v(0, 0.018, 0.245), _v(0.034, 0.055, 0.13), fur * 0.9)
-	b.box(_v(0, -0.02, 0.285), _v(0.032, 0.075, 0.05), fur * 0.9)
-	b.box(_v(0, -0.004, 0.317), _v(0.036, 0.12, 0.016), Color(0.07, 0.07, 0.07))
-	b.box(_v(0, 0.02, 0.2), _v(0.037, 0.05, 0.02), Color(0.24, 0.23, 0.19))
+	b.loft([[_v(0, 0.02, 0.175), 0.019, 0.022], [_v(0, 0.018, 0.19), 0.02, 0.027], [_v(0, 0.008, 0.25), 0.02, 0.038], [_v(0, -0.004, 0.305), 0.0205, 0.056]].map(_level), fur * 0.8, _stuff(fur), 14, 0.7, LEVEL)
+	b.loft([[_v(0, -0.004, 0.305), 0.021, 0.0575], [_v(0, -0.004, 0.32), 0.0205, 0.056]].map(_level), BLACK, Looks.GUNMETAL, 14, 0.7, LEVEL)
+	b.box(_v(0, -0.028, 0.215), _v(0.012, 0.012, 0.05), METAL)
 
 static func _mag(id: String, size: String, b: Blocks) -> void:
 	var c := LIGHT * 0.9
@@ -319,7 +326,7 @@ static func _mag(id: String, size: String, b: Blocks) -> void:
 				b.box(_v(x, -0.142 - more, 0.041), _v(0.028, 0.01, 0.05), METAL, "", Basis(Vector3.RIGHT, -0.22))
 			"breaker":
 				if size != "":
-					b.box(_v(0.028, 0.02, -0.06), _v(0.012, 0.05, 0.13), Color(0.4, 0.12, 0.08))
+					b.box(_v(0.028, 0.02, -0.06), _v(0.012, 0.05, 0.13), Color(0.3, 0.14, 0.11))
 			"kestrel":
 				b.box(_v(x, -0.1 - more / 2, -0.12), _v(0.024, 0.15 + more, 0.04), c, "", Basis(Vector3.RIGHT, 0.06))
 				b.box(_v(x, -0.18 - more, -0.126), _v(0.028, 0.012, 0.046), METAL)
@@ -332,7 +339,7 @@ static func _mag(id: String, size: String, b: Blocks) -> void:
 				b.box(_v(x, -0.13 - more / 2, 0.03), _v(0.022, 0.12 + more, 0.032), c, "", Basis(Vector3.RIGHT, -0.12))
 				b.box(_v(x, -0.19 - more, 0.038), _v(0.026, 0.01, 0.038), METAL, "", Basis(Vector3.RIGHT, -0.12))
 			"anvil":
-				b.box(_v(x, -0.095 - more / 2, -0.145), _v(0.034, 0.15 + more, 0.07), Color(0.36, 0.13, 0.09), "", Basis(Vector3.RIGHT, 0.12))
+				b.box(_v(x, -0.095 - more / 2, -0.145), _v(0.034, 0.15 + more, 0.07), Color(0.2, 0.15, 0.13), "", Basis(Vector3.RIGHT, 0.12))
 				b.box(_v(x, -0.17 - more, -0.155), _v(0.038, 0.012, 0.078), METAL, "", Basis(Vector3.RIGHT, 0.12))
 			"lynx":
 				b.box(_v(x, -0.07 - more / 2, 0.15), _v(0.026, 0.09 + more, 0.062), c)
@@ -347,7 +354,7 @@ static func _mag(id: String, size: String, b: Blocks) -> void:
 			_:
 				b.box(_v(x, -0.085, -0.125), _v(0.027, 0.08, 0.06), c, "", Basis(Vector3.RIGHT, 0.08))
 				b.box(_v(x, -0.15, -0.137), _v(0.027, 0.075, 0.06), c, "", Basis(Vector3.RIGHT, 0.24))
-				b.box(_v(x, -0.12, -0.13), _v(0.03, 0.03, 0.062), Color(0.36, 0.33, 0.24), "", Basis(Vector3.RIGHT, 0.16))
+				b.box(_v(x, -0.12, -0.13), _v(0.03, 0.03, 0.062), Color(0.2, 0.195, 0.18), "", Basis(Vector3.RIGHT, 0.16))
 				b.box(_v(x, -0.19 - more, -0.146 - more * 0.3), _v(0.031, 0.012, 0.066), METAL, "", Basis(Vector3.RIGHT, 0.24))
 				if more > 0.0:
 					b.box(_v(x, -0.2, -0.152), _v(0.027, 0.08, 0.06), c, "", Basis(Vector3.RIGHT, 0.34))

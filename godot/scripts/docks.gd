@@ -6,7 +6,7 @@ const TAR := Color(0.2, 0.2, 0.205)
 const YARD := Color(0.43, 0.425, 0.41)
 const WHITE := Color(0.6, 0.62, 0.61)
 const FROST := Color(0.5, 0.58, 0.6)
-const PAINTS := [Color(0.36, 0.17, 0.12), Color(0.16, 0.26, 0.34), Color(0.2, 0.31, 0.24), Color(0.44, 0.31, 0.12), Color(0.4, 0.4, 0.37), Color(0.27, 0.2, 0.3)]
+const PAINTS := [Color(0.318, 0.189, 0.155), Color(0.185, 0.253, 0.307), Color(0.2, 0.31, 0.24), Color(0.404, 0.315, 0.186), Color(0.4, 0.4, 0.37), Color(0.27, 0.2, 0.3)]
 
 func _lay_out() -> void:
 	half = Vector2(96, 62)
@@ -74,7 +74,7 @@ func _streets() -> void:
 	_barrier(w(-20, 0, -10.4), 1.4)
 	_barrier(w(-19.4, 0, -6.4), 1.7)
 	_van(w(15, 0, -10), 1.75, Color(0.42, 0.4, 0.34))
-	_car(w(44, 0, -6.2), 1.62, Color(0.36, 0.2, 0.14))
+	_car(w(44, 0, -6.2), 1.62, Color(0.324, 0.215, 0.174))
 	_barrier(w(66, 0, -9.8), 1.5)
 	_sandbags(w(70, 0, -5.8), PI / 2, 3.4)
 	_truck(w(83, 0, -9.8), 1.7)
@@ -85,7 +85,7 @@ func _streets() -> void:
 func _drop(at: Vector3) -> void:
 	blocks.tube(at + w(0, 0.3, -0.7), 0.2, 0.6, Color(0.17, 0.17, 0.18), 8, -1.0, Basis.IDENTITY, "metal")
 	blocks.tube(at + w(0, 0.62, -0.7), 0.3, 0.14, Color(0.2, 0.2, 0.21), 8)
-	blocks.box(at + w(4, 0.12, 0.3), w(7.9, 0.24, 0.3), Color(0.5, 0.42, 0.14) if int(at.x) % 16 == 4 else CONCRETE * 0.8)
+	blocks.box(at + w(4, 0.12, 0.3), w(7.9, 0.24, 0.3), Color(0.47, 0.416, 0.225) if int(at.x) % 16 == 4 else CONCRETE * 0.8)
 
 ## A tall lamp. Only the ones near you are lit, which is all anyone can tell.
 func _flood(at: Vector3, turn: float) -> void:
@@ -124,7 +124,7 @@ func _customs() -> void:
 	_lamp(w(-73, 3.1, -41.5), Color(0.95, 0.88, 0.68), 1.0, 7.0)
 	_sign("CUSTOMS", w(-72, 3.15, -26.78), 0.0, 130, Color(0.75, 0.7, 0.56))
 	blocks.tube(w(-58, 4.2, -21.6), 0.07, 8.4, WHITE, 6, -1.0, Basis.IDENTITY, "metal")
-	blocks.box(w(-57.1, 7.5, -21.6), w(1.7, 1.0, 0.04), Color(0.14, 0.2, 0.32))
+	blocks.box(w(-57.1, 7.5, -21.6), w(1.7, 1.0, 0.04), Color(0.158, 0.199, 0.281))
 	_van(w(-80, 0, -22.8), 1.5, WHITE * 0.9)
 	_car(w(-62.4, 0, -22.4), 0.2, Color(0.15, 0.17, 0.2))
 	_barrier(w(-70, 0, -18.4), 0.0)
@@ -152,7 +152,7 @@ func _rail_yard() -> void:
 			blocks.box(w(95.4, 2.6, z + s * 2.8), w(1.2, 5.2, 1.0), CONCRETE * 0.85, "concrete")
 	for spot: Array in [[-36, -52, 0], [-24.4, -52, 2], [0, -52, 1], [11.6, -52, 0], [40, -52, 0], [-30, -42, 1], [-1, -42, 0], [22, -42, 2], [52, -42, 1], [63.6, -42, 0], [-14, -34, 0], [8, -34, 2]]:
 		_wagon(w(spot[0], 0, spot[1]), spot[2], PAINTS[int(absf(spot[0])) % 5] * 0.9)
-	blocks.box(w(33.2, 0.7, -34), w(0.7, 1.4, 2.6), Color(0.45, 0.12, 0.09), "metal")
+	blocks.box(w(33.2, 0.7, -34), w(0.7, 1.4, 2.6), Color(0.38, 0.156, 0.135), "metal")
 	# The goods shed
 	_room(-32, -30, -4, -18.6, 4.6, Color(0.34, 0.29, 0.22), { n = [[5.0, 3.6, 0.0, 3.2], [14.0, 3.6, 0.0, 3.2], [23.0, 3.6, 0.0, 3.2]], s = [[7.0, 3.2, 0.0, 3.0], [20.0, 3.2, 0.0, 3.0]], e = [[5.6, 1.6, 0.0, 2.2]], w = [[5.6, 1.8, 1.2, 2.4]] },
 		"gable", RUST * 0.75, 0.2, "wood", Color(0.3, 0.27, 0.22))
@@ -171,7 +171,7 @@ func _rail_yard() -> void:
 	for x: float in [-40.0, 38.0, 70.0]:
 		blocks.tube(w(x, 2.4, -47), 0.09, 4.8, STEEL * 0.8, 6, -1.0, Basis.IDENTITY, "metal")
 		blocks.box(w(x - 0.14, 4.4, -47), w(0.16, 0.9, 0.4), DARK)
-		blocks.box(w(x - 0.24, 4.6, -47), w(0.05, 0.2, 0.2), Color(0.6, 0.1, 0.06))
+		blocks.box(w(x - 0.24, 4.6, -47), w(0.05, 0.2, 0.2), Color(0.494, 0.154, 0.127))
 	_logs(w(-37, 0, -25), 0.0, 6.0)
 	_drum(w(-34, 0, -20), RUST)
 	_drum(w(-33.4, 0, -20.7), TEAL)
@@ -235,7 +235,7 @@ func _market() -> void:
 		_shed(x0, -33, x0 + 13.0, -19, 3.6, Color(0.24, 0.33, 0.34))
 		for i in 3:
 			for z: float in [-30.0, -22.6]:
-				_stall(w(x0 + 2.4 + i * 4.1, 0, z), PI if z < -26.0 else 0.0, [Color(0.42, 0.16, 0.12), Color(0.18, 0.28, 0.36), Color(0.44, 0.4, 0.3)][(i + int(x0)) % 3])
+				_stall(w(x0 + 2.4 + i * 4.1, 0, z), PI if z < -26.0 else 0.0, [Color(0.364, 0.187, 0.16), Color(0.18, 0.28, 0.36), Color(0.44, 0.4, 0.3)][(i + int(x0)) % 3])
 		_lamp(w(x0 + 6.5, 3.3, -26), Color(0.85, 0.94, 0.95), 1.1, 8.0)
 	_van(w(50, 0, -33), 0.1, Color(0.44, 0.48, 0.48))
 	_truck(w(84, 0, -20), 0.05)
@@ -267,7 +267,7 @@ func _stall(at: Vector3, turn: float, color: Color) -> void:
 	for i in 3:
 		if _rng.randf() < 0.75:
 			var c := at + b * w(-0.85 + i * 0.85, 1.04, 0.05)
-			blocks.box(c, w(0.7, 0.14, 0.8), [WOOD * 1.3, WHITE, Color(0.2, 0.3, 0.42)][i], "", b)
+			blocks.box(c, w(0.7, 0.14, 0.8), [WOOD * 1.3, WHITE, Color(0.227, 0.295, 0.376)][i], "", b)
 			blocks.box(c + w(0, 0.08, 0), w(0.6, 0.04, 0.7), Color(0.55, 0.6, 0.62), "", b)
 	for x: float in [-1.3, 1.3]:
 		blocks.box(at + b * w(x, 1.2, 0.5), w(0.06, 2.4, 0.06), STEEL, "", b)
@@ -276,7 +276,7 @@ func _stall(at: Vector3, turn: float, color: Color) -> void:
 func _ice(at: Vector3) -> void:
 	blocks.box(at + w(0, 0.7, 0), w(1.8, 1.4, 1.0), WHITE, "metal")
 	blocks.box(at + w(0, 1.43, 0), w(1.86, 0.08, 1.06), FROST)
-	_sign("ICE", at + w(0, 0.8, 0.52), 0.0, 90, Color(0.2, 0.32, 0.45))
+	_sign("ICE", at + w(0, 0.8, 0.52), 0.0, 90, Color(0.231, 0.313, 0.401))
 
 # ---- The dockers' hostel --------------------------------------------------
 
@@ -308,7 +308,7 @@ func _hostel() -> void:
 	_log(w(-59.2, 0, 22.6), 2.4, 0.1)
 	_car(w(-80, 0, 6.6), 1.5, Color(0.22, 0.26, 0.22))
 	_crates(w(-58, 0, 13.6))
-	_boat(w(-80, 0, 40), 0.5, Color(0.42, 0.18, 0.13))
+	_boat(w(-80, 0, 40), 0.5, Color(0.368, 0.204, 0.17))
 	_boat(w(-68, 0, 49), 1.9, Color(0.2, 0.32, 0.4))
 	boxes.append_array([["drawers", w(-74.0, 0.06, 10.7), 0.0], ["drawers", w(-65.6, 0.06, 10.7), 0.0], ["fridge", w(-65.0, 0.06, 25.4), PI], ["medbox", w(-71.0, 0.86, 22.0), 0.2], ["drawers", w(-76.4, 0.06, 25.3), PI], ["crate", w(-70.6, 0.0, 41.6), 0.4]])
 
@@ -377,7 +377,7 @@ func _hollow(at: Vector3, color: Color) -> void:
 ## A forklift.
 func _lifter(at: Vector3, turn: float) -> void:
 	var b := Basis(Vector3.UP, turn)
-	var c := Color(0.5, 0.36, 0.1)
+	var c := Color(0.458, 0.363, 0.186)
 	blocks.box(at + b * w(0, 0.75, 0.4), w(1.2, 0.8, 1.9), c, "metal", b)
 	blocks.box(at + b * w(0, 1.25, 0.95), w(1.1, 0.4, 0.7), DARK, "", b)
 	blocks.box(at + b * w(0, 2.2, 0.2), w(1.2, 0.07, 1.5), c * 0.8, "", b)
@@ -396,7 +396,7 @@ func _cold() -> void:
 		[w(56, 0, 10), w(56, 0, 24), w(48, 0, 24), w(48, 0, 10)], [w(62.6, 0, 22), w(62.6, 0, 8), w(56, 0, 17)], [w(42, 0, 2), w(60, 0, 0.6), w(83, 0, 4), w(83, 0, 20)]])
 	_room(44, 4, 80, 30, 6.4, WHITE, { w = [[6.0, 4.0, 0.0, 3.6], [19.0, 4.0, 0.0, 3.6]], n = [[8.0, 1.6, 0.0, 2.3], [17.5, 4.0, 0.0, 3.6]], s = [[6.0, 1.6, 0.0, 2.3], [24.0, 1.6, 0.0, 2.3]], e = [[18.0, 1.6, 0.0, 2.3]] },
 		"flat", Color(0.4, 0.42, 0.42), 0.4, "metal", Color(0.4, 0.42, 0.42))
-	blocks.box(w(43.75, 5.2, 17), w(0.1, 1.2, 26), Color(0.17, 0.33, 0.44))
+	blocks.box(w(43.75, 5.2, 17), w(0.1, 1.2, 26), Color(0.209, 0.317, 0.392))
 	_sign("GREAVE COLD STORAGE", w(43.68, 5.2, 17), -PI / 2, 150, Color(0.75, 0.78, 0.76))
 	# Three freezer rooms along the east side, doors hanging open
 	var cold := FROST * 1.02
@@ -411,7 +411,7 @@ func _cold() -> void:
 	# Sides of beef on their rail, long past saving
 	for i in 7:
 		var at := w(69.4 + i * 1.35, 2.3, 26.2)
-		blocks.box(at, w(0.5, 1.5, 0.36), Color(0.36, 0.17, 0.15).lerp(FROST, 0.25), "", Basis(Vector3.UP, _rng.randf_range(-0.4, 0.4)))
+		blocks.box(at, w(0.5, 1.5, 0.36), Color(0.32, 0.19, 0.177).lerp(FROST, 0.25), "", Basis(Vector3.UP, _rng.randf_range(-0.4, 0.4)))
 		blocks.box(at + w(0, 1.1, 0), w(0.03, 0.8, 0.03), STEEL)
 	blocks.box(w(73.4, 3.8, 26.2), w(10.0, 0.08, 0.08), STEEL)
 	for z: float in [9.0, 13.0, 21.6, 26.2]:
@@ -443,8 +443,8 @@ func _quay() -> void:
 		for i in 11:
 			blocks.box(w(-50 + i * 10.0, 0.05, z), w(10, 0.12, 0.16), Color(0.3, 0.24, 0.2))
 	rails.append_array([[w(-55, 0, 46.4), w(55, 0, 46.4)], [w(-55, 0, 58.6), w(55, 0, 58.6)]])
-	_crane(-12.0, Color(0.5, 0.36, 0.11))
-	_crane(34.0, Color(0.4, 0.2, 0.14))
+	_crane(-12.0, Color(0.459, 0.364, 0.194))
+	_crane(34.0, Color(0.356, 0.22, 0.179))
 	_ship()
 	# The harbor office
 	_room(-41, 45, -29, 53, 3.1, Color(0.35, 0.42, 0.45), { n = [[2.4, 1.6, 0.9, 2.2], [6.0, 1.6, 0.0, 2.2], [9.6, 1.6, 0.9, 2.2]], s = [[3.4, 3.4, 0.9, 2.3], [8.8, 3.0, 0.9, 2.3]], e = [[4.0, 1.5, 0.0, 2.2]], w = [[4.0, 1.8, 0.9, 2.2]] }, "flat", Color(0.25, 0.26, 0.27))
@@ -475,7 +475,7 @@ func _nets(at: Vector3) -> void:
 	for i in 5:
 		blocks.tube(at + w(_rng.randf_range(-0.9, 0.9), 0.16, _rng.randf_range(-0.6, 0.6)), 0.55, 0.32, Color(0.19, 0.27, 0.24) * _rng.randf_range(0.8, 1.2), 7, 0.3)
 	for i in 6:
-		blocks.tube(at + w(_rng.randf_range(-1.1, 1.1), 0.36, _rng.randf_range(-0.7, 0.7)), 0.09, 0.14, Color(0.5, 0.26, 0.1), 6)
+		blocks.tube(at + w(_rng.randf_range(-1.1, 1.1), 0.36, _rng.randf_range(-0.7, 0.7)), 0.09, 0.14, Color(0.442, 0.279, 0.17), 6)
 
 ## A gantry crane on rails, its arm out over the water.
 func _crane(x: float, color: Color) -> void:
@@ -510,7 +510,7 @@ func _ship() -> void:
 		var x := -46.0 + i * 10.0
 		var narrow: float = 1.0 if i < 8 else [0.72, 0.36][i - 8]
 		blocks.box(w(x, 1.8, 75), w(10.1, 7.2, 17.0 * narrow), hull * _rng.randf_range(0.94, 1.06))
-		blocks.box(w(x, -1.2, 75), w(10.1, 1.2, 17.1 * narrow), Color(0.35, 0.12, 0.09))
+		blocks.box(w(x, -1.2, 75), w(10.1, 1.2, 17.1 * narrow), Color(0.301, 0.144, 0.124))
 		blocks.box(w(x, 5.7, 75 - 8.4 * narrow), w(10.1, 0.9, 0.2), WHITE * 0.9)
 		if i > 2 and i < 8:
 			for j in 4:
@@ -523,7 +523,7 @@ func _ship() -> void:
 	for y: float in [8.0, 11.0]:
 		for i in 5:
 			blocks.box(w(-45 + i * 2.0, y, 67.96), w(0.8, 0.8, 0.06), DARK)
-	blocks.tube(w(-45, 18.6, 75), 1.6, 5.0, Color(0.5, 0.2, 0.12), 10)
+	blocks.tube(w(-45, 18.6, 75), 1.6, 5.0, Color(0.434, 0.23, 0.175), 10)
 	blocks.tube(w(-38, 19.6, 75), 0.15, 6.0, WHITE, 6)
 	_sign("GREAVE LINE", w(4, 2.4, 66.4), PI, 420, Color(0.62, 0.62, 0.58))
 	for x: float in [-49.0, 38.0]:

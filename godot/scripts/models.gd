@@ -1,21 +1,24 @@
 class_name Models
 ## Guns and people, built from the same flat shapes as the world.
 
-const METAL := Color(0.2, 0.205, 0.215)
-const METAL_LIGHT := Color(0.3, 0.31, 0.32)
-const GRIP := Color(0.33, 0.295, 0.235)
+const METAL := Color(0.205, 0.207, 0.21)
+const METAL_LIGHT := Color(0.285, 0.288, 0.29)
+## A light edge that keeps people from melting into the background.
+const RIM := 0.3
+const GRIP := Color(0.3, 0.285, 0.245)
 
 static var _cache := {}
 
-static func _part(key: String, make: Callable, rough := 0.9, rim := 0.0) -> MeshInstance3D:
+static func _part(key: String, make: Callable, cover := -1, rim := 0.0) -> MeshInstance3D:
 	if not _cache.has(key):
 		var b := Blocks.new()
 		b.single = true
+		b.cover = cover
 		make.call(b)
 		_cache[key] = b.mesh()
 	var node := MeshInstance3D.new()
 	node.mesh = _cache[key]
-	node.material_override = Looks.grunge(0.0, rough, rim)
+	node.material_override = Looks.grunge(0.0, rim, 0.55)
 	return node
 
 static func _v(x: float, y: float, z: float) -> Vector3:
@@ -24,13 +27,16 @@ static func _v(x: float, y: float, z: float) -> Vector3:
 ## One stretch of an arm or leg. It hangs down from its joint along -Y.
 static func limb(key: String, length: float, thick: float, color: Color, extra := Callable()) -> MeshInstance3D:
 	return _part(key, func(b: Blocks) -> void:
-		b.box(_v(0, -length / 2, 0), _v(thick, length + thick * 0.35, thick * 1.08), color)
+		# Fuller near the top, with a few folds where the cloth bunches at the joint.
+		var r := thick * 0.5
+		b.loft([[_v(0, -length - r * 0.4, 0), r * 0.7, r * 0.72, color * 0.85], [_v(0, -length + r * 0.6, 0), r * 0.9, r * 0.95], [_v(0, -length * 0.8, 0), r * 0.86, r * 0.92, color * 0.9], [_v(0, -length * 0.7, 0), r * 0.98, r * 1.05],
+			[_v(0, -length * 0.35, 0), r * 1.08, r * 1.16], [_v(0, -length * 0.14, 0), r * 1.03, r * 1.1, color * 0.92], [_v(0, r * 0.1, 0), r * 1.06, r * 1.1], [_v(0, r * 0.8, 0), r * 0.6, r * 0.62], [_v(0, r * 0.95, 0), 0.001, 0.001]], color, Looks.CLOTH, 10)
 		if extra.is_valid():
 			extra.call(b)
-	, 0.9, 0.3)
+	, Looks.CLOTH, RIM)
 
 static func part(key: String, make: Callable) -> MeshInstance3D:
-	return _part(key, make, 0.9, 0.3)
+	return _part(key, make, Looks.CLOTH, RIM)
 
 ## Points a node's -Y axis along `along`, with its front roughly toward `front`.
 static func hang(along: Vector3, front: Vector3) -> Basis:

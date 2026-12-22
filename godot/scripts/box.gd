@@ -5,7 +5,7 @@ extends Node3D
 ## Size, how it opens ("lid", "door", "drawer" or "none"), and its main color.
 const SHAPES := {
 	crate = { size = Vector3(0.95, 0.55, 0.6), opens = "lid", color = Color(0.3, 0.33, 0.21) },
-	toolbox = { size = Vector3(0.52, 0.26, 0.26), opens = "lid", color = Color(0.45, 0.14, 0.1) },
+	toolbox = { size = Vector3(0.52, 0.26, 0.26), opens = "lid", color = Color(0.384, 0.173, 0.146) },
 	medbox = { size = Vector3(0.46, 0.26, 0.3), opens = "lid", color = Color(0.62, 0.6, 0.53) },
 	drawers = { size = Vector3(0.8, 0.85, 0.46), opens = "drawer", color = Color(0.44, 0.36, 0.26) },
 	guncase = { size = Vector3(1.25, 0.2, 0.42), opens = "lid", color = Color(0.14, 0.145, 0.15) },
@@ -35,10 +35,10 @@ func _init(kind: String, at: Vector3, turn: float) -> void:
 	rotation.y = turn
 	var s: Vector3 = SHAPES[kind].size
 	var c: Color = SHAPES[kind].color
-	add_child(Models._part("box_" + kind, func(b: Blocks) -> void: _shell(b, kind, s, c), 0.85))
+	add_child(Models._part("box_" + kind, func(b: Blocks) -> void: _shell(b, kind, s, c)))
 	if SHAPES[kind].opens == "none":
 		return
-	_lid = Models._part("lid_" + kind, func(b: Blocks) -> void: _front(b, kind, s, c), 0.85)
+	_lid = Models._part("lid_" + kind, func(b: Blocks) -> void: _front(b, kind, s, c))
 	match SHAPES[kind].opens:
 		"lid":
 			_hinge = Vector3(0, s.y, -s.z / 2)
@@ -94,8 +94,8 @@ static func _front(b: Blocks, kind: String, s: Vector3, c: Color) -> void:
 			if kind in ["toolbox", "guncase"]:
 				b.box(Vector3(0, 0.07, s.z / 2), Vector3(0.2, 0.03, 0.03), Models.METAL)
 			if kind == "medbox":
-				b.box(Vector3(0, 0.052, s.z / 2), Vector3(0.17, 0.006, 0.05), Color(0.6, 0.1, 0.08))
-				b.box(Vector3(0, 0.052, s.z / 2), Vector3(0.05, 0.006, 0.17), Color(0.6, 0.1, 0.08))
+				b.box(Vector3(0, 0.052, s.z / 2), Vector3(0.17, 0.006, 0.05), Color(0.495, 0.155, 0.141))
+				b.box(Vector3(0, 0.052, s.z / 2), Vector3(0.05, 0.006, 0.17), Color(0.495, 0.155, 0.141))
 		"drawer":
 			b.box(Vector3(0, 0, 0.0), Vector3(s.x * 0.9, s.y * 0.24, 0.03), c * 1.2)
 			b.box(Vector3(0, 0, 0.025), Vector3(0.14, 0.02, 0.02), Models.METAL_LIGHT)

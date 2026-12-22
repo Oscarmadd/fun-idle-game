@@ -10,13 +10,13 @@ const BUCKET := 8.0
 const CONCRETE := Color(0.47, 0.465, 0.44)
 const PLASTER := Color(0.60, 0.57, 0.49)
 const BRICK := Color(0.40, 0.27, 0.22)
-const RUST := Color(0.42, 0.25, 0.16)
+const RUST := Color(0.38, 0.265, 0.204)
 const STEEL := Color(0.33, 0.35, 0.36)
 const DARK := Color(0.13, 0.135, 0.14)
 const WOOD := Color(0.36, 0.28, 0.2)
 const TEAL := Color(0.19, 0.33, 0.33)
 const SAND := Color(0.44, 0.40, 0.30)
-const PINE := Color(0.135, 0.19, 0.125)
+const PINE_LIGHT := Color(1.0, 0.94, 0.86)
 
 ## The playable area reaches this far from the middle.
 var half := Vector2(42, 36)
@@ -104,7 +104,7 @@ func _gate(at: Vector3) -> void:
 	var along := w(0, 0, 1) if absf(at.x) > absf(at.z) + 20.0 else w(1, 0, 0)
 	for side: float in [-1.0, 1.0]:
 		blocks.tube(at + along * side * 3.2 + w(0, 1.4, 0), 0.09, 2.8, STEEL, 6, -1.0, Basis.IDENTITY, "metal")
-		blocks.box(at + along * side * 3.2 + w(0, 2.45, 0), w(0.5, 0.55, 0.06) if along.x > 0.0 else w(0.06, 0.55, 0.5), Color(0.24, 0.42, 0.2))
+		blocks.box(at + along * side * 3.2 + w(0, 2.45, 0), w(0.5, 0.55, 0.06) if along.x > 0.0 else w(0.06, 0.55, 0.5), Color(0.267, 0.389, 0.24))
 
 # ---- Ground ---------------------------------------------------------------
 
@@ -137,7 +137,7 @@ func _ground() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = 9
 	noise.frequency = 0.045
-	var step := 3.0
+	var step := 2.0
 	var reach := half + Vector2(72, 72)
 	var n := Vector2i((reach * 2.0 / step).ceil())
 	var spots := PackedVector3Array()
@@ -146,35 +146,36 @@ func _ground() -> void:
 			var x := -reach.x + i * step
 			var z := -reach.y + j * step
 			spots.append(Vector3(x, height_at(x, z), z))
-	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
-	for i in n.x:
-		for j in n.y:
-			var a := spots[i * (n.y + 1) + j]
-			var b := spots[(i + 1) * (n.y + 1) + j]
-			var c := spots[(i + 1) * (n.y + 1) + j + 1]
-			var d := spots[i * (n.y + 1) + j + 1]
-			for tri: Array in [[a, b, c], [a, c, d]]:
-				var mid: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0
-				var t := clampf(noise.get_noise_2d(mid.x, mid.z) * 1.6 + 0.5, 0.0, 1.0)
-				var color := Color(0.30, 0.255, 0.18).lerp(Color(0.255, 0.27, 0.145), t)
-				color = color.lerp(Color(0.335, 0.285, 0.21), 1.0 - smoothstep(0.0, 2.4, _off_track(mid.x, mid.z)))
-				var normal: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
-				for p: Vector3 in tri:
-					points.append(p)
-					normals.append(normal)
-					colors.append(color)
+	var corners := PackedInt32Array()
+	var deep := n.y + 1
+	for i in n.x + 1:
+		for j in deep:
+			var at := spots[i * deep + j]
+			var across := spots[mini(i + 1, n.x) * deep + j] - spots[maxi(i - 1, 0) * deep + j]
+			var along := spots[i * deep + mini(j + 1, n.y)] - spots[i * deep + maxi(j - 1, 0)]
+			normals.append(along.cross(across).normalized())
+			var t := clampf(noise.get_noise_2d(at.x, at.z) * 1.6 + 0.5, 0.0, 1.0)
+			var track := 1.0 - smoothstep(-0.6, 2.2, _off_track(at.x, at.z))
+			var color := Color(0.31, 0.27, 0.205).lerp(Color(0.27, 0.265, 0.165), t).lerp(Color(0.32, 0.28, 0.225), track)
+			# How much of it is grass. The shader mixes the two.
+			color.a = clampf(0.3 + t * 0.75 - track * 1.2, 0.0, 1.0)
+			colors.append(color)
+			if i < n.x and j < n.y:
+				var a := i * deep + j
+				corners.append_array([a, a + deep, a + deep + 1, a, a + deep + 1, a + 1])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_VERTEX] = spots
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = corners
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	node.material_override = Looks.grunge()
+	node.material_override = Looks.ground()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
@@ -210,8 +211,8 @@ func _river(crossings: Array) -> void:
 		for side: float in [-1.0, 1.0]:
 			blocks.solid(w(x, 0.1, c[0] + side * (c[1] * 0.5 + length * 0.55)), w(river_wide - 0.4, 1.6, length * 0.9), "dirt")
 
-func _slab(x: float, z: float, sx: float, sz: float, color: Color, top := 0.04) -> void:
-	blocks.box(w(x, top - 0.1, z), w(sx, 0.2, sz), color)
+func _slab(x: float, z: float, sx: float, sz: float, color: Color, top := 0.04, stuff := Looks.PAVING) -> void:
+	blocks.box(w(x, top - 0.1, z), w(sx, 0.2, sz), color, "", Basis.IDENTITY, stuff)
 
 func _wire(from: Vector3, to: Vector3, sag: float) -> void:
 	var last := from
@@ -260,7 +261,7 @@ func _wall(a: Vector3, b: Vector3, high: float, color: Color, holes: Array = [],
 	put.call(at, length + thick * 0.5, 0.0, high)
 
 func _pump(at: Vector3) -> void:
-	blocks.box(at + w(0, 0.8, 0), w(0.55, 1.6, 0.85), Color(0.44, 0.15, 0.11), "metal")
+	blocks.box(at + w(0, 0.8, 0), w(0.55, 1.6, 0.85), Color(0.378, 0.181, 0.153), "metal")
 	blocks.box(at + w(0, 1.25, 0), w(0.58, 0.5, 0.62), Color(0.62, 0.6, 0.52))
 	blocks.box(at + w(0, 1.3, 0), w(0.6, 0.2, 0.42), DARK)
 	blocks.box(at + w(0, 1.7, 0), w(0.6, 0.2, 0.9), TEAL)
@@ -276,7 +277,7 @@ func _shelf(at: Vector3, length: float, turn: float) -> void:
 		blocks.box(at + w(0, y, 0), w(0.7, 0.05, length), STEEL * 1.1, "", b)
 		for k in int(length * 2.4):
 			if _rng.randf() < 0.55:
-				var tint := Color.from_hsv(_rng.randf(), 0.35, _rng.randf_range(0.25, 0.5))
+				var tint := Color.from_hsv(_rng.randf(), 0.2, _rng.randf_range(0.18, 0.42))
 				var side := 0.2 if _rng.randf() < 0.5 else -0.2
 				var tall := _rng.randf_range(0.12, 0.28)
 				blocks.box(at + b * w(side, y + 0.03 + tall / 2, -length / 2 + 0.25 + k * 0.4), w(0.2, tall, 0.22), tint, "", b)
@@ -399,12 +400,12 @@ func _table(at: Vector3, turn: float, size := Vector2(1.5, 0.8)) -> void:
 
 func _bale(at: Vector3, turn: float) -> void:
 	var b := Basis(Vector3.UP, turn)
-	blocks.tube(at + w(0, 0.65, 0), 0.65, 1.3, Color(0.47, 0.4, 0.22), 10, -1.0, b * Basis(Vector3.FORWARD, PI / 2))
+	blocks.tube(at + w(0, 0.65, 0), 0.65, 1.3, Color(0.447, 0.399, 0.277), 10, -1.0, b * Basis(Vector3.FORWARD, PI / 2))
 	blocks.solid(at + w(0, 0.6, 0), w(1.3, 1.2, 1.2), "dirt", b)
 
 func _tractor(at: Vector3, turn: float) -> void:
 	var b := Basis(Vector3.UP, turn)
-	var c := Color(0.4, 0.16, 0.1)
+	var c := Color(0.347, 0.184, 0.143)
 	blocks.box(at + b * w(0, 1.0, -0.9), w(0.8, 0.7, 1.8), c, "metal", b)
 	blocks.box(at + b * w(0, 0.95, 0.7), w(1.1, 0.5, 1.2), c * 0.85, "metal", b)
 	blocks.box(at + b * w(0, 2.3, 0.6), w(1.4, 0.08, 1.5), c * 0.8, "", b)
@@ -444,7 +445,7 @@ func _rack(at: Vector3, turn: float, length := 5.0) -> void:
 			blocks.box(at + b * w(x * length / 2, 1.9, z * 0.5), w(0.1, 3.8, 0.1), Color(0.2, 0.27, 0.36), "", b)
 	for level in 3:
 		var y := 0.25 + level * 1.35
-		blocks.box(at + w(0, y, 0), w(length + 0.1, 0.1, 1.1), Color(0.5, 0.3, 0.12), "", b)
+		blocks.box(at + w(0, y, 0), w(length + 0.1, 0.1, 1.1), Color(0.45, 0.314, 0.191), "", b)
 		var x := -length / 2 + 0.7
 		while x < length / 2 - 0.3:
 			if _rng.randf() < 0.75:
@@ -459,7 +460,7 @@ func _mast(at: Vector3, tall: float) -> void:
 			blocks.box(at + w(x * 0.9, 1.2, z * 0.9), w(0.35, 2.4, 0.35), CONCRETE, "concrete")
 			var foot := at + w(x * 0.8, 2.0, z * 0.8)
 			var top := at + w(x * 0.12, tall, z * 0.12)
-			blocks.box((foot + top) / 2, w(0.1, 0.1, foot.distance_to(top)), Color(0.42, 0.2, 0.16), "", Basis.looking_at(top - foot, Vector3.RIGHT))
+			blocks.box((foot + top) / 2, w(0.1, 0.1, foot.distance_to(top)), Color(0.372, 0.223, 0.196), "", Basis.looking_at(top - foot, Vector3.RIGHT))
 	for i in 9:
 		var t := (i + 0.5) / 9.0
 		var r := lerpf(0.8, 0.12, t)
@@ -568,7 +569,7 @@ func _car(at: Vector3, turn: float, color: Color, collide := true) -> void:
 		for z: float in [-0.68, 1.18]:
 			blocks.box(at + b * w(s * 0.72, 1.17, z), w(0.09, 0.56, 0.09), color, "", b)
 		blocks.box(at + b * w(s * 0.6, 0.7, -2.1), w(0.36, 0.17, 0.06), Color(0.6, 0.58, 0.5), "", b)
-		blocks.box(at + b * w(s * 0.65, 0.72, 2.1), w(0.28, 0.17, 0.06), Color(0.35, 0.08, 0.06), "", b)
+		blocks.box(at + b * w(s * 0.65, 0.72, 2.1), w(0.28, 0.17, 0.06), Color(0.293, 0.109, 0.096), "", b)
 		for z: float in [-1.3, 1.3]:
 			_wheel(at + b * w(s * 0.8, 0.34, z), b)
 	blocks.box(at + b * w(0, 0.48, -2.14), w(1.7, 0.18, 0.12), DARK, "", b)
@@ -591,7 +592,7 @@ func _van(at: Vector3, turn: float, color: Color) -> void:
 
 func _bus(at: Vector3, turn: float) -> void:
 	var b := Basis(Vector3.UP, turn) * Basis(Vector3.UP, PI / 2)
-	var c := Color(0.45, 0.36, 0.16)
+	var c := Color(0.422, 0.36, 0.224)
 	blocks.box(at + b * w(0, 0.95, 0), w(2.4, 1.1, 9), c, "metal", b)
 	blocks.box(at + b * w(0, 1.95, 0), w(2.3, 0.9, 8.8), Color(0.09, 0.1, 0.11), "metal", b)
 	blocks.box(at + b * w(0, 2.5, 0), w(2.4, 0.22, 9), c * 0.9, "metal", b)
@@ -681,7 +682,8 @@ func _litter(x: float, z: float, sx: float, sz: float, count: int) -> void:
 
 # ---- Plants ---------------------------------------------------------------
 
-func _spread(mesh: Mesh, at: Array[Transform3D], material: Material, shadows: bool, reach := 0.0) -> void:
+## `reach` is how far off they can be seen. Beyond `near`, `rough` stands in for the full shape.
+func _spread(mesh: Mesh, at: Array[Transform3D], material: Material, shadows: bool, reach := 0.0, rough: Mesh = null, near := 0.0) -> void:
 	# Split into patches so the ones behind you are not drawn.
 	var wide := 28.0 if reach > 0.0 or shadows else 60.0
 	var patches := {}
@@ -709,6 +711,20 @@ func _spread(mesh: Mesh, at: Array[Transform3D], material: Material, shadows: bo
 		if reach > 0.0:
 			node.visibility_range_end = reach
 		add_child(node)
+		if rough != null:
+			node.visibility_range_end = near
+			var far := node.duplicate() as MultiMeshInstance3D
+			var less := MultiMesh.new()
+			less.transform_format = MultiMesh.TRANSFORM_3D
+			less.mesh = rough
+			less.instance_count = multi.instance_count
+			for i in multi.instance_count:
+				less.set_instance_transform(i, multi.get_instance_transform(i))
+			far.multimesh = less
+			far.visibility_range_begin = near
+			far.visibility_range_end = 0.0
+			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(far)
 
 ## The rough bounds of everything solid, looked up by where it stands.
 func _index() -> void:
@@ -738,15 +754,18 @@ func _plants() -> void:
 	var clumps := FastNoiseLite.new()
 	clumps.seed = 4
 	clumps.frequency = 0.028
-	var trunks := Blocks.new(self)
-	for kind in 3:
-		var shape := Blocks.new()
-		shape.single = true
-		shape.pine(Vector3.ZERO, 1.0, PINE * (0.85 + kind * 0.16))
-		var mesh := shape.mesh()
+	for kind in 4:
+		# The last kind died standing, and there are few of them.
+		var dead := kind == 3
+		var shapes: Array[Mesh] = []
+		for rows: int in [19, 9]:
+			var shape := Blocks.new()
+			shape.single = true
+			shape.tree(_rng, PINE_LIGHT * (0.85 + kind * 0.13), dead, rows)
+			shapes.append(shape.mesh())
 		var inside: Array[Transform3D] = []
 		var outside: Array[Transform3D] = []
-		for i in int(half.x * half.y * 0.15):
+		for i in int(half.x * half.y * (0.04 if dead else 0.137)):
 			var x := _rng.randf_range(-half.x - 46, half.x + 46)
 			var z := _rng.randf_range(-half.y - 46, half.y + 46)
 			var within := absf(x) < half.x + 1 and absf(z) < half.y + 1
@@ -760,25 +779,24 @@ func _plants() -> void:
 			var t := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(tall, tall * _rng.randf_range(0.9, 1.15), tall)), w(x, height_at(x, z) - 0.1, z))
 			if within:
 				inside.append(t)
-				blocks.solid(w(x, 2.5, z), w(tall * 0.05, 5, tall * 0.05), "wood")
+				blocks.solid(w(x, 2.5, z), w(tall * 0.036, 5, tall * 0.036), "wood")
 			else:
 				outside.append(t)
-		_spread(mesh, inside, Looks.grunge(0.6), true)
-		_spread(mesh, outside, Looks.grunge(0.6), false)
-	trunks.finish(Looks.grunge())
+		_spread(shapes[0], inside, Looks.needles(), true, 0.0, shapes[1], 40.0)
+		_spread(shapes[1], outside, Looks.needles(), false)
 	# Grass
 	var blade := SurfaceTool.new()
 	blade.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		var a := i * 1.256 + 0.3
+	for i in 9:
+		var a := i * 2.4 + 0.3
 		var out := Vector3(cos(a), 0, sin(a))
-		var side := Vector3(-out.z, 0, out.x) * 0.035
-		for p: Vector3 in [out * 0.08 - side, out * 0.08 + side, out * 0.26 + Vector3.UP * (0.42 + 0.12 * (i % 3))]:
-			blade.set_color(Color(0.37, 0.36, 0.19) * (0.9 + 0.08 * i))
+		var side := Vector3(-out.z, 0, out.x) * 0.014
+		for p: Vector3 in [out * 0.05 - side, out * 0.05 + side, out * (0.12 + 0.05 * (i % 4)) + Vector3.UP * (0.3 + 0.13 * (i % 3))]:
+			blade.set_color(Color(0.42, 0.385, 0.27) * (0.8 + 0.05 * i))
 			blade.set_normal(Vector3.UP)
 			blade.add_vertex(p)
 	var tufts: Array[Transform3D] = []
-	for i in int(half.x * half.y * 3.4):
+	for i in int(half.x * half.y * 3.2):
 		var x := _rng.randf_range(-half.x - 3, half.x + 3)
 		var z := _rng.randf_range(-half.y - 3, half.y + 3)
 		if z < shore - 2.0 and _free(x, z, 0.1):
@@ -788,16 +806,14 @@ func _plants() -> void:
 	# Bushes
 	var bush := Blocks.new()
 	bush.single = true
-	for i in 5:
-		var a := i * 1.3
-		bush.tube(w(cos(a) * 0.35, 0.35 + 0.08 * (i % 2), sin(a) * 0.35), 0.42, 0.75, Color(0.2, 0.225, 0.125) * (0.85 + i * 0.08), 6, 0.14, Basis.from_euler(Vector3(cos(a) * 0.4, a, sin(a) * 0.4)))
+	bush.shrub(_rng)
 	var spots: Array[Transform3D] = []
 	for i in int(half.x * half.y * 0.11):
 		var x := _rng.randf_range(-half.x - 6, half.x + 6)
 		var z := _rng.randf_range(-half.y - 6, half.y + 6)
 		if z < shore - 2.0 and _free(x, z, 0.6):
 			spots.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.7)), w(x, height_at(x, z) - 0.1, z)))
-	_spread(bush.mesh(), spots, Looks.grunge(0.7), true)
+	_spread(bush.mesh(), spots, Looks.needles(), true)
 
 # ---- Finding a way --------------------------------------------------------
 
@@ -858,14 +874,81 @@ func _close_pockets(size: Vector2i) -> void:
 		if seen[c] == 0:
 			nav.set_point_solid(Vector2i(c % wide, c / wide))
 
-## A plan of the map, two dots to the metre, white wherever there is a roof.
+## A plan of the map, two dots to the metre. Red is how much daylight gets there, and green is how high the roof is.
 func covered() -> ImageTexture:
-	if _plan == null:
-		var image := Image.create(int(half.x * 4), int(half.y * 4), false, Image.FORMAT_L8)
-		for r: Rect2 in roofs + _lids:
-			r = r.grow(0.4)
-			image.fill_rect(Rect2i(Vector2i((r.position + half) * 2.0), Vector2i(r.size * 2.0)), Color.WHITE)
-		_plan = ImageTexture.create_from_image(image)
+	if _plan != null:
+		return _plan
+	var wide := int(half.x * 4)
+	var deep := int(half.y * 4)
+	var tall := PackedFloat32Array()
+	tall.resize(wide * deep)
+	var lids := roofs + _lids
+	for r: Rect2 in lids:
+		var high := 0.0
+		for s in blocks.solids:
+			if s.size.y < 0.6 and s.at.y > 2.0 and s.at.y < 11.0 and r.has_point(Vector2(s.at.x, s.at.z)):
+				high = maxf(high, s.at.y)
+		var from := Vector2i(((r.position + half) * 2.0).round()).clamp(Vector2i.ZERO, Vector2i(wide, deep))
+		var to := Vector2i(((r.end + half) * 2.0).round()).clamp(Vector2i.ZERO, Vector2i(wide, deep))
+		for x in range(from.x, to.x):
+			for y in range(from.y, to.y):
+				tall[y * wide + x] = maxf(tall[y * wide + x], high if high > 0.0 else 3.0)
+	# Walls stop the light. Windows and doorways do not.
+	var walls := PackedByteArray()
+	walls.resize(wide * deep)
+	for s in blocks.solids:
+		if s.at.y - s.size.y / 2 > 1.45 or s.at.y + s.size.y / 2 < 2.0 or minf(s.size.x, s.size.z) > 0.7 or s.size.y > 9.0:
+			continue
+		var length := maxf(s.size.x, s.size.z)
+		var along: Vector3 = s.turn * (Vector3.RIGHT if s.size.x > s.size.z else Vector3.BACK)
+		for i in int(length * 4) + 1:
+			var p: Vector3 = s.at + along * (minf(i * 0.25, length) - length / 2)
+			var c := Vector2i(floori((p.x + half.x) * 2.0), floori((p.z + half.y) * 2.0))
+			if c.x >= 0 and c.y >= 0 and c.x < wide and c.y < deep:
+				walls[c.y * wide + c.x] = 1
+	# Light walks in from outside, and fades with every step.
+	var far := PackedInt32Array()
+	far.resize(wide * deep)
+	var next: Array[PackedInt32Array] = []
+	next.resize(160)
+	for c in far.size():
+		far[c] = 9999
+		if tall[c] == 0.0:
+			far[c] = 0
+			var x := c % wide
+			if (x > 0 and tall[c - 1] > 0.0) or (x < wide - 1 and tall[c + 1] > 0.0) or (c >= wide and tall[c - wide] > 0.0) or (c + wide < tall.size() and tall[c + wide] > 0.0):
+				next[0].append(c)
+	for at in 150:
+		for c in next[at]:
+			if far[c] != at:
+				continue
+			var x := c % wide
+			for i in range(-1, 2):
+				for j in range(-1, 2):
+					var o := c + i + j * wide
+					if x + i < 0 or x + i >= wide or o < 0 or o >= far.size() or walls[o] == 1:
+						continue
+					var cost := at + (7 if i != 0 and j != 0 else 5)
+					if cost < far[o]:
+						far[o] = cost
+						if cost < 150:
+							next[cost].append(o)
+	var image := Image.create(wide, deep, false, Image.FORMAT_RGB8)
+	for c in far.size():
+		if tall[c] == 0.0:
+			image.set_pixel(c % wide, c / wide, Color(1, 0, 0))
+			continue
+		# Smoothed, and a wall takes after the room beside it.
+		var sum := 0.0
+		var count := 0
+		for i in range(-1, 2):
+			for j in range(-1, 2):
+				var o := c + i + j * wide
+				if o >= 0 and o < far.size() and tall[o] > 0.0 and far[o] < 9999:
+					sum += exp(-far[o] / 42.0)
+					count += 1
+		image.set_pixel(c % wide, c / wide, Color(sum / count if count > 0 else 0.0, tall[c] / 12.0, 0))
+	_plan = ImageTexture.create_from_image(image)
 	return _plan
 
 func cell(at: Vector3) -> Vector2i:

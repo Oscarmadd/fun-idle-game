@@ -164,7 +164,7 @@ func _motel() -> void:
 	# The sign by the road
 	for s: float in [-1.0, 1.0]:
 		blocks.box(w(-55 + s * 1.6, 3.0, 10.4), w(0.22, 6.0, 0.22), STEEL, "metal")
-	blocks.box(w(-55, 5.0, 10.4), w(4.6, 1.9, 0.24), Color(0.3, 0.12, 0.1), "metal")
+	blocks.box(w(-55, 5.0, 10.4), w(4.6, 1.9, 0.24), Color(0.262, 0.139, 0.126), "metal")
 	_sign("PINEWOOD", w(-55, 5.35, 10.54), 0.0, 120, Color(0.75, 0.68, 0.52))
 	_sign("MOTEL", w(-55, 4.65, 10.54), 0.0, 120, Color(0.75, 0.68, 0.52))
 	boxes.append_array([["drawers", w(-98.6, 0.06, -63.4), 0.0], ["drawers", w(-85.8, 0.06, -63.4), 0.0], ["guncase", w(-73.4, 0.06, -63.3), 0.0], ["medbox", w(-65.4, 0.06, -59.0), -PI / 2],
@@ -183,7 +183,7 @@ func _farm() -> void:
 	_bed(w(-105.9, 0.06, 49.0), 0.0, Color(0.3, 0.24, 0.2))
 	_lamp(w(-97.5, 2.6, 51.5), Color(1.0, 0.72, 0.42), 1.4, 7.0)
 	# The barn
-	_room(-87, 56, -73, 73, 4.6, Color(0.42, 0.2, 0.15), { w = [[4.6, 3.6, 0.0, 3.2]], s = [[7.0, 3.2, 0.0, 3.2]], e = [[4.0, 1.6, 1.4, 2.6], [12.5, 1.4, 0.0, 2.2]] }, "gable", RUST * 0.9, 0.18, "wood", Color(0.31, 0.27, 0.19))
+	_room(-87, 56, -73, 73, 4.6, Color(0.372, 0.222, 0.188), { w = [[4.6, 3.6, 0.0, 3.2]], s = [[7.0, 3.2, 0.0, 3.2]], e = [[4.0, 1.6, 1.4, 2.6], [12.5, 1.4, 0.0, 2.2]] }, "gable", RUST * 0.9, 0.18, "wood", Color(0.31, 0.27, 0.19))
 	for at: Vector3 in [w(-75, 0.06, 58), w(-75.2, 0.06, 59.6), w(-85.4, 0.06, 71), w(-77, 0.06, 57.8)]:
 		_bale(at, _rng.randf_range(-0.2, 0.2))
 	_bale(w(-75.4, 1.3, 58.8), 0.1)
@@ -263,8 +263,8 @@ func _warehouse() -> void:
 		_lamp(at, Color(0.86, 0.93, 0.95), 1.7, 12.0)
 	_litter(3, 68, 36, 22, 40)
 	_container(w(-8, 0, 52), 0.04, Color(0.19, 0.27, 0.31))
-	_container(w(-22.4, 0, 72), PI / 2, Color(0.36, 0.27, 0.14))
-	_container(w(-22.4, 2.6, 71.4), PI / 2 + 0.05, Color(0.31, 0.17, 0.13))
+	_container(w(-22.4, 0, 72), PI / 2, Color(0.335, 0.274, 0.185))
+	_container(w(-22.4, 2.6, 71.4), PI / 2 + 0.05, Color(0.279, 0.184, 0.157))
 	_container(w(4, 0, 86), 0.0, Color(0.24, 0.29, 0.2))
 	_container(w(12, 0, 86.4), 0.06, Color(0.33, 0.32, 0.24))
 	_truck(w(18, 0, 52.4), 1.5)
@@ -306,7 +306,7 @@ func _clinic() -> void:
 	blocks.box(w(99, 3.0, 49.0), w(5, 0.16, 2.4), Color(0.5, 0.5, 0.48), "concrete")
 	for s: float in [-1.0, 1.0]:
 		blocks.box(w(99 + s * 2.3, 1.5, 48.0), w(0.2, 3.0, 0.2), Color(0.5, 0.5, 0.48), "concrete")
-	_sign("CLINIC", w(99, 3.35, 47.7), PI, 130, Color(0.5, 0.16, 0.13))
+	_sign("CLINIC", w(99, 3.35, 47.7), PI, 130, Color(0.428, 0.197, 0.176))
 	_van(w(105, 0, 46.8), 1.2, Color(0.6, 0.6, 0.57))
 	_van(w(90, 0, 75.6), 0.3, Color(0.6, 0.6, 0.57))
 	_barrier(w(92, 0, 45.4), 0.1)
@@ -419,7 +419,7 @@ func _canopy() -> void:
 		blocks.box(w(x, 0.06, 4), w(1.5, 0.12, 7), CONCRETE * 0.95)
 		for z: float in [1.6, 6.4]:
 			blocks.box(w(x, 2.35, z), w(0.4, 4.7, 0.4), Color(0.5, 0.48, 0.44), "metal")
-			blocks.box(w(x, 0.8, z), w(0.44, 0.9, 0.44), Color(0.47, 0.37, 0.13))
+			blocks.box(w(x, 0.8, z), w(0.44, 0.9, 0.44), Color(0.438, 0.37, 0.206))
 		for z: float in [3.1, 4.9]:
 			_pump(w(x, 0.12, z))
 		for z: float in [2.4, 5.6]:
@@ -429,7 +429,7 @@ func _canopy() -> void:
 	blocks.box(w(6.5, 5.3, 12), w(0.36, 2.8, 2.2), TEAL * 0.9, "metal")
 	for i in 3:
 		blocks.box(w(6.5, 6.1 - i * 0.75, 12), w(0.4, 0.5, 1.8), Color(0.62, 0.59, 0.49) * (0.95 - i * 0.12))
-	_car(w(-14.0, 0, 3.6), 1.45, Color(0.36, 0.17, 0.13))
+	_car(w(-14.0, 0, 3.6), 1.45, Color(0.319, 0.189, 0.162))
 	_van(w(2.6, 0, 5.2), 1.72, Color(0.45, 0.46, 0.43))
 	_barrier(w(-6, 0, 11.2), 0.05)
 	_barrier(w(-8.4, 0, 11.4), -0.1)
@@ -491,7 +491,7 @@ func _garage() -> void:
 	_sign("REPAIRS", w(16.5, 3.8, -3.84), 0.0, 100, Color(0.62, 0.58, 0.47))
 	# Car on a lift, benches, tyres
 	for s: float in [-1.0, 1.0]:
-		blocks.box(w(13 + s * 1.35, 1.4, -9.5), w(0.25, 2.8, 0.35), Color(0.45, 0.33, 0.1), "metal")
+		blocks.box(w(13 + s * 1.35, 1.4, -9.5), w(0.25, 2.8, 0.35), Color(0.414, 0.332, 0.176), "metal")
 		blocks.box(w(13 + s * 0.8, 1.42, -9.5), w(0.9, 0.12, 2.6), STEEL)
 	_car(w(13, 1.42, -9.5), 0.0, Color(0.24, 0.29, 0.33), false)
 	blocks.solid(w(13, 2.1, -9.5), w(1.9, 1.4, 4.2), "metal")
@@ -509,11 +509,11 @@ func _garage() -> void:
 	_tyres(w(8.0, 0, -6.1), 3)
 
 func _yard() -> void:
-	_container(w(-12, 0, -29.5), 0.0, Color(0.31, 0.17, 0.13))
+	_container(w(-12, 0, -29.5), 0.0, Color(0.279, 0.184, 0.157))
 	_container(w(-4.6, 0, -30.2), 0.12, Color(0.19, 0.27, 0.31))
 	_container(w(-11.4, 2.6, -29.8), 0.05, Color(0.33, 0.32, 0.24))
 	_container(w(9, 0, -22), PI / 2, Color(0.24, 0.29, 0.2))
-	_container(w(17, 0, -31), 0.0, Color(0.36, 0.27, 0.14))
+	_container(w(17, 0, -31), 0.0, Color(0.335, 0.274, 0.185))
 	for z: float in [-15.0, -10.5]:
 		var turn := Basis(Vector3.FORWARD, PI / 2)
 		blocks.tube(w(31.5, 2.0, z), 1.4, 6.0, Color(0.52, 0.51, 0.46), 12, -1.0, turn)

@@ -152,25 +152,29 @@ func _ready() -> void:
 func _build_hands() -> void:
 	var glove := Color(0.31, 0.29, 0.25)
 	var sleeve := Color(0.25, 0.27, 0.2)
+	var dark := glove * 0.7
 	_right = Models.part("hand_r", func(b: Blocks) -> void:
-		b.box(Vector3(0.026, -0.068, 0.04), Vector3(0.026, 0.085, 0.075), glove)
-		b.box(Vector3(0, -0.07, 0.068), Vector3(0.06, 0.08, 0.024), glove)
+		# The palm wraps the back of the grip, and the wrist runs down from it.
+		b.loft([[Vector3(0.012, -0.12, 0.068), 0.026, 0.03], [Vector3(0.012, -0.09, 0.058), 0.034, 0.035], [Vector3(0.012, -0.055, 0.052), 0.034, 0.036], [Vector3(0.01, -0.03, 0.05), 0.026, 0.03], [Vector3(0.008, -0.018, 0.05), 0.012, 0.016]], glove, Looks.CLOTH, 12, 0.8)
 		for i in 3:
-			b.box(Vector3(0.0, -0.057 - i * 0.022, -0.002), Vector3(0.052, 0.02, 0.022), glove * (1.15 - i * 0.08))
-			b.box(Vector3(-0.024, -0.057 - i * 0.022, 0.016), Vector3(0.016, 0.02, 0.05), glove * (1.15 - i * 0.08))
-		b.box(Vector3(0.024, -0.03, -0.028), Vector3(0.016, 0.018, 0.07), glove * 1.1)
-		b.box(Vector3(-0.022, -0.028, 0.045), Vector3(0.018, 0.02, 0.06), glove * 1.1))
+			var y := -0.056 - i * 0.021
+			_finger(b, [Vector3(0.03, y, 0.03), Vector3(0.022, y, -0.001), Vector3(-0.012, y - 0.002, -0.006), Vector3(-0.027, y - 0.003, 0.018)], 0.0112 - i * 0.0004, glove * (1.08 - i * 0.05))
+		_finger(b, [Vector3(0.028, -0.034, 0.03), Vector3(0.027, -0.03, -0.012), Vector3(0.016, -0.032, -0.042), Vector3(0.002, -0.036, -0.046)], 0.0102, glove * 1.08)
+		_finger(b, [Vector3(0.0, -0.036, 0.072), Vector3(-0.024, -0.026, 0.05), Vector3(-0.026, -0.022, 0.012)], 0.0115, glove * 1.05)
+		b.box(Vector3(0.042, -0.066, 0.045), Vector3(0.012, 0.045, 0.045), dark))
 	camera.add_child(_right)
 	_left = Models.part("hand_l", func(b: Blocks) -> void:
-		b.box(Vector3(0, -0.034, 0), Vector3(0.062, 0.03, 0.095), glove)
-		b.box(Vector3(-0.034, -0.012, 0.008), Vector3(0.018, 0.045, 0.07), glove)
-		b.box(Vector3(-0.034, 0.018, -0.012), Vector3(0.017, 0.022, 0.055), glove * 1.12)
+		# Palm up under the barrel, thumb along one side and fingers up the other.
+		b.loft([[Vector3(0, -0.036, -0.05), 0.028, 0.01], [Vector3(0, -0.037, -0.03), 0.036, 0.0145], [Vector3(0, -0.039, 0.03), 0.036, 0.0165], [Vector3(0, -0.043, 0.08), 0.026, 0.02]].map(Guns._level), glove, Looks.CLOTH, 12, 0.8, Guns.LEVEL)
 		for i in 4:
-			b.box(Vector3(0.034, -0.008, -0.034 + i * 0.023), Vector3(0.017, 0.05, 0.02), glove * (1.15 - i * 0.06)))
+			var z := -0.036 + i * 0.0225
+			_finger(b, [Vector3(0.02, -0.042, z), Vector3(0.036, -0.022, z - 0.002), Vector3(0.037, 0.004, z - 0.003), Vector3(0.029, 0.021 - 0.004 * absf(i - 1.5), z - 0.003)], 0.0112 - 0.0004 * i, glove * (1.08 - i * 0.04))
+		_finger(b, [Vector3(-0.024, -0.038, 0.038), Vector3(-0.036, -0.014, 0.018), Vector3(-0.034, 0.012, -0.016)], 0.0122, glove * 1.05)
+		b.box(Vector3(0, -0.054, 0.012), Vector3(0.05, 0.01, 0.05), dark))
 	camera.add_child(_left)
 	var cuff := func(b: Blocks) -> void:
-		b.box(Vector3(0, -0.29, 0), Vector3(0.082, 0.05, 0.088), sleeve * 0.75)
-		b.box(Vector3(0, -0.12, 0), Vector3(0.094, 0.03, 0.1), sleeve * 0.85)
+		b.loft([[Vector3(0, -0.33, 0), 0.038, 0.04], [Vector3(0, -0.3, 0), 0.043, 0.045], [Vector3(0, -0.265, 0), 0.044, 0.046], [Vector3(0, -0.262, 0), 0.036, 0.038]], glove * 0.75, Looks.CLOTH, 12)
+		b.loft([[Vector3(0, -0.2, 0), 0.042, 0.045], [Vector3(0, -0.185, 0), 0.047, 0.05], [Vector3(0, -0.165, 0), 0.043, 0.046]], sleeve * 0.92, Looks.CLOTH, 12)
 	for i in 4:
 		var part := Models.limb("own_upper" if i % 2 == 0 else "own_fore", 0.34, 0.1 if i % 2 == 0 else 0.078, sleeve, Callable() if i % 2 == 0 else cuff)
 		camera.add_child(part)
@@ -219,6 +223,15 @@ func _build_hands() -> void:
 	_flash.visible = false
 	for node: Node in camera.find_children("*", "MeshInstance3D", true, false):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## A bent finger through a few points.
+static func _finger(b: Blocks, points: Array, thick: float, color: Color) -> void:
+	for i in points.size() - 1:
+		var from: Vector3 = points[i]
+		var to: Vector3 = points[i + 1]
+		var length := from.distance_to(to)
+		var r := thick * (1.0 - i * 0.07)
+		b.loft([[Vector3.DOWN * r * 0.6, r * 0.5, r * 0.5], [Vector3.ZERO, r, r], [Vector3.UP * length * 0.5, r * 0.93, r * 0.93], [Vector3.UP * length, r * 0.95, r * 0.95], [Vector3.UP * (length + r * 0.6), r * 0.5, r * 0.5]], color, Looks.CLOTH, 8, 1.0, Transform3D(Basis(Quaternion(Vector3.UP, (to - from).normalized())), from))
 
 static func grenade() -> Node3D:
 	return Models.part("grenade", func(b: Blocks) -> void:
@@ -487,7 +500,8 @@ func _physics_process(dt: float) -> void:
 	if body.armor != "":
 		speed *= Body.ARMORS[body.armor].slow
 	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * speed
-	var grip := 11.0 if is_on_floor() else 1.6
+	# You have weight: it takes a moment to get going, and another to stop.
+	var grip := (7.0 if wish.length() > 0.1 else 9.0) if is_on_floor() else 1.2
 	velocity.x = lerpf(velocity.x, wish.x, minf(1.0, grip * dt))
 	velocity.z = lerpf(velocity.z, wish.z, minf(1.0, grip * dt))
 	if is_on_floor():

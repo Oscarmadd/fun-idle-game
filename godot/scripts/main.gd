@@ -5,7 +5,7 @@ const SAVE := "user://settings.cfg"
 const KEYS := {
 	forward = [KEY_W, KEY_UP], back = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT],
 	run = [KEY_SHIFT], crouch = [KEY_C, KEY_CTRL], jump = [KEY_SPACE], reload = [KEY_R], medkit = [KEY_Q], bandage = [KEY_X], search = [KEY_E, KEY_F],
-	first = [KEY_1], other = [KEY_2], rounds = [KEY_T], grenade = [KEY_G], bag = [KEY_TAB, KEY_I], chart = [KEY_M], gear = [KEY_N],
+	first = [KEY_1], other = [KEY_2], rounds = [KEY_T], grenade = [KEY_G], bag = [KEY_TAB, KEY_I], chart = [KEY_M], gear = [KEY_N], check = [KEY_Z],
 	pause = [KEY_ESCAPE], fullscreen = [KEY_F11],
 }
 ## What each key does, for the settings and pause screens.
@@ -13,11 +13,11 @@ const CONTROLS := [
 	["W A S D", "Move"], ["Shift", "Run"], ["C", "Crouch"], ["Space", "Jump"],
 	["Left click", "Fire"], ["Right click", "Aim"], ["R", "Reload"], ["T", "Change rounds"],
 	["1  2  Wheel", "Change guns"], ["G", "Throw a grenade"], ["E", "Search a body or container"], ["Tab", "Bag and attachments"],
-	["M", "Map"], ["N", "Night gear"], ["X", "Bandage, stops bleeding"], ["Q", "Medkit, heals a lot"],
+	["M", "Map"], ["N", "Night gear"], ["Z", "Check yourself, your gun and the way out"], ["X", "Bandage, stops bleeding"], ["Q", "Medkit, heals a lot"],
 	["Esc", "Pause and settings"], ["F11", "Full screen on or off"],
 ]
 
-var settings := { quality = 1, scale = 1.0, sensitivity = 1.0, fov = 75.0, volume = 0.8, limit = 0, window = 0 }
+var settings := { quality = 1, scale = 1.0, sensitivity = 1.0, fov = 75.0, volume = 0.8, limit = 0, window = 0, display = 0, frames = 0 }
 ## Every map there is, in the order the menu lists them.
 const MAPS := { valley = preload("res://scripts/valley.gd"), docks = preload("res://scripts/docks.gd") }
 var world: World
@@ -188,18 +188,21 @@ func _weather() -> void:
 	hear = sky.hear
 	var e := _air.environment
 	var gloom: float = { clear = 0.0, rain = 0.45, fog = 0.3, storm = 0.8 }[raid.weather]
-	_sun.light_color = Color(0.55, 0.68, 1.0) if night else Color(1.0, 0.9, 0.74).lerp(Color(0.85, 0.9, 0.95), gloom)
+	_sun.light_color = Color(0.55, 0.68, 1.0) if night else Color(1.0, 0.93, 0.82).lerp(Color(0.85, 0.9, 0.95), gloom)
 	_sun.light_energy = (0.62 if night else 1.6) * (1.0 - gloom * 0.75)
 	e.ambient_light_color = Color(0.32, 0.42, 0.6) if night else Color(0.60, 0.66, 0.72)
 	_ambient = (0.68 if night else 0.92) * (1.0 - gloom * 0.12)
 	e.ambient_light_energy = _ambient
-	e.fog_light_color = Color(0.06, 0.08, 0.11) if night else Color(0.6, 0.61, 0.59).lerp(Color(0.36, 0.385, 0.4), maxf(gloom, 0.75 if raid.weather == "fog" else 0.0))
+	e.fog_light_color = Color(0.06, 0.08, 0.11) if night else Color(0.53, 0.55, 0.545).lerp(Color(0.36, 0.385, 0.4), maxf(gloom, 0.75 if raid.weather == "fog" else 0.0))
 	_haze = { clear = 0.0042, rain = 0.0085, fog = 0.026, storm = 0.014 }[raid.weather]
 	e.fog_density = _haze
 	_paint.set_shader_parameter("night", 1.0 if night else 0.0)
 	_paint.set_shader_parameter("gloom", maxf(gloom, 0.75 if raid.weather == "fog" else 0.0))
 	fx.rain(sky.rain / 200.0)
 	fx.shelter(world.covered(), world.half)
+	Looks.tell("plan", world.covered())
+	Looks.tell("half_map", world.half)
+	Looks.tell("wet", minf(1.0, sky.rain / 100.0))
 	sfx.rain(sky.rain / 200.0)
 
 ## What the night gear does to the view: green tubes, or heat.
@@ -208,15 +211,15 @@ func look_through(gear: String) -> void:
 	hud.gear = gear if gear != "torch" else ""
 	e.ambient_light_energy = _ambient
 	e.fog_density = _haze
-	Looks.grunge(0.0, 0.9, 0.3).set_shader_parameter("rim", 0.3)
-	Looks.grunge(0.0, 0.9, 0.3).set_shader_parameter("heat", 0.0)
+	Looks.grunge(0.0, Models.RIM, 0.55).set_shader_parameter("rim", 0.3)
+	Looks.grunge(0.0, Models.RIM, 0.55).set_shader_parameter("heat", 0.0)
 	match gear:
 		"nvg":
 			e.ambient_light_energy = 2.3 if raid.night else 1.6
 		"thermal":
 			e.ambient_light_energy = 1.5 if raid.night else 0.8
 			e.fog_density = _haze * 0.25
-			Looks.grunge(0.0, 0.9, 0.3).set_shader_parameter("heat", 1.0)
+			Looks.grunge(0.0, Models.RIM, 0.55).set_shader_parameter("heat", 1.0)
 
 var _haze := 0.0042
 var hear := 1.0
@@ -476,6 +479,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pause()
 	elif event.is_action_pressed("chart") and running and not bag_open:
 		chart.visible = not chart.visible
+	elif event.is_action_pressed("check"):
+		hud.check()
 	elif event.is_action_pressed("bag"):
 		if bag_open:
 			close_bag()
@@ -555,6 +560,9 @@ func _struck(e: Enemy, part: String, damage: float, pen: float, at: Vector3, alo
 		fx.blood(at, -along)
 		sfx.at("hit_body", at, 0.0, 6.0)
 	hud.mark(out.dead, out.stopped)
+	# You see how they take it. The words are for anyone who wants them.
+	if settings.display == 0:
+		return
 	if out.dead:
 		hud.note("Hit in the %s from %dm" % [Body.PARTS[part].name, roundi(at.distance_to(player.eye()))])
 	elif out.broke != "":
@@ -572,7 +580,7 @@ func enemy_shot(who: Enemy, from: Vector3, lines: Array[Vector3], muzzle: Vector
 	for along in lines:
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + along * 150.0, 1 | 2))
 		var end: Vector3 = hit.position if hit else from + along * 110.0
-		fx.tracer(muzzle, end, Color(1.0, 0.7, 0.4, 0.8))
+		fx.tracer(muzzle, end, Color(1.0, 0.74, 0.5, 0.3))
 		if hit and hit.collider == player:
 			var damage: float = who.stats.damage * Body.carry(who.stats, far) * randf_range(0.9, 1.1) * float(Tune.PLAYER.toughness)
 			player.take_hit(player.part_at(hit.position), damage, Body.bite(who.stats, far), from, who.info.name)
@@ -591,7 +599,8 @@ func enemy_died(e: Enemy) -> void:
 	var far := e.global_position.distance_to(player.global_position)
 	kill_list.append({ kind = e.kind, gun = player.gun.get("id", ""), range = far })
 	tally.longest = maxf(tally.longest, far)
-	hud.note("%s down" % e.info.name + (", bled out" if e.body.bleeding > 0 and not e.body.hp.head <= 0.0 and e._hurt < 0.4 else ""))
+	if settings.display == 1:
+		hud.note("%s down" % e.info.name + (", bled out" if e.body.bleeding > 0 and not e.body.hp.head <= 0.0 and e._hurt < 0.4 else ""))
 
 # ---- Grenades -------------------------------------------------------------
 
