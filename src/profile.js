@@ -183,6 +183,32 @@ export class Profile {
     return openTasks(this.tasks.done).filter((t) => this.vendorOpen(t.vendor));
   }
 
+  /** Places that unfinished jobs send you to, each with the names of those jobs. */
+  jobPlaces() {
+    const out = {};
+    for (const task of this.openJobs) {
+      const { place, kind } = task.goal;
+      const id = place ?? BOSSES[kind]?.home ?? (kind === 'guard' ? 'checkpoint' : null);
+      if (id && !this.taskState(task).ready) (out[id] ??= []).push(task.name);
+    }
+    return out;
+  }
+
+  /** Whether an open job wants more of an item handed in than there are in the stash. */
+  jobShort(id) {
+    return this.#jobNeeds(id) > this.count(id);
+  }
+
+  /**
+   * The ids of the items to hand in for open jobs, and no more of each than the jobs ask for.
+   * What's in the stash counts first, then `others` in order.
+   */
+  handIns(...others) {
+    const left = {};
+    for (const { goal } of this.openJobs) for (const [id, n] of Object.entries(goal.items ?? {})) left[id] = (left[id] ?? 0) + n;
+    return new Set([this.stash, ...others].flatMap((grid) => grid.items).filter((i) => left[i.id]-- > 0).map((i) => i.uid));
+  }
+
   #jobNeeds(id) {
     return this.openJobs.reduce((n, t) => n + (t.goal.items?.[id] ?? 0), 0);
   }

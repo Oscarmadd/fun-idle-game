@@ -274,7 +274,7 @@ export class Hud {
       const stats = info.kind === 'gun' && gunStats(item);
       tip.replaceChildren(...[h('b', { style: { color: RARITIES[info.rarity].color } }, info.name), h('em', null, money(valueOf(item))),
         h('span', null, stats ? `Damage ${stats.damage}${stats.pellets > 1 ? ` × ${stats.pellets}` : ''}, beats class ${stats.pen} armor, holds ${stats.mag}. ${item.loaded?.n ?? 0} loaded.` : useOf(item.id)),
-        need && h('span', { class: 'need' }, need.text)].filter(Boolean));
+        need && h('span', { class: `need ${need.job ? 'job' : ''}` }, need.text)].filter(Boolean));
     };
     const hint = () => tip.replaceChildren(h('span', null, 'Drag things to move, wear or fit them. Drag them off the panel or right-click to drop them. R turns what you’re dragging.'));
     hint();
@@ -293,7 +293,8 @@ export class Hud {
       return el;
     };
     const options = {
-      wants: (id) => profile.wants(id) > 0 || purposes(profile, id).some((n) => n.now),
+      quests: profile.handIns(kit.pouch, kit.packGrid, kit.pockets, ...(looting ? [looting.grid] : [])),
+      wants: (id) => purposes(profile, id).some((n) => n.now && !n.job),
       onquick: (item) => this.#quick(item), ondrag: (e, item) => this.dragger.start(e, item),
     };
     const cell = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell'));
@@ -322,7 +323,13 @@ export class Hud {
     this.picture ??= paintMap(this.raid.map, 8);
     this.mapCanvas = h('canvas', { width: this.picture.width, height: this.picture.height, onclick: (e) => this.#mark(e) });
     this.#markMap();
-    return [h('h2', null, 'Ardov valley'), this.mapCanvas, h('p', { class: 'note' }, 'White is you, green is a way out. Click anywhere to leave yourself a marker, and click it again to clear it.')];
+    const jobs = Object.keys(this.#jobPlaces).length > 0;
+    return [h('h2', null, 'Ardov valley'), this.mapCanvas, h('p', { class: 'note' }, 'White is you, green is a way out. Click anywhere to leave yourself a marker, and click it again to clear it.', jobs && h('b', { class: 'job' }, ' Pink is where a job sends you.'))];
+  }
+
+  /** Drifter runs don't count toward jobs, so nothing is marked during one. */
+  get #jobPlaces() {
+    return this.raid.scav ? {} : this.profile.jobPlaces();
   }
 
   #mark(e) {
@@ -340,6 +347,15 @@ export class Hud {
     const { raid } = this;
     const s = 8 / TILE;
     c.drawImage(this.picture, 0, 0);
+    const jobs = this.#jobPlaces;
+    for (const p of raid.map.places) {
+      if (!jobs[p.id]) continue;
+      c.fillStyle = 'rgba(240, 96, 158, .26)';
+      c.fillRect(p.x * 8, p.y * 8, p.w * 8, p.h * 8);
+      c.strokeStyle = '#f0609e';
+      c.lineWidth = 5;
+      c.strokeRect(p.x * 8, p.y * 8, p.w * 8, p.h * 8);
+    }
     for (const p of raid.markers) {
       c.fillStyle = '#c79a48';
       c.beginPath();
@@ -352,8 +368,11 @@ export class Hud {
     c.textAlign = 'center';
     c.shadowColor = '#000';
     c.shadowBlur = 6;
-    c.fillStyle = '#d6d0bd';
-    for (const p of raid.map.places) c.fillText(p.name, (p.x + p.w / 2) * 8, (p.y - 1) * 8);
+    for (const p of raid.map.places) {
+      c.fillStyle = jobs[p.id] ? '#ff9ccb' : '#d6d0bd';
+      c.fillText(p.name, (p.x + p.w / 2) * 8, (p.y - 1) * 8);
+      if (jobs[p.id]) c.fillText(jobs[p.id].join(', '), (p.x + p.w / 2) * 8, (p.y + p.h / 2) * 8 + 8);
+    }
     for (const e of raid.exits) {
       c.fillStyle = '#9dbb70';
       c.fillRect(e.x * s - 9, e.y * s - 9, 18, 18);

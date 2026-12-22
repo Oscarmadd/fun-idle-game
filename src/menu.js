@@ -140,8 +140,10 @@ export class Menu {
   // ---- Character: loadout, backpack and stash ------------------------------------
 
   #gridOptions(extra = {}) {
+    const { pouch, packGrid, pockets } = this.profile.kit;
     return {
-      selected: this.selected, wants: (id) => purposes(this.profile, id).some((n) => n.now) || this.profile.wants(id) > 0,
+      quests: this.profile.handIns(pouch, packGrid, pockets),
+      selected: this.selected, wants: (id) => purposes(this.profile, id).some((n) => n.now && !n.job),
       onpick: (item) => this.dragger.moved || this.pick(this.selected === item.uid ? null : item.uid),
       onquick: (item) => this.#quick(item), ondrag: (e, item) => this.dragger.start(e, item), ...extra,
     };
@@ -243,7 +245,7 @@ export class Menu {
         h('p', { class: 'note' }, v.about, ' ', h('b', null, `Pays best for ${this.#paysBest(this.vendor)}.`)),
         !p.vendorOpen(this.vendor) && h('div', { class: 'lock' }, h('b', null, 'Won’t deal with you yet'), h('span', null, `${this.#opensText(this.vendor)}. You are level ${p.level}.`)),
         job && h('button', { type: 'button', class: 'job-line', onclick: () => this.go('jobs') }, h('b', null, `Job: ${job.name}`), h('span', null, this.#progressText(job))),
-        h('div', { class: 'scroll wares', 'data-scroll': 'shop' }, stock.map((o) => h('button', { type: 'button', class: `ware ${o.locked ? 'locked' : ''} ${this.selected === o.item.id ? 'on' : ''}`, onclick: () => this.pick(o.item.id) },
+        h('div', { class: 'scroll wares', 'data-scroll': 'shop' }, stock.map((o) => h('button', { type: 'button', class: `ware ${p.jobShort(o.item.id) ? 'quest' : ''} ${o.locked ? 'locked' : ''} ${this.selected === o.item.id ? 'on' : ''}`, onclick: () => this.pick(o.item.id) },
           itemPicture(o.item), h('b', null, ITEMS[o.item.id].name), h('span', { class: `price ${o.trade ? 'trade' : ''} ${o.price > p.money || (o.trade && !p.hasAll(o.trade)) ? 'short' : ''}` }, o.locked ? `Trust ${o.trust}` : !o.left ? 'Sold out' : o.trade ? this.#tradeText(o.trade) : money(o.price)), !o.locked && h('small', null, `${o.left} left`))))),
       this.#stash('Your stash'),
       buying ? h('aside', { class: 'detail' }, itemCard(p, buying.item, [[buying.locked ? (p.vendorOpen(this.vendor) ? `Needs trust level ${buying.trust}` : this.#opensText(this.vendor)) : buying.trade ? 'Trade' : `Buy for ${money(buying.price)}`, () => this.act(() => p.buy(this.vendor, buying.item.id), `${buying.trade ? 'Traded for' : 'Bought'}: ${ITEMS[buying.item.id].name}`), 'main', buying.locked || !buying.left || buying.price > p.money || (buying.trade && !p.hasAll(buying.trade))]], { price: buying.price, onclose: () => this.pick(null) }), buying.trade && h('div', { class: 'asking' }, h('h4', null, 'Wants in return'), this.needs(buying.trade))) : this.#detail(),
@@ -280,7 +282,7 @@ export class Menu {
     const locked = !p.fleaOpen && h('div', { class: 'lock' }, h('b', null, `Opens at level ${FLEA_LEVEL}`), h('span', null, `You are level ${p.level}. Until then you can look, but not trade. Raids, kills and jobs all give experience.`), h('i', { style: { '--v': p.level / FLEA_LEVEL } }));
     const row = (l) => {
       const diff = off(l);
-      return h('div', { class: `offer ${this.selected === l.item.uid ? 'on' : ''}` },
+      return h('div', { class: `offer ${p.jobShort(l.item.id) ? 'quest' : ''} ${this.selected === l.item.uid ? 'on' : ''}` },
         h('button', { type: 'button', class: 'offer-item', onclick: () => this.pick(l.item.uid) }, itemPicture(l.item), h('span', null, h('b', { style: { color: RARITIES[ITEMS[l.item.id].rarity].color } }, ITEMS[l.item.id].name), h('small', null, l.seller))),
         h('span', { class: `deal ${diff < -0.12 ? 'good' : diff > 0.2 ? 'bad' : ''}` }, `${diff > 0 ? '+' : ''}${Math.round(diff * 100)}%`),
         h('span', { class: 'ends' }, `${Math.max(1, Math.round((l.until - now) / 60e3))} min`),
@@ -385,7 +387,7 @@ export class Menu {
     const { profile: p, map } = this;
     const { settings, kit } = p;
     this.picture ??= paintMap(map, 8);
-    const goals = p.openJobs.filter((t) => t.goal.place).map((t) => t.goal.place);
+    const jobs = p.jobPlaces();
     const canvas = h('canvas', { class: 'valley', width: this.picture.width, height: this.picture.height, 'aria-hidden': 'true' });
     const c = canvas.getContext('2d');
     c.drawImage(this.picture, 0, 0);
@@ -396,15 +398,15 @@ export class Menu {
       this.render();
     };
     const rumored = p.next.rumors.map((id) => BOSSES[id].home);
-    const about = (o) => [`${DANGER[o.danger]} danger`, goals.includes(o.id) && 'Job here', p.count(`key_${o.id}`) > 0 && 'You have the key', rumored.includes(o.id) && 'Boss rumored'].filter(Boolean).join('. ');
+    const about = (o) => [`${DANGER[o.danger]} danger`, p.count(`key_${o.id}`) > 0 && 'You have the key', rumored.includes(o.id) && 'Boss rumored'].filter(Boolean).join('. ');
     const weather = WEATHER[p.next.weather];
     const guns = GUN_SLOTS.map((s) => kit[s]).filter(Boolean);
     const risk = SLOTS.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0);
     return [
-      h('section', { class: 'panel map-panel' }, h('h2', null, 'Ardov valley', h('small', null, 'Pick places to mark on your map')),
+      h('section', { class: 'panel map-panel' }, h('h2', null, 'Ardov valley', h('small', null, 'Pick places to mark on your map. Pink ones have a job')),
         h('div', { class: 'map-wrap' }, canvas, map.places.map((o) => {
           const at = settings.plan.indexOf(o.id);
-          return h('button', { type: 'button', class: `pin danger-${o.danger} ${at >= 0 ? 'on' : ''} ${rumored.includes(o.id) ? 'rumored' : ''}`, style: { left: `${((o.x + o.w / 2) / MAP_W) * 100}%`, top: `${((o.y + o.h / 2) / MAP_H) * 100}%` }, onclick: () => toggle(o.id) }, h('i', null, at >= 0 ? String(at + 1) : ''), h('b', null, o.name), h('small', null, about(o)));
+          return h('button', { type: 'button', class: `pin danger-${o.danger} ${at >= 0 ? 'on' : ''} ${rumored.includes(o.id) ? 'rumored' : ''} ${jobs[o.id] ? 'quest' : ''}`, style: { left: `${((o.x + o.w / 2) / MAP_W) * 100}%`, top: `${((o.y + o.h / 2) / MAP_H) * 100}%` }, onclick: () => toggle(o.id) }, h('i', null, at >= 0 ? String(at + 1) : ''), h('b', null, o.name), h('small', null, about(o)), jobs[o.id] && h('small', { class: 'job' }, `Job: ${jobs[o.id].join(', ')}`));
         }))),
       h('section', { class: 'panel brief' }, h('h2', null, 'When to go'),
         this.#options('night', [[false, 'By day', `${weather.name}. ${weather.note}.`], [true, 'By night', `${weather.name}. ${weather.note}. The dark cuts your view in half, but there is more loot and 25% more experience.`]]),
@@ -446,7 +448,9 @@ export class Menu {
   report(r, again) {
     const { profile: p } = this;
     const close = () => { sheet.remove(); this.root.hidden = false; this.go('home'); };
-    const best = r.items.slice(0, 14);
+    const handIns = p.handIns(p.kit.pouch);
+    // Things for a job come first, so they can't be missed.
+    const best = [...r.items].sort((a, b) => handIns.has(b.uid) - handIns.has(a.uid)).slice(0, 14);
     const sheet = h('div', { class: `report ${r.survived ? 'lived' : 'died'}` }, h('div', { class: 'report-box' },
       h('h2', null, r.scav ? (r.survived ? 'Your drifter made it' : 'Your drifter didn’t make it') : r.survived ? 'Extracted' : { time: 'Missing in action', quit: 'Gave up' }[r.killer.how] && !r.killer.gun ? { time: 'Missing in action', quit: 'Gave up' }[r.killer.how] : 'Killed in action'),
       h('p', { class: 'tag' }, r.survived ? `Out by the ${r.exit} after ${clock(r.time)}.` : r.killer.gun ? `${r.killer.name} got you with a ${ITEMS[r.killer.gun].name} after ${clock(r.time)}. ${r.scav ? 'Nothing of yours was lost.' : `Gear worth ${money(r.lostValue)} is gone.`}` : `${{ time: 'You were still in the valley when the way out closed.', quit: `You walked away after ${clock(r.time)}.`, blood: `You died of your wounds after ${clock(r.time)}.` }[r.killer.how]} ${r.scav ? 'Nothing of yours was lost.' : `Gear worth ${money(r.lostValue)} is gone.`}`),
@@ -458,8 +462,8 @@ export class Menu {
       r.insured > 0 && h('p', { class: 'note' }, `Your gear was insured. Whatever they find comes back in ${r.insured >= 120 ? `${r.insured / 60} hours` : 'an hour'}.`),
       best.length > 0 && h('h4', null, r.scav ? 'Handed over to you' : 'Brought home'),
       h('div', { class: 'haul' }, best.map((i) => {
-        const needed = purposes(p, i.id).find((n) => n.now);
-        return h('div', { style: { '--tint': RARITIES[ITEMS[i.id].rarity].color } }, itemPicture(i), h('b', null, ITEMS[i.id].name), h('small', null, needed ? `For ${needed.short}` : money(valueOf(i))));
+        const needed = purposes(p, i.id).find((n) => n.now || n.job);
+        return h('div', { class: handIns.has(i.uid) ? 'quest' : '', style: { '--tint': RARITIES[ITEMS[i.id].rarity].color } }, itemPicture(i), h('b', null, ITEMS[i.id].name), h('small', null, needed ? `For ${needed.short}` : money(valueOf(i))));
       }), r.items.length > 14 && h('div', { class: 'more' }, `and ${r.items.length - 14} more`)),
       r.sold > 0 && h('p', { class: 'note' }, `Spare loot sold for ${money(r.sold)}.`),
       r.left > 0 && h('p', { class: 'note' }, `Your stash is full, so ${plural(r.left, 'item')} went straight to the vendors.`),

@@ -8,6 +8,7 @@
   --rust: #b5562d;
   --moss: #8fa56b;
   --brass: #c79a48;
+  --quest: #f0609e;
   --cell: 42px;
   --narrow: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   color-scheme: dark;
@@ -71,6 +72,13 @@ h2 .mini + .mini { margin-left: 0; }
 .item .label { position: absolute; left: 3px; right: 3px; top: 1px; font: 500 12px/1.1 var(--narrow); white-space: nowrap; overflow: hidden; text-align: right; text-shadow: 0 1px 2px #000; color: #c4bea9; }
 .item .worn { position: absolute; right: 3px; bottom: 1px; font: 600 12px/1 var(--narrow); color: var(--brass); text-shadow: 0 1px 2px #000; }
 .item .needed, .needed-key { position: absolute; left: 0; bottom: 0; border: 6px solid; border-color: transparent transparent var(--brass) var(--brass); }
+/* Pink is only ever used for jobs: things to hand in, and places to go. */
+.item.quest { border-color: var(--quest); background: color-mix(in oklab, var(--quest) 30%, #1a1c17); box-shadow: inset 0 0 0 1px var(--quest); }
+.item.quest:hover { background: color-mix(in oklab, var(--quest) 42%, #1a1c17); }
+.ware.quest, .haul .quest { border-color: var(--quest); background: color-mix(in oklab, var(--quest) 16%, #171915); }
+.offer.quest .offer-item { box-shadow: inset 3px 0 0 var(--quest); background: color-mix(in oklab, var(--quest) 14%, transparent); }
+.uses .job, .tip .job { color: #ff9ccb; }
+.uses .job::before { background: var(--quest); }
 .ghost { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; opacity: 0.85; }
 
 /* Item card */
@@ -306,6 +314,8 @@ h2 .mini + .mini { margin-left: 0; }
 .options .off { opacity: 0.5; }
 .rumor { border-left: 3px solid #a5402a; padding: 5px 9px; background: #1f1814; font-size: 14px; }
 .pin.rumored { border-color: #a5402a; }
+.pin.quest { border: 2px solid var(--quest); background: color-mix(in oklab, var(--quest) 24%, rgba(14, 16, 13, 0.9)); }
+.job, .pin .job { color: #ff9ccb; }
 .taking { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .taking div { border: 1px solid var(--line); background: #141612; padding: 6px; display: grid; justify-items: center; align-content: space-between; gap: 4px; text-align: center; font: 500 14px/1.1 var(--narrow); min-height: 82px; }
 .taking img { height: 46px; max-width: 100%; object-fit: contain; }
@@ -455,7 +465,7 @@ body.raiding #toasts { bottom: 150px; }
 .tip { border-top: 1px solid var(--line); padding-top: 9px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; min-height: 62px; align-content: start; width: 0; min-width: 100%; }
 .tip b, .tip em { font: 600 18px/1.2 var(--narrow); }
 .tip span { grid-column: 1 / -1; font-size: 14px; color: #bab5a2; }
-.tip .need { color: #e3c07c; }
+.tip .need:not(.job) { color: #e3c07c; }
 .item .count { color: var(--bone); }
 .rounds-line.short b { color: #e2704f; }
 .pause { position: absolute; inset: 0; background: rgba(8, 9, 8, 0.72); display: grid; place-items: center; pointer-events: auto; z-index: 20; }

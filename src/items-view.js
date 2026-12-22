@@ -14,7 +14,7 @@ export function purposes(profile, id) {
   const have = profile.count(id);
   for (const task of profile.openJobs) {
     const n = task.goal.items?.[id];
-    if (n) out.push({ now: have < n, short: `Job: ${task.name}`, text: `Job “${task.name}” needs ${n}. You have ${have} in the stash.` });
+    if (n) out.push({ job: true, now: have < n, short: `Job: ${task.name}`, text: `Job “${task.name}” needs ${n}. You have ${have} in the stash.` });
   }
   const { planned } = profile;
   for (const [roomId, room] of Object.entries(ROOMS)) {
@@ -35,7 +35,7 @@ export function itemPicture(item, extra = {}) {
 }
 
 /** One item tile inside a grid. */
-function tile(item, { selected, wanted, onpick, onquick, ondrag }) {
+function tile(item, { selected, wanted, quest, onpick, onquick, ondrag }) {
   const info = ITEMS[item.id];
   const [w, ht] = sizeOf(item);
   const turned = item.rot;
@@ -43,7 +43,7 @@ function tile(item, { selected, wanted, onpick, onquick, ondrag }) {
   return h(
     'button',
     {
-      class: `item ${selected ? 'on' : ''}`, 'data-uid': item.uid, 'aria-label': info.name, title: info.name, type: 'button',
+      class: `item ${selected ? 'on' : ''} ${quest ? 'quest' : ''}`, 'data-uid': item.uid, 'aria-label': quest ? `${info.name}, needed for a job` : info.name, title: quest ? `${info.name} (needed for a job)` : info.name, type: 'button',
       style: { '--x': item.x, '--y': item.y, '--w': w, '--h': ht, '--tint': RARITIES[info.rarity].color },
       onclick: () => onpick?.(item), ondblclick: () => onquick?.(item), onpointerdown: ondrag && ((e) => ondrag(e, item)),
     },
@@ -52,15 +52,15 @@ function tile(item, { selected, wanted, onpick, onquick, ondrag }) {
     worn && h('span', { class: 'worn' }, `${Math.round((item.points / full(item.id)) * 100)}%`),
     item.count > 0 && h('span', { class: 'worn count' }, String(item.count)),
     item.loaded && h('span', { class: 'worn count' }, String(item.loaded.n)),
-    wanted && h('span', { class: 'needed', title: 'Needed for the hideout or a job' }),
+    wanted && !quest && h('span', { class: 'needed', title: 'Needed for the hideout' }),
   );
 }
 
 export function gridView(grid, name, options) {
-  const { selected, wants, ...rest } = options;
+  const { selected, wants, quests, ...rest } = options;
   return h(
     'div', { class: 'grid', 'data-grid': name, style: { '--cols': grid.w, '--rows': grid.h } },
-    grid.items.map((item) => tile(item, { ...rest, selected: selected === item.uid, wanted: wants?.(item.id) })),
+    grid.items.map((item) => tile(item, { ...rest, selected: selected === item.uid, wanted: wants?.(item.id), quest: quests?.has(item.uid) })),
   );
 }
 
@@ -98,7 +98,7 @@ export function itemCard(profile, item, actions = [], { price, onclose } = {}) {
     h('p', { class: 'kind' }, h('span', { style: { color: RARITIES[info.rarity].color } }, RARITIES[info.rarity].name), `  ${KIND_NAMES[info.kind]}  ${info.size.join('×')}`),
     h('p', { class: 'about' }, info.about),
     h('h4', null, 'What it’s for'),
-    h('ul', { class: 'uses' }, h('li', null, useOf(item.id)), needs.map((n) => h('li', { class: n.now ? 'now' : '' }, n.text)),
+    h('ul', { class: 'uses' }, h('li', null, useOf(item.id)), needs.map((n) => h('li', { class: `${n.now ? 'now' : ''} ${n.job ? 'job' : ''}` }, n.text)),
       ['material', 'medical', 'food'].includes(info.kind) && !needs.length && h('li', null, 'Nothing needs this any more, so it is safe to sell.')),
     GUNS[item.id] && gunBars(item),
     GUNS[item.id] && h('p', { class: 'mods' }, MOD_SLOTS.map((slot) => h('span', null, `${slot}: `, h('b', null, item.mods?.[slot] ? ITEMS[item.mods[slot]].name : 'empty')))),

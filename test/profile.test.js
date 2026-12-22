@@ -412,3 +412,27 @@ test('a save from before night raids and insurance still loads and raids', () =>
   p.finishRaid(raid.result, NOW);
   assert.equal(p.record.raids, 1);
 });
+
+test('only as many items as a job asks for are marked to hand in', () => {
+  const p = fresh();
+  const task = p.openJobs.find((t) => t.goal.items);
+  assert.ok(task, 'a new player has a job that wants items');
+  const [id, n] = Object.entries(task.goal.items)[0];
+  p.stash.items = p.stash.items.filter((i) => i.id !== id);
+  const wanted = p.openJobs.reduce((sum, t) => sum + (t.goal.items?.[id] ?? 0), 0);
+  assert.ok(p.jobShort(id) && n > 0);
+  const found = makeItem(id);
+  autoPut(p.kit.packGrid, found);
+  assert.ok(p.handIns(p.kit.packGrid).has(found.uid));
+  for (let i = 0; i < wanted; i++) add(p, id);
+  assert.ok(!p.jobShort(id));
+  assert.equal(p.handIns(p.kit.packGrid).size, p.handIns().size);
+  assert.ok(!p.handIns(p.kit.packGrid).has(found.uid), 'the stash already has enough');
+});
+
+test('job places are marked until that part of the job is done', () => {
+  const p = fresh();
+  assert.ok(p.jobPlaces().clinic, 'the first medic job is at the clinic');
+  for (const t of p.openJobs) p.tasks.progress[t.id] = 999;
+  assert.deepEqual(p.jobPlaces(), {});
+});
