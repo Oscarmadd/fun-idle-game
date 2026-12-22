@@ -1,5 +1,5 @@
 import {
-  AMMO, ARMORS, AUTO, BODY, BODY_SEARCH_TIME, BOSSES, ENEMIES, EXTRACT_TIME, EYES, GRENADE, HELMETS, MEDICAL, NIGHT, PLAYER, ROUNDS, SPEED, TILE, TOUGHNESS, WEATHER,
+  AMMO, ARMORS, AUTO, BODY, BODY_SEARCH_TIME, BOSSES, ENEMIES, EXTRACT_TIME, EYES, GRENADE, HELMETS, MEDICAL, NIGHT, PLAYER, RESPONSE, ROUNDS, SPEED, TILE, TOUGHNESS, WEATHER,
 } from './config.js';
 import { GUN_SLOTS, SLOTS, attach, detach, equip, find, move, roundsOf, takeRounds, wearPack } from './carry.js';
 import { autoPut, makeGrid, remove, sizeOf } from './grid.js';
@@ -599,12 +599,17 @@ export class Raid {
       const home = map.places.find((p) => p.id === BOSSES[id].home);
       const somewhere = () => ({ x: (home.x + rng.range(0, home.w)) * TILE, y: (home.y + rng.range(0, home.h)) * TILE });
       this.#spawn(id, somewhere, home);
-      for (let i = 0; i < BOSSES[id].crew; i++) this.#spawn('crew', somewhere, home);
+      // Bodyguards take the place of the people who are usually there.
+      for (let i = 0; i < BOSSES[id].crew; i++) {
+        const regular = this.enemies.findIndex((e) => e.place === home && !BOSSES[e.kind] && e.kind !== 'crew');
+        if (regular >= 0) this.enemies.splice(regular, 1);
+        this.#spawn('crew', somewhere, home);
+      }
     }
     const anywhere = () => ({ x: rng.range(8, MAP_W - 8) * TILE, y: rng.range(8, MAP_H - 8) * TILE });
-    for (let i = 0; i < 7; i++) this.#spawn(i < 5 ? 'scav' : 'deserter', anywhere, null);
+    for (let i = 0; i < 6; i++) this.#spawn(i < 4 ? 'scav' : 'deserter', anywhere, null);
     for (let i = rng.chance(0.4) ? 2 : 1; i > 0; i--) this.#spawn('rival', anywhere, null);
-    this.enemies = this.enemies.filter((e) => dist(e, op) > 420);
+    this.enemies = this.enemies.filter((e) => dist(e, op) > 560);
   }
 
   #spawn(kind, where, place) {
@@ -657,12 +662,30 @@ export class Raid {
       if (dist(at, this.op) < 700) this.#emit('heard', { x: at.x, y: at.y });
       return;
     }
-    for (const e of this.enemies) {
-      const d = dist(e, at);
-      if (d > radius || e.contact || e.calm) continue;
-      const error = d * 0.18;
-      e.heard = { x: at.x + this.rng.range(-error, error), y: at.y + this.rng.range(-error, error) };
-      e.path = [];
+    this.#rally(this.enemies.filter((e) => dist(e, at) <= radius), (e) => {
+      const error = dist(e, at) * 0.18;
+      return { x: at.x + this.rng.range(-error, error), y: at.y + this.rng.range(-error, error) };
+    });
+  }
+
+  /** How many people are fighting the player or on their way over. */
+  get #pressure() {
+    return this.enemies.filter((e) => (e.contact || e.heard) && dist(e, this.op) < RESPONSE.reach).length;
+  }
+
+  /** Sends the nearest few to look into something. The rest turn to face it and stay put. */
+  #rally(who, where) {
+    let room = RESPONSE.most - this.#pressure;
+    for (const e of who.sort((a, b) => dist(a, this.op) - dist(b, this.op))) {
+      if (e.contact || e.calm) continue;
+      if (e.heard || room > 0) {
+        if (!e.heard) room -= 1;
+        e.heard = where(e);
+        e.path = [];
+      } else {
+        e.guarding = { ...where(e), left: 12 };
+        e.path = [];
+      }
     }
   }
 
@@ -764,7 +787,7 @@ export class Raid {
         e.react = e.type.react * rng.range(0.7, 1.3);
         e.tactic = null;
         this.#emit('alerted', { x: e.x, y: e.y });
-        for (const o of this.enemies) if (o !== e && !o.contact && !o.calm && dist(o, e) < 280) o.heard ??= { x: op.x, y: op.y };
+        this.#rally(this.enemies.filter((o) => o !== e && dist(o, e) < 280), () => ({ x: op.x, y: op.y }));
       }
       e.contact = { x: op.x, y: op.y, age: 0, foe: op };
       e.heard = null;
@@ -787,6 +810,12 @@ export class Raid {
       }
       return;
     }
+    if (e.guarding) {
+      this.#stop(e);
+      e.angle = turn(e.angle, bearing(e, e.guarding), dt * 4);
+      if ((e.guarding.left -= dt) <= 0) e.guarding = null;
+      return;
+    }
     e.wander -= dt;
     if (e.path.length) return void this.#follow(e, SPEED.sneak, dt);
     this.#stop(e);
@@ -794,7 +823,7 @@ export class Raid {
     if (e.wander > 0) return;
     e.wander = rng.range(4, 11);
     // Some of the drifting ones head for whatever is going on near the player.
-    const p = e.place ?? (rng.chance(0.5) ? map.placeAt(op.x, op.y) : null) ?? rng.pick(map.places);
+    const p = e.place ?? (this.time > RESPONSE.calm && !this.#pressure && rng.chance(0.4) ? map.placeAt(op.x, op.y) : null) ?? rng.pick(map.places);
     const x = (p.x + rng.range(0, p.w)) * TILE;
     const y = (p.y + rng.range(0, p.h)) * TILE;
     if (map.fits(x, y, 6) && !map.vaultAt(x, y)) e.path = map.path(e.x, e.y, x, y) ?? [];

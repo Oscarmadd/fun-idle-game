@@ -530,9 +530,10 @@ export class GameMap {
       const x = at % MAP_W;
       return { x: (x + 0.5) * TILE, y: ((at - x) / MAP_W + 0.5) * TILE };
     };
+    // Raids start out in the quiet, well away from anywhere people live.
     this.spawns = [
-      { side: 'west', ...spot(3, 40) }, { side: 'west', ...spot(3, 62) }, { side: 'west', ...spot(46, 3) },
-      { side: 'east', ...spot(146, 32) }, { side: 'east', ...spot(145, 60) }, { side: 'east', ...spot(140, 95) },
+      { side: 'west', ...spot(3, 51) }, { side: 'west', ...spot(3, 3) }, { side: 'west', ...spot(55, 3) },
+      { side: 'east', ...spot(146, 96) }, { side: 'east', ...spot(125, 96) }, { side: 'east', ...spot(105, 96) },
     ];
     this.exits = [
       { side: 'west', name: 'West road', ...spot(3, roadY(3)) }, { side: 'west', name: 'Drainage pipe', ...spot(44, 96) }, { side: 'west', name: 'Hunters’ trail', ...spot(4, 8) },

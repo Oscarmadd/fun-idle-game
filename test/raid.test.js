@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BODY, ENEMIES, EXTRACT_TIME, LEGENDARY, PLAYER, ROUNDS, TILE } from '../src/config.js';
+import { BODY, ENEMIES, EXTRACT_TIME, LEGENDARY, PLAYER, RESPONSE, ROUNDS, TILE } from '../src/config.js';
 import { autoPut, makeGrid } from '../src/grid.js';
 import { gunStats, legendaryChance, makeItem } from '../src/items.js';
 import { Raid, theValley } from '../src/raid.js';
@@ -43,15 +43,39 @@ test('the same seed and the same input play out the same way', () => {
 test('sprinting is faster than walking until stamina runs out', () => {
   const far = (sprint) => {
     const raid = quiet();
-    const { x } = raid.op;
-    Object.assign(raid.input, { x: x < 1200 ? 1 : -1, sprint });
+    const { x, y } = raid.op;
+    const way = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => raid.map.walkable({ x, y }, { x: x + a * 160, y: y + b * 160 }));
+    Object.assign(raid.input, { x: way[0], y: way[1], sprint });
     run(raid, 1.2);
-    return [Math.abs(raid.op.x - x), raid.op.stamina];
+    return [Math.hypot(raid.op.x - x, raid.op.y - y), raid.op.stamina];
   };
   const [walked] = far(false);
   const [ran, stamina] = far(true);
   assert.ok(ran > walked * 1.3, `${ran} against ${walked}`);
   assert.ok(stamina < 1);
+});
+
+test('raids start far from anyone and from anywhere busy', () => {
+  const map = theValley();
+  for (const s of map.spawns) for (const p of map.places) {
+    const gap = Math.hypot(Math.max(p.x * TILE - s.x, 0, s.x - (p.x + p.w) * TILE), Math.max(p.y * TILE - s.y, 0, s.y - (p.y + p.h) * TILE));
+    assert.ok(gap > 160, `${p.id} is ${Math.round(gap)} from a start`);
+  }
+  for (let seed = 1; seed <= 20; seed++) {
+    const raid = new Raid({ seed, kit: kit() });
+    for (const e of raid.enemies) assert.ok(Math.hypot(e.x - raid.op.x, e.y - raid.op.y) > 500);
+  }
+});
+
+test('one shot brings a few people, not everybody', () => {
+  const raid = new Raid({ seed: 3, kit: kit(), weather: 'clear' });
+  raid.enemies = raid.enemies.slice(0, 8);
+  raid.enemies.forEach((e, i) => Object.assign(e, { x: raid.op.x + 200 + i * 12, y: raid.op.y, contact: null, heard: null, angle: 0 }));
+  raid.input.pressed = 0.18;
+  raid.step(1 / 30);
+  assert.equal(raid.stats.shots, 1);
+  const coming = raid.enemies.filter((e) => e.heard).length;
+  assert.ok(coming > 0 && coming <= RESPONSE.most, `${coming} came`);
 });
 
 test('shots come out of the magazine, and reloads out of what is carried', () => {

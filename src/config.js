@@ -114,6 +114,13 @@ export const ENEMIES = {
   crew: { name: 'Bodyguard', hp: 105, armor: 3, react: 0.6, shake: 6, guns: ['kr5', 'kestrel', 'breaker'], view: 340 },
 };
 
+/**
+ * How many people come after the player at once. Everyone else who hears a
+ * shot gets ready and holds where they are. `calm` is how long, in seconds,
+ * before anyone drifts toward the player on purpose.
+ */
+export const RESPONSE = { most: 3, reach: 500, calm: 90 };
+
 /** Who might be in charge of a place, how often they are home, who they bring and what only they carry. */
 export const BOSSES = {
   boss: { home: 'checkpoint', chance: 0.28, crew: 0, drops: 'badge', rumor: 'The Warden’s car was seen at the checkpoint.', style: 'A battle rifle, thick armor and his whole garrison.' },
