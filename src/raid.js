@@ -1134,7 +1134,7 @@ export class Raid {
           }
           if (d > 6.5) continue;
           b.done = true;
-          const shield = map.behindLowCover(t, { x: b.x0, y: b.y0 }) ? (t.crouch && !(t === op && op.shotIn > -0.4) ? 0.93 : 0.45) : 0;
+          const shield = map.behindLowCover(t, { x: b.x0, y: b.y0 }) ? (t === op ? (op.crouch && op.shotIn <= -0.4 ? 0.9 : 0.4) : t.crouch ? 0.6 : 0.25) : 0;
           if (rng.chance(shield)) this.#emit('spark', { x: b.x, y: b.y, angle: b.angle });
           else if (t === op) this.#hitOperator(b);
           else this.#hitEnemy(t, b);

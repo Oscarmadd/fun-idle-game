@@ -31,7 +31,7 @@ export const COVER = {
   fast: { name: 'Priority cover', vendor: 'smuggler', rate: 0.17, chance: 0.8, minutes: 60 },
 };
 
-export const xpNeed = (level) => 500 + (level - 1) * 280;
+export const xpNeed = (level) => 700 + (level - 1) * 420;
 
 /** Everything the player owns between raids, and every change they can make to it. */
 export class Profile {

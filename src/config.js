@@ -87,7 +87,7 @@ export const BODY = {
 };
 
 /** Share of a round's damage the operator takes, so one bad second doesn't end a five minute raid. */
-export const TOUGHNESS = 0.42;
+export const TOUGHNESS = 0.38;
 
 export const MEDICAL = {
   medkits: 2,

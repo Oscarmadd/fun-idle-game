@@ -272,9 +272,9 @@ export class Hud {
       const info = ITEMS[item.id];
       const need = purposes(profile, item.id).find((n) => n.now);
       const stats = info.kind === 'gun' && gunStats(item);
-      tip.replaceChildren(h('b', { style: { color: RARITIES[info.rarity].color } }, info.name), h('em', null, money(valueOf(item))),
+      tip.replaceChildren(...[h('b', { style: { color: RARITIES[info.rarity].color } }, info.name), h('em', null, money(valueOf(item))),
         h('span', null, stats ? `Damage ${stats.damage}${stats.pellets > 1 ? ` × ${stats.pellets}` : ''}, beats class ${stats.pen} armor, holds ${stats.mag}. ${item.loaded?.n ?? 0} loaded.` : useOf(item.id)),
-        need && h('span', { class: 'need' }, need.text));
+        need && h('span', { class: 'need' }, need.text)].filter(Boolean));
     };
     const hint = () => tip.replaceChildren(h('span', null, 'Drag things to move, wear or fit them. Drag them off the panel or right-click to drop them. R turns what you’re dragging.'));
     hint();

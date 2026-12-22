@@ -1,13 +1,14 @@
-/** Plays a new player's first raids back to back and prints how fast they get on. Usage: node scripts/career.mjs [raids] [careers] */
+/** Plays a new player's first raids back to back and prints how fast they get on. Usage: node scripts/career.mjs [raids] [careers] [first] */
 import { Profile } from '../src/profile.js';
 import { ROOMS, nextLevel } from '../src/hideout.js';
 import { collect, recipesFor, startCraft, waiting } from '../src/workshop.js';
 import { ITEMS } from '../src/items.js';
 import { VENDORS } from '../src/vendors.js';
 import { Raid } from '../src/raid.js';
+import { playOut } from './bot.mjs';
 
-const [raids = 40, careers = 3] = process.argv.slice(2).map(Number);
-for (let c = 1; c <= careers; c++) {
+const [raids = 40, careers = 3, first = 1] = process.argv.slice(2).map(Number);
+for (let c = first; c < first + careers; c++) {
   const now = 1e12;
   const p = new Profile(null, now);
   let clock = 0;
@@ -16,8 +17,7 @@ for (let c = 1; c <= careers; c++) {
   for (let i = 1; i <= raids; i++) {
     p.catchUp(now + clock * 1000);
     p.gearUp();
-    const raid = new Raid(p.raidSetup(c * 1000 + i));
-    while (!raid.result) raid.step(1 / 30);
+    const raid = playOut(new Raid(p.raidSetup(c * 1000 + i)));
     clock += raid.time;
     p.finishRaid(raid.result);
     for (const t of p.openJobs) p.finishTask(t.id);

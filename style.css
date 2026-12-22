@@ -434,12 +434,18 @@ body.raiding.panel-open #view { cursor: default; }
 .rounds.out { color: #e2704f; }
 .prompt { position: absolute; left: 50%; bottom: 24%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: rgba(13, 15, 12, 0.88); border: 1px solid #45493c; padding: 8px 14px; font: 600 18px/1.1 var(--narrow); white-space: nowrap; }
 kbd { font: 600 16px/1 var(--narrow); border: 1px solid var(--dim); padding: 4px 8px; background: #2b2e25; }
-.drawer.pack { display: grid; gap: 10px; left: 50%; right: auto; transform: translateX(-50%); top: 74px; bottom: 150px; grid-template-rows: minmax(0, 1fr) auto; width: max-content; max-width: calc(100vw - 24px); }
+.drawer.pack { display: grid; gap: 10px; left: 50%; right: auto; transform: translateX(-50%); top: 62px; bottom: 136px; grid-template-rows: minmax(0, 1fr) auto; width: max-content; max-width: calc(100vw - 24px); }
 .pack-body { display: grid; grid-template-columns: 250px auto auto; gap: 18px; min-height: 0; }
 .pack-body > div { min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .pack-body .scroll { flex: 0 1 auto; min-height: 90px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .worn-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.rig .slot { min-height: 62px; }
+.rig > * { flex: none; }
+.rig .slot { min-height: 58px; }
+.rig .slot-gun { padding: 4px 8px 6px; }
+.rig .slot-gun .worn-item { flex-direction: row; gap: 10px; text-align: left; }
+.rig .slot-gun .worn-item img { width: 96px; height: 38px; flex: none; }
+.rig .gun-mods button { min-height: 46px; }
+body.raiding #toasts { bottom: 150px; }
 .rig .worn-item { cursor: grab; font-size: 14px; }
 .rig .worn-item img { max-height: 44px; }
 .rig .gun-mods { margin-top: 6px; }
