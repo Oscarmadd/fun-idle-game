@@ -1,4 +1,4 @@
-import { TILE } from './config.js';
+import { BOSSES, EYES, TILE } from './config.js';
 import { MAP_H, MAP_W } from './map.js';
 import { Terrain } from './terrain.js';
 
@@ -10,6 +10,10 @@ const LOOKS = {
   guard: { coat: '#47503f', vest: '#33392e', head: '#3f4838', pack: null },
   rival: { coat: '#2f3233', vest: '#20221f', head: '#26282a', pack: '#3a3a35' },
   boss: { coat: '#6e6047', vest: '#3a2a22', head: '#4d1f18', pack: null },
+  butcher: { coat: '#6b2f25', vest: '#3b3a36', head: '#8a6c55', pack: '#2c2a26' },
+  vesna: { coat: '#a09a88', vest: '#6d6a5e', head: '#7d2430', pack: null },
+  kilo: { coat: '#4a5236', vest: '#5c6342', head: '#3b4530', pack: '#3f4630' },
+  crew: { coat: '#35352f', vest: '#1f1f1c', head: '#22231f', pack: null },
 };
 const GUN_LENGTH = { pm9: 6, breaker: 15, kestrel: 11, kr5: 14, vk308: 17, longbow: 20, harrow: 19, mauler: 18, wisp: 14 };
 const smooth = (a, b, k) => a + (b - a) * k;
@@ -119,7 +123,7 @@ export class Renderer {
 
   update(raid, dt) {
     const { op } = raid;
-    const { cam } = this;
+    const { cam, map } = this;
     const { near, far } = this.zoomRange(raid);
     const foe = op.contact;
     // Looks toward trouble, or a little way ahead when there is none.
@@ -171,7 +175,8 @@ export class Renderer {
       const { x, y, w, h } = r.box;
       const gap = Math.hypot(Math.max(x - op.x, 0, op.x - x - w), Math.max(y - op.y, 0, op.y - y - h));
       const inside = raid.spotted.some((e) => e.x > x && e.x < x + w && e.y > y && e.y < y + h);
-      r.alpha = smooth(r.alpha, gap < 26 ? 0 : inside ? 0.25 : 1, 1 - Math.exp(-dt * 5));
+      const locked = map.vaults.some((v) => v.x === x && v.y === y && !raid.unlocked.has(v));
+      r.alpha = smooth(r.alpha, locked ? 1 : gap < 26 ? 0 : inside ? 0.25 : 1, 1 - Math.exp(-dt * 5));
     }
   }
 
@@ -257,6 +262,8 @@ export class Renderer {
       c.drawImage(r.canvas, r.x, r.y, r.w, r.h);
     }
     c.globalAlpha = 1;
+    this.#doors(raid);
+    this.#light(raid, view);
     this.#darkness(raid, view);
     this.#overlay(raid, view, k);
   }
@@ -468,6 +475,67 @@ export class Renderer {
     for (const b of raid.bodies) if (!b.searched && visible(b, 20)) bracket(b.x, b.y, 13, 'rgba(214,208,189,.3)');
   }
 
+  /** Steel doors on the rooms nobody has opened yet, with a lamp to say so. */
+  #doors(raid) {
+    const { c } = this;
+    for (const v of raid.map.vaults) {
+      if (raid.unlocked.has(v)) continue;
+      const x = v.door[0][0] * TILE;
+      const y = v.door[0][1] * TILE;
+      c.fillStyle = '#17191a';
+      c.fillRect(x - 1, y + 3, TILE * 2 + 2, TILE + 2);
+      c.fillStyle = '#5a5f5c';
+      c.fillRect(x + 1, y + 5, TILE * 2 - 2, TILE - 3);
+      c.fillStyle = '#8a7334';
+      for (let i = 0; i < 4; i++) c.fillRect(x + 3 + i * 7.4, y + 14, 4, 3);
+      c.fillStyle = '#c0a65c';
+      c.fillRect(x + 21, y + 8, 5, 5);
+      c.fillStyle = '#c2452c';
+      c.fillRect(x + 4, y + 8, 3, 3);
+    }
+  }
+
+  /** Night, fog and whatever the operator sees through, laid over everything. */
+  #light(raid, view) {
+    const { c } = this;
+    const { op } = raid;
+    const eyes = EYES[raid.kit.eyes?.id];
+    const wash = (color, mode = 'source-over') => {
+      c.globalCompositeOperation = mode;
+      c.fillStyle = color;
+      c.fillRect(view.x - 20, view.y - 20, view.w + 40, view.h + 40);
+      c.globalCompositeOperation = 'source-over';
+    };
+    if (raid.night) wash(eyes?.seesThrough ? '#5f5f6c' : eyes?.bright ? '#5a6272' : eyes ? '#7f9a72' : '#66708a', 'multiply');
+    if (raid.night && eyes?.bright) {
+      const g = c.createRadialGradient(op.x, op.y, 4, op.x, op.y, op.view);
+      g.addColorStop(0, 'rgba(255,226,160,.34)');
+      g.addColorStop(1, 'rgba(255,214,140,0)');
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(op.x, op.y);
+      for (let i = 0; i <= 40; i++) {
+        const a = op.angle - 0.6 + (1.2 * i) / 40;
+        const d = this.#ray(op.x, op.y, a, op.view);
+        c.lineTo(op.x + Math.cos(a) * d, op.y + Math.sin(a) * d);
+      }
+      c.fill();
+      c.globalCompositeOperation = 'source-over';
+    }
+    if (raid.weather.view < 0.9 && !eyes?.seesThrough) wash(raid.night ? 'rgba(84,92,98,.2)' : 'rgba(150,154,146,.2)');
+    if (!eyes?.seesThrough || (!raid.night && raid.weather.view > 0.9)) return;
+    for (const e of raid.spotted) {
+      const g = c.createRadialGradient(e.x, e.y, 1, e.x, e.y, 13);
+      g.addColorStop(0, 'rgba(255,214,150,.75)');
+      g.addColorStop(1, 'rgba(214,84,40,0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(e.x, e.y, 13, 0, 7);
+      c.fill();
+    }
+  }
+
   #exits(raid) {
     const { c } = this;
     if (!raid.leaving) return;
@@ -492,7 +560,7 @@ export class Renderer {
     f.setTransform(1, 0, 0, 1, 0, 0);
     f.globalCompositeOperation = 'source-over';
     f.clearRect(0, 0, w, h);
-    f.fillStyle = 'rgba(9,11,11,.5)';
+    f.fillStyle = raid.night ? 'rgba(5,7,12,.62)' : raid.weather.view < 0.7 ? 'rgba(78,82,78,.72)' : 'rgba(9,11,11,.5)';
     f.fillRect(0, 0, w, h);
     f.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
     f.globalCompositeOperation = 'destination-out';
@@ -566,7 +634,7 @@ export class Renderer {
       }
       const metres = Math.round(Math.hypot(e.x - op.x, e.y - op.y) / TILE);
       font(12);
-      c.fillStyle = e.calm ? '#a8c47a' : e === op.target ? '#e0b48e' : 'rgba(214,208,189,.75)';
+      c.fillStyle = e.calm ? '#a8c47a' : BOSSES[e.kind] ? '#e27a5c' : e === op.target ? '#e0b48e' : 'rgba(214,208,189,.75)';
       c.shadowColor = '#000';
       c.shadowBlur = 4 * dpr;
       c.fillText(`${e.type.name}${e.calm ? ' (friendly)' : ''}  ${metres} m`, x, top - 8 * dpr);
@@ -611,7 +679,7 @@ export class Renderer {
     c.lineWidth = dpr;
     c.beginPath();
     const rain = raid.time * 900;
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < raid.weather.rain; i++) {
       const x = ((i * 137.5 * dpr + rain * -0.12 * dpr) % W + W) % W;
       const y = (i * 91.7 * dpr + rain * dpr * (0.8 + (i % 5) * 0.08)) % H;
       c.moveTo(x, y);

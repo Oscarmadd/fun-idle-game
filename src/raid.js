@@ -1,8 +1,8 @@
 import {
-  ARMORS, BODY, BODY_SEARCH_TIME, COMMANDS, ENEMIES, EXTRACT_TIME, HELMETS, MEDICAL, PACKS, SPEED, STANCES, TILE, TOUGHNESS,
+  ARMORS, BODY, BODY_SEARCH_TIME, BOSSES, COMMANDS, ENEMIES, EXTRACT_TIME, EYES, HELMETS, MEDICAL, NIGHT, PACKS, ROUNDS, SPEED, STANCES, TILE, TOUGHNESS, WEATHER,
 } from './config.js';
 import { autoPut, makeGrid, remove, sizeOf } from './grid.js';
-import { CONTAINERS, ITEMS, gunStats, makeItem, openContainer, randomMods, searchBody, valueOf } from './items.js';
+import { CONTAINERS, ITEMS, extraItem, gunStats, makeItem, openContainer, randomMods, searchBody, valueOf } from './items.js';
 import { GameMap, MAP_H, MAP_W, OPEN } from './map.js';
 import { makeRng } from './rng.js';
 
@@ -24,11 +24,17 @@ export const theValley = () => (valley ??= new GameMap());
  * the pouch may be null. Whatever is still in it at the end is in `result`.
  */
 export class Raid {
-  constructor({ seed, kit = {}, stance = 'standard', plan = [], luck = { misses: 0, found: 0 }, effects = {}, wants = () => 0, scav = false }) {
+  constructor({ seed, kit = {}, stance = 'standard', plan = [], luck = { misses: 0, found: 0 }, effects = {}, wants = () => 0, scav = false, night = false, weather = 'rain', bosses, avoid = [], ammo, keys = [] }) {
+    Object.assign(this, { night, weather: WEATHER[weather], avoid, ammo });
+    /** Keys left at home that the operator has with them. Used up in place, never lost. */
+    this.keys = keys;
     /** On a scav run the valley's scavengers take the operator for one of their own. */
     this.scav = scav;
     this.rng = makeRng(seed);
     this.map = theValley();
+    this.map.lockAll();
+    this.unlocked = new Set();
+    this.bosses = bosses ?? Object.keys(BOSSES).filter((id) => this.rng.chance(BOSSES[id].chance));
     this.luck = luck;
     this.stance = STANCES[stance];
     this.effects = { medkits: 0, bandages: 0, grenades: 0, reload: 1, healAmount: 1, healSpeed: 1, spread: 1, spotting: 1, pace: 1, searchSpeed: 1, damage: 1, ...effects };
@@ -43,9 +49,9 @@ export class Raid {
     this.unreachable = new Set();
     this.cooldowns = { grenade: 0, heal: 0, hold: 0, extract: 0 };
     this.grenadesLeft = COMMANDS.grenade.count + this.effects.grenades;
-    this.kit = { gun: null, armor: null, helmet: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pouch: makeGrid({ w: 2, h: 2 }), ...kit };
+    this.kit = { gun: null, armor: null, helmet: null, eyes: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pouch: makeGrid({ w: 2, h: 2 }), ...kit };
     this.pockets = makeGrid({ w: 4, h: 1 });
-    this.stats = { killList: [], containers: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, damage: 0 };
+    this.stats = { killList: [], containers: 0, vaults: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, damage: 0 };
     this.leaving = false;
     this.holding = false;
     this.result = null;
@@ -183,11 +189,25 @@ export class Raid {
   #refreshGun() {
     const { op } = this;
     op.gun = this.kit.gun ?? makeItem('pm9');
-    op.stats = gunStats(op.gun);
+    // Found guns come with whatever was in them, unless they take the same rounds.
+    const loaded = this.ammo && this.ammo.rounds === ROUNDS[op.gun.id] ? this.ammo.type : 'standard';
+    op.stats = gunStats(op.gun, loaded);
     op.stats.spread *= this.effects.spread;
     op.stats.reload *= this.effects.reload;
-    op.view = op.stats.view;
+    op.view = op.stats.view * this.sight;
     op.mag = op.stats.mag;
+  }
+
+  /** Share of a clear day's view that the operator has left. */
+  get sight() {
+    const eyes = EYES[this.kit.eyes?.id];
+    return (this.night ? eyes?.night ?? NIGHT.view : 1) * (eyes?.seesThrough ? 1 : this.weather.view);
+  }
+
+  /** A key for this place, from home or picked up on the way. */
+  #keyFor(place) {
+    const id = `key_${place.id}`;
+    return [...this.keys, ...this.kit.pouch.items, ...this.kit.packGrid.items, ...this.pockets.items].find((k) => k.id === id && k.uses > 0);
   }
 
   /** Picks a few places on the way across, tougher ones only with the gear for them. */
@@ -195,7 +215,9 @@ export class Raid {
     const tier = (this.kit.armor ? ARMORS[this.kit.armor.id].class : 1) + (this.kit.gun && this.op.stats.pen >= 3 ? 1 : 0);
     const forward = spawn.side === 'west' ? 1 : -1;
     const options = this.map.places.filter((p) => p.danger <= Math.max(1, tier - 1 + this.stance.nerve) || (p.danger < 4 && this.rng.chance(0.12)));
-    const picked = this.rng.shuffle(options.length ? options : this.map.places).slice(0, this.stance.stops);
+    const calm = options.filter((p) => !this.avoid.includes(p.id));
+    // Somewhere with a locked room they can open is worth the walk.
+    const picked = this.rng.shuffle(calm.length ? calm : this.map.places).sort((a, b) => !!this.#keyFor(b) - !!this.#keyFor(a)).slice(0, this.stance.stops);
     return picked.sort((a, b) => (a.x - b.x) * forward).map((p) => p.id);
   }
 
@@ -207,9 +229,11 @@ export class Raid {
         this.#spawn(kind, () => ({ x: (place.x + rng.range(0, place.w)) * TILE, y: (place.y + rng.range(0, place.h)) * TILE }), place);
       }
     }
-    if (rng.chance(0.3)) {
-      const post = map.places.find((p) => p.id === 'checkpoint');
-      this.#spawn('boss', () => ({ x: (post.x + rng.range(0, post.w)) * TILE, y: (post.y + rng.range(0, post.h)) * TILE }), post);
+    for (const id of this.bosses) {
+      const home = map.places.find((p) => p.id === BOSSES[id].home);
+      const somewhere = () => ({ x: (home.x + rng.range(0, home.w)) * TILE, y: (home.y + rng.range(0, home.h)) * TILE });
+      this.#spawn(id, somewhere, home);
+      for (let i = 0; i < BOSSES[id].crew; i++) this.#spawn('crew', somewhere, home);
     }
     const anywhere = () => ({ x: rng.range(8, MAP_W - 8) * TILE, y: rng.range(8, MAP_H - 8) * TILE });
     for (let i = 0; i < 4; i++) this.#spawn('scav', anywhere, null);
@@ -222,10 +246,10 @@ export class Raid {
     const type = ENEMIES[kind];
     for (let tries = 0; tries < 60; tries++) {
       const at = where();
-      if (!map.fits(at.x, at.y, 6)) continue;
+      if (!map.fits(at.x, at.y, 6) || map.vaultAt(at.x, at.y)) continue;
       const id = rng.pick(type.guns);
       const gun = makeItem(id, id === 'longbow' ? { sight: 'scope8' } : randomMods(rng, kind === 'scav' ? 0.08 : 0.35));
-      const e = this.#makeFighter({ ...at, view: Math.max(type.view, id === 'longbow' ? 380 : 0) }, gun);
+      const e = this.#makeFighter({ ...at, view: Math.max(type.view, id === 'longbow' ? 380 : 0) * (this.night ? NIGHT.enemyView : 1) * this.weather.view }, gun);
       Object.assign(e, { kind, type, place, hp: type.hp, maxHp: type.hp, shake: type.shake, angle: rng.range(0, 6.28), seen: 0, spotted: false, lost: 0, notice: 0, wander: rng.range(0, 4), calm: this.scav && kind === 'scav' });
       this.enemies.push(e);
       return;
@@ -245,6 +269,7 @@ export class Raid {
     if (Math.hypot(target.vx, target.vy) > 30) time *= 0.65;
     if (target.crouch) time *= 1.6;
     if (target.shotIn > 0) time *= 0.3;
+    if (target === this.op && this.night && EYES[this.kit.eyes?.id]?.bright) time *= 0.7;
     if (off > 0.6) time *= 1.5;
     return { sees: true, meter: Math.min(1, meter + (dt * sharp) / time) };
   }
@@ -260,7 +285,8 @@ export class Raid {
     who.search = 0;
   }
 
-  #noise(at, radius, byOperator) {
+  #noise(at, loud, byOperator) {
+    const radius = loud * this.weather.hear;
     if (!byOperator) {
       if (dist(at, this.op) < 700) this.#emit('heard', { x: at.x, y: at.y });
       if (!this.op.contact && dist(at, this.op) < 320) this.op.lookAt = bearing(this.op, at);
@@ -393,7 +419,13 @@ export class Raid {
       this.#emit('place', { place });
       return;
     }
-    const left = place.containers.filter((c) => !this.opened.has(c) && !this.unreachable.has(c));
+    const vault = map.vaults.find((v) => v.place === place);
+    const open = this.unlocked.has(vault);
+    const left = [...place.containers, ...(open ? vault.containers : [])].filter((c) => !this.opened.has(c) && !this.unreachable.has(c));
+    if (!left.length && !open && !this.unreachable.has(vault.front) && this.#keyFor(place)) {
+      if (this.#goSearch(vault.front, dt)) this.#unlock(vault);
+      return;
+    }
     if (!left.length) {
       this.plan.shift();
       op.path = [];
@@ -407,9 +439,21 @@ export class Raid {
     this.#goSearch(op.goal, dt);
   }
 
+  #unlock(vault) {
+    const key = this.#keyFor(vault.place);
+    key.uses -= 1;
+    if (key.uses <= 0) for (const grid of [this.kit.pouch, this.kit.packGrid, this.pockets]) remove(grid, key);
+    this.map.unlock(vault);
+    this.unlocked.add(vault);
+    this.stats.vaults += 1;
+    this.#emit('unlock', { x: vault.front.x, y: vault.front.y, place: vault.place, left: key.uses });
+  }
+
+  /** Walks to something and searches it. For a locked door, returns true once the key has turned. */
   #goSearch(spot, dt) {
     const { op, map } = this;
-    const box = CONTAINERS[spot.type]; // Undefined when the spot is a body.
+    const door = spot.type === 'door';
+    const box = door ? { name: 'locked door', time: 2.8 } : CONTAINERS[spot.type]; // Undefined when the spot is a body.
     const reach = box ? 23 : 15;
     if (dist(op, spot) > reach) {
       op.search = 0;
@@ -427,13 +471,15 @@ export class Raid {
     op.angle = turn(op.angle, bearing(op, spot), dt * 6);
     if (op.search === 0) this.#emit('search', { x: spot.x, y: spot.y });
     op.searchTotal = (box ? box.time : BODY_SEARCH_TIME) * this.effects.searchSpeed;
-    op.job = box ? `Searching a ${box.name.toLowerCase()}` : 'Searching a body';
+    op.job = door ? 'Trying a key in the lock' : box ? `Searching a ${box.name.toLowerCase()}` : 'Searching a body';
     op.search += dt;
     if (op.search < op.searchTotal) return;
     op.search = 0;
     op.path = [];
+    if (door) return true;
     this.stats.searched += 1;
     const items = box ? openContainer(this.rng, spot.type, this.luck) : searchBody(this.rng, spot);
+    if (box && this.night && this.rng.chance(NIGHT.extraLoot)) items.push(extraItem(this.rng, spot.type));
     if (box) {
       this.opened.add(spot);
       this.stats.containers += 1;
@@ -461,8 +507,9 @@ export class Raid {
       this.#refreshGun();
       return 'equipped';
     }
-    if ((kind === 'armor' || kind === 'helmet') && !kit[kind]) {
+    if ((kind === 'armor' || kind === 'helmet' || (kind === 'eyes' && this.night)) && !kit[kind]) {
       kit[kind] = item;
+      if (kind === 'eyes') op.view = op.stats.view * this.sight;
       return 'equipped';
     }
     if (kind === 'pack' && !kit.pack) {
@@ -616,6 +663,7 @@ export class Raid {
   #updateEnemy(e, dt) {
     const { op, rng, map } = this;
     this.#cool(e, dt);
+    if (e.type.mends && e.flash <= 0 && (!e.contact || e.tactic === 'hide')) e.hp = Math.min(e.maxHp, e.hp + e.type.mends * dt);
     const d = dist(e, op);
     if (d > 760 && !e.contact && !e.heard) return;
     const { sees, meter } = e.calm ? { sees: false, meter: 0 } : this.#watch(e, op, e.notice, dt);
@@ -658,7 +706,7 @@ export class Raid {
     const p = e.place ?? rng.pick(map.places);
     const x = (p.x + rng.range(0, p.w)) * TILE;
     const y = (p.y + rng.range(0, p.h)) * TILE;
-    if (map.fits(x, y, 6)) e.path = map.path(e.x, e.y, x, y) ?? [];
+    if (map.fits(x, y, 6) && !map.vaultAt(x, y)) e.path = map.path(e.x, e.y, x, y) ?? [];
   }
 
   #hitEnemy(e, b) {
@@ -768,7 +816,7 @@ export class Raid {
           if (f.misses >= 2) {
             f.misses = 0;
             f.path = map.path(f.x, f.y, contact.x, contact.y) ?? [];
-            this.#take(f, isOp || rng.chance(0.55) ? 'push' : 'hide', isOp ? 30 : rng.range(3, 7));
+            this.#take(f, isOp || rng.chance(f.type.rush ?? 0.55) ? 'push' : 'hide', isOp ? 30 : rng.range(3, 7));
           } else {
             this.#duck(f);
           }
@@ -867,10 +915,12 @@ export class Raid {
     f.mag -= 1;
     f.shotIn = 1 / gun.rate;
     const spread = gun.spread * f.shake * arms * (2.1 - 1.5 * f.aim) + f.bloom + f.suppressed * 0.035;
+    // Shorter when they are nose to nose, or rounds would start out behind the target.
+    const tip = Math.min(10, Math.max(0, d - 6));
     for (let i = 0; i < gun.pellets; i++) {
       const angle = f.angle + (rng.next() + rng.next() - 1) * spread;
       this.bullets.push({
-        x: f.x + Math.cos(angle) * 10, y: f.y + Math.sin(angle) * 10, x0: f.x, y0: f.y, angle, owner: f, friendly: isOp,
+        x: f.x + Math.cos(angle) * tip, y: f.y + Math.sin(angle) * tip, x0: f.x, y0: f.y, angle, owner: f, friendly: isOp,
         damage: gun.damage * (d > gun.range * 1.4 ? 0.8 : 1), pen: gun.pen, left: Math.max(gun.range * 2.2, f.view), near: false,
       });
     }
@@ -1019,9 +1069,9 @@ export class Raid {
     const carried = [...kit.packGrid.items, ...this.pockets.items];
     const worth = (items) => items.reduce((s, i) => s + valueOf(i), 0);
     this.result = {
-      survived, time: this.time, stats: this.stats, kit, pockets: this.pockets,
+      survived, night: this.night, time: this.time, stats: this.stats, kit, pockets: this.pockets,
       lootValue: worth(survived ? [...carried, ...kit.pouch.items] : kit.pouch.items),
-      lostValue: survived ? 0 : worth([...carried, kit.gun, kit.armor, kit.helmet, kit.pack].filter(Boolean)),
+      lostValue: survived ? 0 : worth([...carried, kit.gun, kit.armor, kit.helmet, kit.eyes, kit.pack].filter(Boolean)),
       killer: survived ? null : { name: this.killer?.type?.name ?? 'Blood loss', gun: this.killer?.gun?.id ?? null },
       exit: survived ? op.exit.name : null,
     };

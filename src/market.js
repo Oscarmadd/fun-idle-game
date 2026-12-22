@@ -35,9 +35,10 @@ export const history = (id, now, points = 24) => Array.from({ length: points }, 
 const WEIGHT = { common: 6, uncommon: 6, rare: 4, epic: 1.6, legendary: 0.12 };
 
 export function makeListing(rng, now) {
-  const { id } = rng.weighted(Object.entries(ITEMS).map(([key, i]) => ({ id: key, weight: WEIGHT[i.rarity] })));
+  const { id } = rng.weighted(Object.entries(ITEMS).filter(([, i]) => i.kind !== 'trophy' || i.rarity === 'legendary').map(([key, i]) => ({ id: key, weight: WEIGHT[i.rarity] })));
   const item = makeItem(id, randomMods(rng, 0.3));
   if (item.points && rng.chance(0.4)) item.points = Math.round(item.points * rng.range(0.45, 0.95));
+  if (item.uses) item.uses = rng.int(1, item.uses);
   // Now and then somebody misprices something, which is what makes browsing worth it.
   const mood = rng.chance(0.07) ? rng.range(0.55, 0.75) : rng.chance(0.15) ? rng.range(1.3, 1.9) : rng.range(0.92, 1.22);
   return { item, seller: traderName(rng), price: Math.max(50, Math.round((goingRate(item, now) * mood) / 10) * 10), until: now + rng.range(4, 90) * 60e3 };

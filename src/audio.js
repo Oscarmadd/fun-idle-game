@@ -69,6 +69,10 @@ export class Sound {
         this.#hiss(0.04, { cutoff: 3500, gain: 0.12 });
         notes([210, 160], 0.16, { gain: 0.05, type: 'triangle' });
       },
+      unlock: () => {
+        this.#hiss(0.05, { cutoff: 3000, gain: 0.16 });
+        notes([240, 180, 320], 0.13, { gain: 0.07, type: 'triangle' });
+      },
       heal: () => this.#hiss(0.3, { cutoff: 900, to: 2400, gain: 0.07 }),
       search: () => this.#hiss(0.22, { cutoff: 700, to: 1500, gain: 0.07 }),
       boom: () => {

@@ -16,7 +16,7 @@ const NOW = 1.7e12;
 const fresh = () => new Profile(null, NOW);
 const inStash = (p, id) => p.stash.items.find((i) => i.id === id);
 const add = (p, id, mods) => { const item = makeItem(id, mods); assert.ok(autoPut(p.stash, item)); return item; };
-const result = (p, survived, extra = {}) => ({ survived, time: 100, kit: p.kit, pockets: { items: [] }, lootValue: 0, stats: { killList: [], containers: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, damage: 0, ...extra } });
+const result = (p, survived, extra = {}) => ({ survived, time: 100, kit: p.kit, pockets: { items: [] }, lootValue: 0, stats: { killList: [], containers: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, vaults: 0, damage: 0, ...extra } });
 
 test('a save survives being written out and read back', () => {
   const p = fresh();
@@ -313,4 +313,75 @@ test('a scav run risks nothing and then needs a rest', () => {
   assert.equal(p.kit.gun, gun);
   assert.equal(JSON.stringify(p.skills), skills);
   assert.equal(Math.round(p.scavMinutes(NOW)), 20);
+});
+
+test('a raid uses one box of rounds, and falls back to standard without any', () => {
+  const p = fresh();
+  p.settings.ammo = 'hp';
+  p.money = 0;
+  assert.equal(p.raidSetup(1).ammo, null);
+  const box = p.ammoItem('hp');
+  add(p, box);
+  const before = p.count(box);
+  assert.equal(p.raidSetup(1).ammo.type, 'hp');
+  assert.equal(p.count(box), before - 1);
+});
+
+test('insurance costs money, and sends gear back later', () => {
+  const p = fresh();
+  p.settings.autoSell = false;
+  p.settings.cover = 'basic';
+  p.money = 100000;
+  const price = p.coverPrice('basic');
+  const guns = [];
+  for (let i = 0; i < 25; i++) {
+    p.kit.gun = makeItem('kr5');
+    guns.push(p.kit.gun.uid);
+    p.money = 100000;
+    p.raidSetup(i);
+    p.finishRaid(result(p, false), NOW);
+  }
+  assert.ok(price > 0 && p.money < 100000);
+  assert.ok(p.claims.length > 5);
+  const again = new Profile(JSON.parse(JSON.stringify(p)), NOW);
+  again.stash.h = 90;
+  assert.equal(again.catchUp(NOW + 60e3).news.length, 0);
+  assert.ok(again.catchUp(NOW + 5 * 3600e3).news.length > 5);
+  assert.equal(again.claims.length, 0);
+  assert.ok(again.stash.items.some((i) => guns.includes(i.uid)));
+});
+
+test('without insurance nothing is charged and nothing comes back', () => {
+  const p = fresh();
+  const { money } = p;
+  p.raidSetup(1);
+  assert.equal(p.money, money);
+  p.finishRaid(result(p, false), NOW);
+  assert.equal(p.claims.length, 0);
+});
+
+test('keys stay home, wear down and disappear when used up', () => {
+  const p = fresh();
+  p.settings.autoSell = false;
+  const key = add(p, 'key_farm');
+  assert.ok(p.raidSetup(1).keys.includes(key));
+  assert.ok(p.stash.items.includes(key));
+  key.uses = 0;
+  p.finishRaid(result(p, false), NOW);
+  assert.equal(inStash(p, 'key_farm'), undefined);
+});
+
+test('a save from before night raids and insurance still loads and raids', () => {
+  const old = JSON.parse(JSON.stringify(fresh()));
+  delete old.next;
+  delete old.claims;
+  delete old.kit.eyes;
+  for (const key of ['night', 'ammo', 'cover']) delete old.settings[key];
+  const p = new Profile(old, NOW);
+  p.catchUp(NOW);
+  p.gearUp();
+  const raid = new Raid(p.raidSetup(4));
+  while (!raid.result) raid.step(1 / 30);
+  p.finishRaid(raid.result, NOW);
+  assert.equal(p.record.raids, 1);
 });

@@ -102,6 +102,7 @@ export function itemCard(profile, item, actions = [], { price, onclose } = {}) {
     GUNS[item.id] && h('p', { class: 'mods' }, MOD_SLOTS.map((slot) => h('span', null, `${slot}: `, h('b', null, item.mods?.[slot] ? ITEMS[item.mods[slot]].name : 'empty')))),
     armor && h('p', { class: 'mods' }, h('span', null, 'protection: ', h('b', null, `class ${armor.class}`)), h('span', null, 'condition: ', h('b', null, `${Math.round(item.points)} of ${armor.points}`))),
     PACKS[item.id] && h('p', { class: 'mods' }, h('span', null, 'holds: ', h('b', null, `${PACKS[item.id].w * PACKS[item.id].h} squares`))),
+    item.uses && h('p', { class: 'mods' }, h('span', null, 'works: ', h('b', null, `${item.uses} more ${item.uses === 1 ? 'time' : 'times'}`))),
     mod?.slot && h('p', { class: 'mods' }, h('span', null, 'fits: ', h('b', null, `${mod.slot} slot of any gun`))),
     h('p', { class: 'worth' }, price ? h('span', null, 'Price ', h('b', null, money(price))) : h('span', null, 'Market value ', h('b', null, money(valueOf(item))))),
     h('div', { class: 'actions' }, actions.filter(Boolean).map(([label, run, kind, off]) => h('button', { type: 'button', class: `btn ${kind ?? ''}`, disabled: off, onclick: run }, label))),

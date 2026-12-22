@@ -7,6 +7,8 @@
  *   bring:  hand over items from the stash
  *   build:  get a hideout station (`room`) to level `count`
  *   craft:  collect finished crafts, at one `station` or anywhere
+ *   vault:  locked rooms opened
+ *   night:  come home from night raids
  *   scavrun: come home from scav runs
  */
 export const TASKS = [
@@ -58,6 +60,11 @@ export const TASKS = [
   { id: 'x2', vendor: 'operator', name: 'Static', text: 'Two dossiers. Do not open them. I will know.', goal: { type: 'bring', items: { dossier: 2 } }, money: 90000, xp: 4500, item: 'gpu' },
   { id: 'x3', vendor: 'operator', name: 'Clean power', text: 'I need a relay that never goes dark. Put it on your roof.', goal: { type: 'build', room: 'solar', count: 1 }, money: 160000, xp: 7000, item: 'fort5' },
   { id: 'x4', vendor: 'operator', name: 'The last signal', text: 'Everyone at the checkpoint. Then switch off your radio.', goal: { type: 'kill', kind: 'guard', count: 40 }, money: 250000, xp: 12000, item: 'cell' },
+  { id: 'm7', vendor: 'medic', name: 'Bad medicine', text: 'Mother Vesna calls what she does healing. I have seen her patients.', goal: { type: 'kill', kind: 'vesna', count: 1 }, money: 60000, xp: 4000, item: 'stims' },
+  { id: 'e5', vendor: 'electrician', name: 'Off the air', text: 'Kilo shot my antenna. Personally.', goal: { type: 'kill', kind: 'kilo', count: 1 }, money: 65000, xp: 4000, item: 'nvg' },
+  { id: 'o5', vendor: 'outfitter', name: 'Tenderised', text: 'The Butcher owes me for an apron. I will take it out of him.', goal: { type: 'kill', kind: 'butcher', count: 1 }, money: 70000, xp: 4200, item: 'fort5' },
+  { id: 's5', vendor: 'smuggler', name: 'Behind closed doors', text: 'Five locked rooms. I only want to know what was in them.', goal: { type: 'vault', count: 5 }, money: 60000, xp: 3500, item: 'key_checkpoint' },
+  { id: 'h5', vendor: 'hunter', name: 'Night walker', text: 'Come home in the dark, five times. Then you may call yourself a hunter.', goal: { type: 'night', count: 5 }, money: 55000, xp: 3400, item: 'nvg' },
 ];
 
 /** The job each vendor is offering right now. */
@@ -67,8 +74,10 @@ export const openTasks = (done) => {
 };
 
 /** How far one raid moves a job along. */
-export function raidProgress({ goal }, { survived, stats }) {
+export function raidProgress({ goal }, { survived, stats, night }) {
   if (goal.type === 'survive') return survived ? 1 : 0;
+  if (goal.type === 'night') return survived && night ? 1 : 0;
+  if (goal.type === 'vault') return stats.vaults;
   if (goal.type === 'visit') return survived && stats.places.includes(goal.place) ? 1 : 0;
   if (goal.type === 'search') return stats.containers;
   if (goal.type === 'kill') return stats.killList.filter((k) => (!goal.kind || k.kind === goal.kind) && (!goal.gun || k.gun === goal.gun) && (!goal.range || k.range >= goal.range)).length;

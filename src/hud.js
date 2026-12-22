@@ -1,4 +1,4 @@
-import { BODY, COMMANDS, RARITIES, TILE } from './config.js';
+import { AMMO, BODY, BOSSES, COMMANDS, ENEMIES, RARITIES, ROUNDS, TILE } from './config.js';
 import { clock, h, money, plural } from './dom.js';
 import { ITEMS, valueOf } from './items.js';
 import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
@@ -81,7 +81,7 @@ export class Hud {
         for (const { item, where } of e.found) {
           const info = ITEMS[item.id];
           const need = purposes(this.profile, item.id).find((n) => n.now);
-          const why = need ? need.short : { gun: 'Weapon', mod: 'Attachment for a gun', armor: 'Wear or sell', helmet: 'Wear or sell', pack: 'Wear or sell', material: 'Hideout material', medical: 'Hideout medical supply', food: 'Food for the hideout', valuable: 'Sell for money', trophy: 'Trophy' }[info.kind];
+          const why = need ? need.short : { gun: 'Weapon', mod: 'Attachment for a gun', armor: 'Wear or sell', helmet: 'Wear or sell', pack: 'Wear or sell', material: 'Hideout material', medical: 'Hideout medical supply', food: 'Food for the hideout', valuable: 'Sell for money', trophy: 'Trophy', eyes: 'Night gear', key: 'Opens a locked room', ammo: 'Better rounds' }[info.kind];
           const fate = { equipped: 'Put on. ', pouch: 'Safe in the pouch. ', left: 'No room, left behind. ', bag: '' }[where];
           this.say([h('b', null, info.name), h('small', null, `${fate}${need ? 'For ' : ''}${why}, ${money(valueOf(item))}`)], RARITIES[info.rarity].color, itemPicture(item));
         }
@@ -89,6 +89,8 @@ export class Hud {
       }
       if (e.type === 'kill') this.say(`${e.name} down at ${e.range} m${e.head ? ', headshot' : ''}`);
       if (e.type === 'hurt') this.say(e.stopped ? `Armor stopped a round (${BODY[e.part].name.toLowerCase()})` : `Hit in the ${BODY[e.part].name.toLowerCase()}`, '#b5562d');
+      if (e.type === 'spotted' && BOSSES[e.kind]) this.say(`That’s ${ENEMIES[e.kind].name}. ${BOSSES[e.kind].style}`, '#e27a5c');
+      if (e.type === 'unlock') this.say(`Unlocked a room at the ${e.place.name}. ${e.left ? `The key works ${e.left} more ${e.left === 1 ? 'time' : 'times'}.` : 'The key snapped in the lock.'}`, '#c0a65c');
       if (e.type === 'place') this.say(`Reached the ${e.place.name}`);
       if (e.type === 'leaving') this.say(`${e.reason}. Heading for an exit.`);
       if (e.type === 'legendary') this.#legendary(e.item);
@@ -102,6 +104,11 @@ export class Hud {
     this.bannerOff = setTimeout(() => { this.banner.hidden = true; }, 5200);
   }
 
+  get #rounds() {
+    const { ammo, op } = this.raid;
+    return ammo && ammo.rounds === ROUNDS[op.gun.id] ? AMMO[ammo.type].name.toLowerCase() : 'standard';
+  }
+
   setSpeed(n) {
     this.speedLabel.textContent = `${n}×`;
   }
@@ -112,13 +119,13 @@ export class Hud {
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
     set(this.status, raid.status);
     const left = raid.plan.map((p) => p.name).slice(0, 2).join(', then ');
-    set(this.sub, `${clock(raid.time)}  ${raid.leaving ? 'Leaving' : left ? `Route: ${left}` : ''}`);
+    set(this.sub, `${clock(raid.time)}  ${raid.night ? 'Night, ' : ''}${raid.night ? raid.weather.name.toLowerCase() : raid.weather.name}  ${raid.leaving ? 'Leaving' : left ? `Route: ${left}` : ''}`);
     for (const [id, el] of Object.entries(this.parts)) {
       const v = op.body[id] / BODY[id].hp;
       el.style.fill = v <= 0 ? '#1c1613' : `color-mix(in oklab, #a5402a ${Math.round((1 - v) * 100)}%, #8b8f78)`;
     }
     set(this.gun, ITEMS[op.gun.id].name);
-    set(this.ammo, op.reload > 0 ? 'Reloading' : `${op.mag} of ${op.stats.mag} rounds`);
+    set(this.ammo, op.reload > 0 ? 'Reloading' : `${op.mag} of ${op.stats.mag} ${this.#rounds} rounds`);
     set(this.meds, `${plural(op.medkits, 'medkit')}, ${plural(op.bandages, 'bandage')}${op.bleeding > 0 ? '. Bleeding!' : ''}`);
     this.meds.classList.toggle('bad', op.bleeding > 0);
     const used = kit.packGrid.items.reduce((s, i) => s + ITEMS[i.id].size[0] * ITEMS[i.id].size[1], 0);
@@ -154,7 +161,7 @@ export class Hud {
     const { kit } = raid;
     const pick = (item) => { this.selected = this.selected === item.uid ? null : item.uid; this.show(); this.drawer.querySelector('.card')?.scrollIntoView({ block: 'nearest' }); };
     const options = { selected: this.selected, onpick: pick, wants: (id) => profile.wants(id) > 0 || purposes(profile, id).some((n) => n.now) };
-    const all = [...kit.packGrid.items, ...raid.pockets.items, ...kit.pouch.items, ...['gun', 'armor', 'helmet', 'pack'].map((s) => kit[s]).filter(Boolean)];
+    const all = [...kit.packGrid.items, ...raid.pockets.items, ...kit.pouch.items, ...['gun', 'armor', 'helmet', 'eyes', 'pack'].map((s) => kit[s]).filter(Boolean)];
     const item = all.find((i) => i.uid === this.selected);
     const carried = [...kit.packGrid.items, ...raid.pockets.items, ...kit.pouch.items];
     const loose = item && carried.includes(item);
@@ -163,7 +170,7 @@ export class Hud {
     return [
       h('div', { class: 'carry' },
         h('h2', null, 'Wearing'),
-        h('div', { class: 'wearing' }, ['gun', 'armor', 'helmet'].map((s) => kit[s] ? h('button', { type: 'button', class: this.selected === kit[s].uid ? 'on' : '', onclick: () => pick(kit[s]) }, itemPicture(kit[s]), h('small', null, ITEMS[kit[s].id].name)) : null)),
+        h('div', { class: 'wearing' }, ['gun', 'armor', 'helmet', 'eyes'].map((s) => kit[s] ? h('button', { type: 'button', class: this.selected === kit[s].uid ? 'on' : '', onclick: () => pick(kit[s]) }, itemPicture(kit[s]), h('small', null, ITEMS[kit[s].id].name)) : null)),
         h('h2', null, kit.pack ? ITEMS[kit.pack.id].name : 'No backpack', h('small', null, `Loot worth ${money(carried.reduce((s, i) => s + valueOf(i), 0))}`)),
         kit.pack && gridView(kit.packGrid, 'pack', options),
         h('div', { class: 'two' }, h('div', null, h('h2', null, 'Pockets'), gridView(raid.pockets, 'pockets', options)), kit.pouch.w > 0 && h('div', null, h('h2', null, 'Safe pouch'), gridView(kit.pouch, 'pouch', options)))),

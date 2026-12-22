@@ -18,6 +18,15 @@ export const GUNS = {
   longbow: { damage: 125, pen: 5, rate: 0.65, mag: 5, reload: 3.4, spread: 0.004, pellets: 1, range: 560, aim: 1.35, recoil: 0.03, burst: 1, noise: 560 },
 };
 
+/** Which rounds each gun takes. Boxes of better rounds are items called `<rounds>_hp` and `<rounds>_ap`. */
+export const ROUNDS = { pm9: 'pistol', kestrel: 'pistol', breaker: 'shell', kr5: 'rifle', wisp: 'rifle', mauler: 'rifle', vk308: 'heavy', harrow: 'heavy', longbow: 'heavy' };
+/** Standard rounds are free and endless. One box of the others lasts a raid. */
+export const AMMO = {
+  standard: { name: 'Standard', note: 'Free, and does what the gun says', damage: 1, pen: 0 },
+  hp: { name: 'Hollow-point', note: '50% more damage, but 1 class worse against armor', damage: 1.5, pen: -1 },
+  ap: { name: 'Armor-piercing', note: 'Beats armor 2 classes higher, and 20% more damage', damage: 1.2, pen: 2 },
+};
+
 /** `view` is how far the operator can make someone out, and how far the camera can pull back. */
 export const MODS = {
   iron: { view: 215 },
@@ -52,6 +61,22 @@ export const POCKETS = { w: 4, h: 1 };
 /** The safe pouch, as security gets better. */
 export const POUCHES = [{ w: 2, h: 2 }, { w: 3, h: 2 }, { w: 3, h: 3 }];
 
+/** Worn over the eyes at night. `night` and `weather` are how much of the view is left. */
+export const EYES = {
+  torch: { night: 0.68, bright: true },
+  nvg: { night: 0.96 },
+  thermal: { night: 1, seesThrough: true },
+};
+/** `view` cuts how far everyone sees, `hear` how far shots carry, and `rain` is how much falls on screen. */
+export const WEATHER = {
+  clear: { name: 'Overcast', note: 'Nothing in the way', weight: 40, view: 1, hear: 1, rain: 0 },
+  rain: { name: 'Rain', note: 'Shots carry 25% less far', weight: 32, view: 0.95, hear: 0.75, rain: 90 },
+  fog: { name: 'Fog', note: 'Everyone sees 35% less far', weight: 14, view: 0.65, hear: 0.9, rain: 0 },
+  storm: { name: 'Storm', note: 'See 20% less far, and shots carry 40% less far', weight: 14, view: 0.8, hear: 0.6, rain: 200 },
+};
+/** Night cuts sight, but containers often hold something extra and raids give more experience. */
+export const NIGHT = { view: 0.5, enemyView: 0.68, extraLoot: 0.35, xp: 1.25 };
+
 /** Losing the head or chest is fatal. Bad legs slow you down, bad arms spoil your aim. */
 export const BODY = {
   head: { name: 'Head', hp: 35, weight: 9 },
@@ -62,7 +87,7 @@ export const BODY = {
 };
 
 /** Share of a round's damage the operator takes, so one bad second doesn't end a five minute raid. */
-export const TOUGHNESS = 0.29;
+export const TOUGHNESS = 0.33;
 
 export const MEDICAL = {
   medkits: 2,
@@ -83,6 +108,18 @@ export const ENEMIES = {
   guard: { name: 'Checkpoint guard', hp: 105, armor: 3, react: 0.95, shake: 5.4, guns: ['kr5', 'kr5', 'vk308'], view: 230 },
   rival: { name: 'Rival operator', hp: 110, armor: 3, react: 0.8, shake: 5, guns: ['kr5', 'kestrel', 'vk308', 'longbow'], view: 250 },
   boss: { name: 'The Warden', hp: 230, armor: 4, react: 0.7, shake: 4.2, guns: ['vk308'], view: 240 },
+  butcher: { name: 'The Butcher', hp: 250, armor: 4, react: 0.9, shake: 6, guns: ['mauler'], view: 220, rush: 0.95 },
+  vesna: { name: 'Mother Vesna', hp: 190, armor: 3, react: 0.8, shake: 5, guns: ['breaker', 'kestrel'], view: 220, mends: 6 },
+  kilo: { name: 'Kilo', hp: 150, armor: 3, react: 0.9, shake: 5, guns: ['longbow'], view: 460, rush: 0.05 },
+  crew: { name: 'Bodyguard', hp: 105, armor: 3, react: 1, shake: 6, guns: ['kr5', 'kestrel', 'breaker'], view: 220 },
+};
+
+/** Who might be in charge of a place, how often they are home, who they bring and what only they carry. */
+export const BOSSES = {
+  boss: { home: 'checkpoint', chance: 0.28, crew: 0, drops: 'badge', rumor: 'The Warden’s car was seen at the checkpoint.', style: 'A battle rifle, thick armor and his whole garrison.' },
+  butcher: { home: 'warehouse', chance: 0.18, crew: 2, drops: 'hook', rumor: 'Machine-gun fire from the freight warehouse last night.', style: 'Heavy armor, a machine gun and no patience. He comes to you.' },
+  vesna: { home: 'clinic', chance: 0.18, crew: 2, drops: 'vial', rumor: 'Candles are burning in the clinic again.', style: 'She patches herself up if you give her time.' },
+  kilo: { home: 'radio', chance: 0.18, crew: 1, drops: 'rangefinder', rumor: 'Someone is sniping from the radio station.', style: 'A marksman who never comes close.' },
 };
 
 /** How the operator carries themselves. `stops` is places visited when no plan is set. */

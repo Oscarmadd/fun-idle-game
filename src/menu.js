@@ -1,4 +1,4 @@
-import { COMMANDS, MEDICAL, MODS, MOD_SLOTS, RARITIES, STANCES } from './config.js';
+import { AMMO, BOSSES, COMMANDS, ENEMIES, MEDICAL, MODS, MOD_SLOTS, RARITIES, STANCES, WEATHER } from './config.js';
 import { clock, h, money, plural } from './dom.js';
 import { HideoutView } from './hideout-view.js';
 import { ROOMS } from './hideout.js';
@@ -7,7 +7,7 @@ import { ITEMS, valueOf } from './items.js';
 import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
 import { MAP_H, MAP_W } from './map.js';
 import { FLEA_LEVEL, goingRate, history } from './market.js';
-import { WORN, xpNeed } from './profile.js';
+import { COVER, WORN, xpNeed } from './profile.js';
 import { SKILLS, SKILL_CAP, skillLevel } from './skills.js';
 import { TASKS } from './tasks.js';
 import { paintMap } from './terrain.js';
@@ -16,7 +16,9 @@ import { waiting } from './workshop.js';
 
 const TABS = [['home', 'Main menu'], ['character', 'Character'], ['vendors', 'Vendors'], ['flea', 'Flea market'], ['jobs', 'Jobs'], ['hideout', 'Hideout'], ['skills', 'Skills']];
 const DANGER = ['', 'Low', 'Medium', 'High', 'Extreme'];
-const SLOT_NAMES = { gun: 'Weapon', armor: 'Body armor', helmet: 'Helmet', pack: 'Backpack' };
+const SLOT_NAMES = { gun: 'Weapon', armor: 'Body armor', helmet: 'Helmet', eyes: 'Night gear', pack: 'Backpack' };
+
+const TROPHY_COUNT = Object.values(ITEMS).filter((i) => i.kind === 'trophy').length;
 
 /** Every screen outside a raid. */
 export class Menu {
@@ -118,7 +120,7 @@ export class Menu {
         h('div', { class: 'switches' }, this.#switch('Sound', 'sound', (on) => this.sound.enable(on)), this.#switch('Raid again automatically', 'autoRaid'), this.#switch('Sell spare loot automatically', 'autoSell')),
       ),
       h('div', { class: 'home-figure' }, this.#operator('figure'),
-        h('dl', { class: 'record' }, [['Raids', record.raids], ['Got out alive', record.raids ? `${Math.round((record.survived / record.raids) * 100)}%` : 'None yet'], ['Kills', record.kills], ['Longest shot', `${record.longest} m`], ['Best haul', money(record.best)], ['Trophies', `${p.trophies.length} of 4`]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b)))))),
+        h('dl', { class: 'record' }, [['Raids', record.raids], ['Got out alive', record.raids ? `${Math.round((record.survived / record.raids) * 100)}%` : 'None yet'], ['Kills', record.kills], ['Longest shot', `${record.longest} m`], ['Best haul', money(record.best)], ['Trophies', `${p.trophies.length} of ${TROPHY_COUNT}`]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b)))))),
     ];
   }
 
@@ -173,7 +175,7 @@ export class Menu {
     }));
     const value = WORN.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0) + kit.packGrid.items.reduce((s, i) => s + valueOf(i), 0);
     return [
-      h('section', { class: 'panel doll' }, h('h2', null, 'Loadout'), h('div', { class: 'doll-body' }, this.#operator('figure small'), h('div', { class: 'slots' }, ['helmet', 'armor', 'gun'].map(slot), modSlots, slot('pack'))),
+      h('section', { class: 'panel doll' }, h('h2', null, 'Loadout'), h('div', { class: 'doll-body' }, this.#operator('figure small'), h('div', { class: 'slots' }, ['helmet', 'eyes', 'armor', 'gun'].map(slot), modSlots, slot('pack'))),
         h('p', { class: 'note' }, 'At risk if you die: ', h('b', null, money(value)))),
       h('section', { class: 'panel carry' },
         h('h2', null, 'Backpack', kit.packGrid.items.length > 0 && h('button', { type: 'button', class: 'mini', onclick: () => this.act(() => p.unload()) }, 'Empty into stash')),
@@ -305,7 +307,7 @@ export class Menu {
   #paysBest(id) {
     const { buys } = VENDORS[id];
     const top = Math.max(...Object.values(buys));
-    return Object.keys(buys).filter((k) => buys[k] === top).map((k) => ({ gun: 'weapons', mod: 'attachments', armor: 'armor', helmet: 'helmets', pack: 'bags', material: 'materials', medical: 'medical supplies', food: 'food', valuable: 'valuables', trophy: 'trophies' })[k]).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    return Object.keys(buys).filter((k) => buys[k] === top).map((k) => ({ gun: 'weapons', mod: 'attachments', armor: 'armor', helmet: 'helmets', pack: 'bags', material: 'materials', medical: 'medical supplies', food: 'food', valuable: 'valuables', trophy: 'trophies', eyes: 'night gear', key: 'keys', ammo: 'ammunition' })[k]).join(', ').replace(/, ([^,]*)$/, ' and $1');
   }
 
   #tradeText(trade) {
@@ -317,8 +319,8 @@ export class Menu {
   #flea() {
     const { profile: p, flea } = this;
     const now = Date.now();
-    const kinds = [['all', 'Everything'], ['gun', 'Weapons'], ['mod', 'Attachments'], ['gear', 'Gear'], ['material', 'Materials'], ['medical', 'Medical'], ['food', 'Food'], ['valuable', 'Valuables']];
-    const matches = (l) => flea.kind === 'all' || ITEMS[l.item.id].kind === flea.kind || (flea.kind === 'gear' && ['armor', 'helmet', 'pack'].includes(ITEMS[l.item.id].kind)) || (flea.kind === 'valuable' && ITEMS[l.item.id].kind === 'trophy');
+    const kinds = [['all', 'Everything'], ['gun', 'Weapons'], ['mod', 'Attachments'], ['gear', 'Gear'], ['material', 'Materials'], ['medical', 'Medical'], ['food', 'Food'], ['ammo', 'Ammo'], ['key', 'Keys'], ['valuable', 'Valuables']];
+    const matches = (l) => flea.kind === 'all' || ITEMS[l.item.id].kind === flea.kind || (flea.kind === 'gear' && ['armor', 'helmet', 'eyes', 'pack'].includes(ITEMS[l.item.id].kind)) || (flea.kind === 'valuable' && ITEMS[l.item.id].kind === 'trophy');
     const off = (l) => l.price / goingRate(l.item, now) - 1;
     const list = p.market.listings.filter(matches).sort({ price: (a, b) => a.price - b.price, deal: (a, b) => off(a) - off(b), time: (a, b) => a.until - b.until }[flea.sort]);
     const views = h('div', { class: 'choices' }, [['browse', 'Browse'], ['sell', 'Sell'], ['mine', `My offers (${p.market.mine.length})`]].map(([id, name]) => h('button', { type: 'button', class: flea.view === id ? 'on' : '', onclick: () => { flea.view = id; this.pick(null); } }, name)));
@@ -379,9 +381,11 @@ export class Menu {
 
   #goalText({ goal }) {
     const place = goal.place && this.map.places.find((x) => x.id === goal.place).name;
-    const who = { scav: 'scavengers', deserter: 'deserters', guard: 'checkpoint guards', rival: 'rival operators', boss: 'The Warden' }[goal.kind];
-    if (goal.type === 'kill') return goal.kind === 'boss' ? 'Take down The Warden at the army checkpoint' : `Take down ${goal.count} ${who ?? 'enemies'}${goal.range ? ` from ${goal.range} m or farther` : ''}`;
+    const who = { scav: 'scavengers', deserter: 'deserters', guard: 'checkpoint guards', rival: 'rival operators' }[goal.kind];
+    if (goal.type === 'kill') return BOSSES[goal.kind] ? `Take down ${ENEMIES[goal.kind].name} at the ${this.map.places.find((x) => x.id === BOSSES[goal.kind].home).name.toLowerCase()}` : `Take down ${goal.count} ${who ?? 'enemies'}${goal.range ? ` from ${goal.range} m or farther` : ''}`;
     if (goal.type === 'visit') return `Reach the ${place} and get out alive${goal.count > 1 ? `, ${goal.count} times` : ''}`;
+    if (goal.type === 'vault') return `Open ${goal.count} locked rooms with keys`;
+    if (goal.type === 'night') return `Get out alive from ${goal.count} night raids`;
     if (goal.type === 'search') return `Search ${goal.count} containers`;
     if (goal.type === 'build') return `Get the ${ROOMS[goal.room].name.toLowerCase()} to level ${goal.count} in your hideout`;
     if (goal.type === 'craft') return `Craft ${goal.count} things${goal.station ? ` at the ${ROOMS[goal.station].name.toLowerCase()}` : ''}`;
@@ -446,23 +450,46 @@ export class Menu {
       p.save();
       this.render();
     };
+    const rumored = p.next.rumors.map((id) => BOSSES[id].home);
+    const about = (o) => [`${DANGER[o.danger]} danger`, goals.includes(o.id) && 'Job here', p.count(`key_${o.id}`) > 0 && 'You have the key', rumored.includes(o.id) && 'Boss rumored'].filter(Boolean).join('. ');
+    const weather = WEATHER[p.next.weather];
     const risk = WORN.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0);
     return [
       h('section', { class: 'panel map-panel' }, h('h2', null, 'Ardov valley', h('small', null, 'Tap places to plan a route, or let your operator choose')),
         h('div', { class: 'map-wrap' }, canvas, map.places.map((o) => {
           const at = settings.plan.indexOf(o.id);
-          return h('button', { type: 'button', class: `pin danger-${o.danger} ${at >= 0 ? 'on' : ''}`, style: { left: `${((o.x + o.w / 2) / MAP_W) * 100}%`, top: `${((o.y + o.h / 2) / MAP_H) * 100}%` }, onclick: () => toggle(o.id) }, h('i', null, at >= 0 ? String(at + 1) : ''), h('b', null, o.name), h('small', null, `${DANGER[o.danger]} danger${goals.includes(o.id) ? '. Job here' : ''}`));
+          return h('button', { type: 'button', class: `pin danger-${o.danger} ${at >= 0 ? 'on' : ''} ${rumored.includes(o.id) ? 'rumored' : ''}`, style: { left: `${((o.x + o.w / 2) / MAP_W) * 100}%`, top: `${((o.y + o.h / 2) / MAP_H) * 100}%` }, onclick: () => toggle(o.id) }, h('i', null, at >= 0 ? String(at + 1) : ''), h('b', null, o.name), h('small', null, about(o)));
         }))),
       h('section', { class: 'panel brief' }, h('h2', null, 'Approach'),
-        h('div', { class: 'stances' }, Object.entries(STANCES).map(([id, s]) => h('button', { type: 'button', class: settings.stance === id ? 'on' : '', onclick: () => { settings.stance = id; p.save(); this.render(); } }, h('b', null, s.name), h('span', null, s.note)))),
+        this.#options('stance', Object.entries(STANCES).map(([id, s]) => [id, s.name, s.note])),
+        h('h2', null, 'When to go'),
+        this.#options('night', [[false, 'By day', `${weather.name}. ${weather.note}.`], [true, 'By night', `${weather.name}. ${weather.note}. The dark cuts your view in half, but there is more loot and 25% more experience.`]]),
+        p.next.rumors.map((id) => h('p', { class: 'rumor' }, `${BOSSES[id].rumor} ${p.hunting(id) ? 'You have a job to take them down.' : settings.stance === 'bold' ? '' : 'Your operator stays away unless you plan a route there.'}`)),
         h('h2', null, 'Taking in', h('button', { type: 'button', class: 'mini', onclick: () => this.go('character') }, 'Change')),
-        h('div', { class: 'taking' }, WORN.map((s) => h('div', null, kit[s] ? itemPicture(kit[s]) : h('i', null, '–'), h('span', null, kit[s] ? ITEMS[kit[s].id].name : s === 'gun' ? 'Basic PM-9 pistol' : `No ${SLOT_NAMES[s].toLowerCase()}`)))),
+        h('div', { class: 'taking' }, WORN.filter((s) => s !== 'eyes' || kit.eyes || settings.night).map((s) => h('div', null, kit[s] ? itemPicture(kit[s]) : h('i', null, '–'), h('span', null, kit[s] ? ITEMS[kit[s].id].name : s === 'gun' ? 'Basic PM-9 pistol' : `No ${SLOT_NAMES[s].toLowerCase()}`)))),
         h('button', { type: 'button', class: 'mini wide', onclick: () => this.act(() => p.gearUp(), 'Filled empty slots and repaired your armor') }, 'Fill empty slots and repair for me'),
+        h('h2', null, 'Rounds'),
+        this.#options('ammo', Object.entries(AMMO).map(([id, a]) => {
+          const box = p.ammoItem(id);
+          return [id, a.name, box ? `${a.note}. Uses one box of ${ITEMS[box].name} a raid (${p.count(box)} in stash). Buys one if you run out and a vendor has it.` : `${a.note}.`];
+        })),
+        h('h2', null, 'Insurance'),
+        this.#options('cover', [['none', 'None', 'What you lose stays lost.'], ...Object.entries(COVER).map(([id, o]) => [id, o.name, p.coverLocked(id) ? `${VENDORS[o.vendor].name} sells this. ${this.#opensText(o.vendor)}.` : `${money(p.coverPrice(id))} a raid to ${VENDORS[o.vendor].name}. If you die, each thing you wear has a ${o.chance * 100}% chance to come back after ${o.minutes >= 120 ? `${o.minutes / 60} hours` : 'an hour'}.`, p.coverLocked(id)])]),
+        p.claims.length > 0 && h('p', { class: 'note' }, `${plural(p.claims.length, 'insured item')} on the way back to you.`),
         h('h2', null, 'Before you go'), this.#boost('ration', 'eat', 'Eat a hot ration', '25% more experience'), this.#boost('stims', 'stim', 'Take a stimulant', '20% less damage'),
         h('p', { class: 'note' }, `${plural(COMMANDS.grenade.count + p.effects.grenades, 'grenade')}, ${plural(MEDICAL.medkits + p.effects.medkits, 'medkit')} and ${plural(MEDICAL.bandages + p.effects.bandages, 'bandage')} are included. `, h('b', null, money(risk)), ' is lost if you die.'),
         this.#switch('Raid again automatically', 'autoRaid'),
         h('button', { type: 'button', class: 'btn main deploy-go', onclick: () => this.deploy() }, 'Deploy')),
     ];
+  }
+
+  /** A row of choices for one setting, with a line about the one that's picked. */
+  #options(key, options) {
+    const { settings } = this.profile;
+    const note = options.find(([id]) => id === settings[key])?.[2];
+    return h('div', { class: 'options' },
+      h('div', { class: 'choices' }, options.map(([id, name, why, off]) => h('button', { type: 'button', class: `${settings[key] === id ? 'on' : ''} ${off ? 'off' : ''}`, 'aria-pressed': String(settings[key] === id), onclick: () => (off ? this.toast(why, 'bad') : (this.sound.play('click'), settings[key] = id, this.profile.save(), this.render())) }, name))),
+      h('p', { class: 'note' }, note));
   }
 
   #boost(id, key, label, gives) {
@@ -480,11 +507,12 @@ export class Menu {
     const sheet = h('div', { class: `report ${r.survived ? 'lived' : 'died'}` }, h('div', { class: 'report-box' },
       h('h2', null, r.scav ? (r.survived ? 'Your scav made it' : 'Your scav didn’t make it') : r.survived ? 'Extracted' : 'Killed in action'),
       h('p', { class: 'tag' }, r.survived ? `Out by the ${r.exit} after ${clock(r.time)}.` : r.killer.gun ? `${r.killer.name} got you with a ${ITEMS[r.killer.gun].name} after ${clock(r.time)}. ${r.scav ? 'Nothing of yours was lost.' : `Gear worth ${money(r.lostValue)} is gone.`}` : `You bled out after ${clock(r.time)}.`),
-      h('dl', { class: 'record' }, [['Kills', r.kills], ['Containers', r.stats.containers], ['Longest shot', `${r.stats.longest} m`], ['Experience', `+${r.xp}`], [r.survived || r.scav ? 'Haul' : 'Saved in pouch', money(r.lootValue)]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b))))),
+      h('dl', { class: 'record' }, [['Kills', r.kills], ['Containers', r.stats.containers], r.stats.vaults > 0 && ['Locked rooms', r.stats.vaults], ['Longest shot', `${r.stats.longest} m`], ['Experience', `+${r.xp}`], [r.survived || r.scav ? 'Haul' : 'Saved in pouch', money(r.lootValue)]].filter(Boolean).map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b))))),
       r.levels > 0 && h('p', { class: 'gain' }, `Level ${p.level}${p.level >= FLEA_LEVEL && p.level - r.levels < FLEA_LEVEL ? '. The flea market is open!' : ''}`),
       Object.entries(r.skills).map(([id, n]) => h('p', { class: 'gain' }, `${SKILLS[id].name} ${n}: ${SKILLS[id].gives(n).toLowerCase()}`)),
       r.tasks.map((t) => h('p', { class: 'gain' }, `${t.name}: ${t.ready ? 'ready to hand in' : `${t.have} of ${t.need}`}`)),
       r.recovered.length > 0 && h('p', { class: 'gain' }, `Your people brought back the ${r.recovered.map((i) => ITEMS[i.id].name).join(' and ')}.`),
+      r.insured > 0 && h('p', { class: 'note' }, `Your gear was insured. Whatever they find comes back in ${r.insured >= 120 ? `${r.insured / 60} hours` : 'an hour'}.`),
       best.length > 0 && h('h4', null, r.scav ? 'Handed over to you' : 'Brought home'),
       h('div', { class: 'haul' }, best.map((i) => {
         const needed = purposes(p, i.id).find((n) => n.now);

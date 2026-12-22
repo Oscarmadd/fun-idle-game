@@ -27,6 +27,6 @@ export const skillGains = ({ stats }) => ({
   awareness: stats.spotted * 3,
   endurance: stats.walked / 220,
   firstaid: stats.treated * 14,
-  quickhands: stats.searched * 4,
+  quickhands: stats.searched * 4 + (stats.vaults ?? 0) * 10,
   toughness: stats.damage / 8,
 });

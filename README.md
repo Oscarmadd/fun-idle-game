@@ -19,7 +19,7 @@ Then open http://localhost:5173. There is nothing to install or build. It needs 
 | Command | What it does |
 | --- | --- |
 | `npm test` | Runs the tests |
-| `node scripts/balance.mjs bold 40 sniper` | Plays 40 raids with one approach and kit, and prints survival, time and haul |
+| `node scripts/balance.mjs bold 40 sniper` | Plays 40 raids with one approach and kit, and prints survival, time and haul. Add conditions such as `night nvg` or `fog ap` after the kit |
 | `node scripts/career.mjs 40 3` | Plays a new player's first 40 raids, three times over, and prints how fast they progress |
 
 Every number worth tuning is in `src/config.js`, with items in `src/items.js`, the hideout in `src/hideout.js`, recipes in `src/crafts.js`, vendors in `src/vendors.js` and jobs in `src/tasks.js`.
@@ -36,4 +36,4 @@ Adding `?debug` to the address puts the running game on `window.game`.
 
 ## Not in yet
 
-Ammo types, keys and locked rooms, more bosses, insurance, night and weather. Raids don't carry on while the game is closed, though the hideout does. They do carry on in a background tab, for up to an hour.
+Daily jobs and other maps. Raids don't carry on while the game is closed, though the hideout does. They do carry on in a background tab, for up to an hour.

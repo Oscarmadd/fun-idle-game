@@ -298,11 +298,13 @@ h2 .mini + .mini { margin-left: 0; }
 .danger-3 small { color: #dd9a6d; }
 .danger-4 small { color: #e27a5c; }
 .brief { overflow: auto; }
-.stances { display: grid; gap: 5px; }
-.stances button { border: 1px solid var(--line); background: #171915; padding: 8px 10px; display: grid; }
-.stances b { font: 600 18px/1.1 var(--narrow); }
-.stances span { font-size: 14px; color: var(--dim); }
-.stances .on { border-color: var(--rust); background: var(--raised); }
+.options { display: grid; gap: 5px; }
+.options .choices { flex-wrap: nowrap; }
+.options .choices button { flex: 1; text-align: center; padding: 9px 5px; }
+.options .on { border-color: var(--rust); }
+.options .off { opacity: 0.5; }
+.rumor { border-left: 3px solid #a5402a; padding: 5px 9px; background: #1f1814; font-size: 14px; }
+.pin.rumored { border-color: #a5402a; }
 .taking { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .taking div { border: 1px solid var(--line); background: #141612; padding: 6px; display: grid; justify-items: center; align-content: space-between; gap: 4px; text-align: center; font: 500 14px/1.1 var(--narrow); min-height: 82px; }
 .taking img { height: 46px; max-width: 100%; object-fit: contain; }

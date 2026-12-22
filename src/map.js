@@ -14,6 +14,8 @@ export const LOW = 3;
 /** Glass is long gone: stops feet but not eyes or bullets. */
 export const WINDOW = 4;
 export const WATER = 5;
+/** A locked door. `lockAll` puts them back and `unlock` opens one. */
+export const DOOR = 6;
 
 export const GROUND = { grass: 0, dirt: 1, road: 2, concrete: 3, boards: 4, tiles: 5, water: 6, bridge: 7, mud: 8 };
 
@@ -39,9 +41,12 @@ export class GameMap {
     this.bushes = [];
     this.containers = [];
     this.places = [];
+    /** One locked room for each place. */
+    this.vaults = [];
     this.rng = makeRng(seed);
     this.#waterAndRoads();
     this.#places();
+    this.#lockedRooms();
     this.#wilderness();
     this.#edges();
     this.#openSpaces();
@@ -60,7 +65,7 @@ export class GameMap {
 
   blocksSight(tx, ty) {
     const t = this.at(tx, ty);
-    return t === WALL || t === TALL;
+    return t === WALL || t === TALL || t === DOOR;
   }
 
   hides(x, y) {
@@ -220,6 +225,24 @@ export class GameMap {
     return true;
   }
 
+  #setDoor(vault, value) {
+    for (const [x, y] of vault.door) this.grid[y * MAP_W + x] = value;
+  }
+
+  lockAll() {
+    for (const v of this.vaults) this.#setDoor(v, DOOR);
+  }
+
+  unlock(vault) {
+    this.#setDoor(vault, OPEN);
+  }
+
+  vaultAt(x, y) {
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    return this.vaults.find((v) => tx >= v.x && ty >= v.y && tx < v.x + v.w && ty < v.y + v.h) ?? null;
+  }
+
   // ---- Building the valley -------------------------------------------------
 
   #set(x, y, value, ground) {
@@ -279,11 +302,11 @@ export class GameMap {
         this.#set(tx, ty, edge ? WALL : OPEN, floor);
       }
     }
-    for (let i = 3; i < w - 2; i += windows) {
+    for (let i = 3; windows && i < w - 2; i += windows) {
       this.#set(x + i, y, WINDOW);
       this.#set(x + i, y + h - 1, WINDOW);
     }
-    for (let i = 3; i < h - 2; i += windows) {
+    for (let i = 3; windows && i < h - 2; i += windows) {
       this.#set(x, y + i, WINDOW);
       this.#set(x + w - 1, y + i, WINDOW);
     }
@@ -441,6 +464,35 @@ export class GameMap {
     // Wrecks and roadblocks break up the long sightlines on the road.
     for (const [kind, x, dy, w, h] of [['car', 20, -2, 4, 2], ['car', 46, 1, 4, 2], ['barrier', 56, -2, 3, 1], ['van', 91, 1, 4, 2], ['barrier', 97, -2, 3, 1], ['car', 112, -1, 4, 2], ['sandbags', 118, -2, 1, 4], ['car', 137, 1, 4, 2]]) {
       this.#prop(kind, x, roadY(x) + dy, w, h);
+    }
+  }
+
+  /** Finds clear ground for a small locked store beside every place. */
+  #lockedRooms() {
+    const W = 6;
+    const H = 5;
+    const clear = (x, y) => {
+      for (let ty = y - 1; ty <= y + H + 1; ty++) {
+        for (let tx = x - 1; tx <= x + W; tx++) {
+          const g = this.ground[ty * MAP_W + tx];
+          if (this.at(tx, ty) !== OPEN || [GROUND.road, GROUND.water, GROUND.bridge, GROUND.mud, GROUND.boards, GROUND.tiles].includes(g)) return false;
+          if (this.buildings.some((b) => tx >= b.x && ty >= b.y && tx < b.x + b.w && ty < b.y + b.h)) return false;
+        }
+      }
+      return true;
+    };
+    for (const place of this.places) {
+      this.here = { ...place, containers: [] };
+      const spots = [];
+      for (let y = Math.max(5, place.y - 9); y <= Math.min(MAP_H - 12, place.y + place.h + 5); y++) {
+        for (let x = Math.max(6, place.x - 9); x <= Math.min(MAP_W - 14, place.x + place.w + 5); x++) if (clear(x, y)) spots.push({ x, y, far: Math.hypot(x + 3 - place.x - place.w / 2, y + 2 - place.y - place.h / 2) });
+      }
+      const { x, y } = spots.reduce((a, b) => (b.far < a.far ? b : a));
+      this.#building(x, y, W, H, { floor: GROUND.concrete, doors: [['s', 2]], roof: 'camo', windows: 0 });
+      this.#loot('vault', [x + 1, y + 1]);
+      this.#loot('guncase', [x + 4, y + 1]);
+      for (let ty = y - 1; ty <= y + H + 1; ty++) for (let tx = x - 1; tx <= x + W; tx++) this.reserved[ty * MAP_W + tx] = 1;
+      this.vaults.push({ type: 'door', place, id: place.id, x, y, w: W, h: H, door: [[x + 2, y + H - 1], [x + 3, y + H - 1]], front: { type: 'door', x: (x + 3) * TILE, y: (y + H + 0.5) * TILE }, containers: this.here.containers });
     }
   }
 

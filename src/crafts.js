@@ -38,6 +38,12 @@ export const CRAFTS = [
   ['intel', 2, 90, { drive: 2, usb: 1 }, 'dossier', 2],
   ['intel', 3, 180, { circuit: 4, psu: 1, fan: 2 }, 'gpu', 1],
   ['still', 1, 60, { sugar: 3, water: 1 }, 'moonshine', 2],
+  // Ids count from the top, so new recipes go at the end.
+  ['workbench', 1, 10, { powder: 1, bolts: 1 }, 'rifle_hp', 2],
+  ['workbench', 2, 25, { powder: 1, parts: 1, bolts: 1 }, 'rifle_ap', 1],
+  ['workbench', 2, 20, { powder: 1, bolts: 2 }, 'pistol_ap', 1],
+  ['workbench', 2, 20, { powder: 1, cloth: 1, bolts: 1 }, 'shell_ap', 1],
+  ['workbench', 3, 40, { powder: 2, parts: 2 }, 'heavy_ap', 2],
 ].map(([station, level, minutes, needs, gives, count], i) => ({ id: `${station}.${i}`, station, level, minutes, needs, gives, count, name: ITEMS[gives].name }));
 
 /** Stations that craft without the generator running. */

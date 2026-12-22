@@ -345,6 +345,35 @@ const ART = {
   cell: (p) => { p.box(9, 5, 14, 23, '#3c4245', 3); p.box(12, 9, 8, 14, '#d58a2f', 2); p.box(14, 10, 3, 12, '#f3c46a', 1); p.box(12, 3, 8, 3, '#8e938f'); },
 };
 
+Object.assign(ART, {
+  torch: (p) => { p.line('#3a3c33', 5, 3, 17, 29, 17); p.box(9, 9, 14, 15, '#33352f', 3); p.disc(16, 16.5, 5, '#e5d9a8'); p.disc(16, 16.5, 2.4, '#fff6d6'); },
+  nvg: (p) => { p.box(16, 4, 32, 9, '#33352f', 2); for (const x of [22, 42]) { p.box(x - 7, 9, 14, 17, '#454b3a', 3); p.disc(x, 21, 6, '#1a1d18'); p.disc(x, 21, 4, '#5e8a4a'); } },
+  thermal: (p) => { p.box(9, 5, 46, 19, '#4a4436', 4); p.box(26, 2, 12, 5, '#2b2c28', 1); p.disc(32, 16, 8, '#1a1714'); p.disc(32, 16, 5.4, '#a5402a'); p.disc(32, 16, 2.4, '#e3a03e'); },
+  badge: (p) => { p.poly('#b18a3a', 16, 3, 20, 7, 27, 7, 27, 18, 16, 29, 5, 18, 5, 7, 12, 7); p.disc(16, 15, 6, '#5d2821'); p.text('01', 16, 15.6, 8, '#e0c27a'); },
+  hook: (p) => { p.box(6, 6, 20, 8, '#6b4a2f', 3); p.curve('#8f938f', 4, 16, 14, 16, 40, 28, 40, 26, 48); p.curve('#a9ada8', 4, 26, 48, 22, 62, 4, 60, 7, 44); },
+  vial: (p) => { p.box(12, 3, 8, 5, '#a87a28', 1); p.box(10, 8, 12, 20, '#9fb0a8', 5); p.box(11, 16, 10, 11, '#7d2430', 4); p.line('#d1a03e', 1.4, 10, 13, 22, 13); },
+  rangefinder: (p) => { p.box(4, 9, 24, 16, '#4b4f3d', 3); p.disc(11, 17, 5, '#16211f'); p.disc(11, 17, 2.6, '#7c3a2c'); p.disc(22, 14, 2.6, '#16211f'); for (let i = 0; i < 5; i++) p.line('#c9bea2', 0.9, 18 + i * 2, 20, 18 + i * 2, 23); },
+});
+// Boxes of rounds: the tip's color says what they do, its shape what they are for.
+for (const [rounds, width, length] of [['pistol', 4, 8], ['shell', 6, 11], ['rifle', 3.4, 13], ['heavy', 4.6, 16]]) {
+  for (const [type, tip] of [['hp', '#a5402a'], ['ap', '#2c3238']]) {
+    ART[`${rounds}_${type}`] = (p) => {
+      for (let i = 0; i < 4; i++) {
+        const x = 7 + i * 6 - width / 2;
+        p.box(x, 19 - length, width, length, rounds === 'shell' ? '#7a3324' : '#b08d45');
+        if (rounds === 'shell') p.box(x, 17 - length, width, 4, tip, 1);
+        else p.poly(tip, x, 20 - length, x + width / 2, 14 - length * 0.9, x + width, 20 - length);
+      }
+      p.box(3, 17, 26, 12, type === 'ap' ? '#3d443d' : '#6b5a3b', 1);
+      p.text(type.toUpperCase(), 16, 23.6, 9, '#d6d0bd');
+    };
+  }
+}
+// Keys share a shape and differ in their tags.
+for (const [place, tag] of Object.entries({ farm: '#7a8a4a', motel: '#8a4a3a', fuel: '#a87a28', warehouse: '#4f6672', sawmill: '#7d5a38', clinic: '#b9b6ab', radio: '#5b5f8a', checkpoint: '#454a36' })) {
+  ART[`key_${place}`] = (p) => { p.box(14, 9, 14, 3.6, '#a9a18a', 1); p.box(22, 12, 2.4, 4, '#a9a18a'); p.box(25.4, 12, 2.4, 5.4, '#a9a18a'); p.disc(10, 11, 6, '#b8ae92'); p.disc(10, 11, 2.6, '#22231f'); p.line('#77725f', 1, 9, 13, 11, 19); p.box(6, 18, 11, 11, tag, 2); p.line('rgba(20,20,16,.6)', 1.2, 8.5, 22, 14.5, 22); p.line('rgba(20,20,16,.6)', 1.2, 8.5, 25, 13, 25); };
+}
+
 const cache = new Map();
 /** A data URL of the item at 3 pixels per unit. */
 export function iconFor(item) {
@@ -409,6 +438,12 @@ export function drawOperator(c, kit) {
     }
   } else {
     p.poly('#2b2620', 79, 46, 80, 30, 90, 22, 110, 22, 120, 30, 121, 46, 112, 36, 88, 36);
+  }
+  if (kit.eyes?.id === 'torch') { p.line('#26282a', 4, 78, 38, 122, 38); p.box(92, 31, 16, 13, '#33352f', 3); p.disc(100, 37.5, 4.4, '#f1e6b8'); }
+  if (kit.eyes && kit.eyes.id !== 'torch') {
+    const lens = kit.eyes.id === 'nvg' ? '#5e8a4a' : '#a5402a';
+    p.box(80, 42, 40, 10, '#3a3d33', 3);
+    for (const x of [91, 109]) { p.box(x - 7, 42, 14, 17, '#454b3a', 3); p.disc(x, 53, 4.6, lens); }
   }
   if (kit.gun) {
     const [w, h] = ITEMS[kit.gun.id].size.map((n) => n * 32);
