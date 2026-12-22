@@ -17,10 +17,32 @@ var _notes: Array[Dictionary] = []
 var _red := 0.0
 var _vignette: GradientTexture2D
 var _scope: GradientTexture2D
+## Night gear in front of your eyes: "", "nvg" or "thermal".
+var gear := "":
+	set(to):
+		gear = to
+		_tint.visible = to != ""
+		_tint.material.set_shader_parameter("ink", Color(0.45, 1.0, 0.5) if to == "nvg" else Color(0.85, 0.92, 1.0))
+var _tint := ColorRect.new()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	# One color, like looking down a tube. It sits behind everything written here.
+	_tint.set_anchors_preset(PRESET_FULL_RECT)
+	_tint.mouse_filter = MOUSE_FILTER_IGNORE
+	_tint.show_behind_parent = true
+	_tint.visible = false
+	_tint.material = Looks.from_code("
+shader_type canvas_item;
+uniform sampler2D screen : hint_screen_texture, filter_nearest;
+uniform vec4 ink : source_color = vec4(0.45, 1.0, 0.5, 1.0);
+void fragment() {
+	float light = dot(texture(screen, SCREEN_UV).rgb, vec3(0.35, 0.5, 0.15));
+	float grain = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0), vec2(12.99, 78.23))) * 43758.5) - 0.5;
+	COLOR = vec4(ink.rgb * (pow(light, 0.7) * 1.25 + 0.02 + grain * 0.035), 1.0);
+}")
+	add_child(_tint)
 	_vignette = GradientTexture2D.new()
 	_vignette.fill = GradientTexture2D.FILL_RADIAL
 	_vignette.fill_from = Vector2(0.5, 0.5)
@@ -174,11 +196,14 @@ func _draw() -> void:
 				_text(Vector2(x, 37), ["NE", "SE", "SW", "NW"][i / 6], 13, DIM, 1)
 			else:
 				draw_line(Vector2(x, 32), Vector2(x, 40), DIM, 1.0)
-	var out := World.EXIT - p.global_position
-	var way := clampf(wrapf(atan2(out.x, -out.z) + p.yaw, -PI, PI), -1.0, 1.0)
-	var ex := mid.x + way * wide / 2
-	draw_colored_polygon(PackedVector2Array([Vector2(ex - 6, 48), Vector2(ex + 6, 48), Vector2(ex, 57)]), GOOD)
-	_text(Vector2(ex, 74), "Exit %dm" % roundi(out.length()), 14, GOOD, 1)
+	var low_line := 74.0
+	for e: Dictionary in game.exits:
+		var out: Vector3 = e.at - p.global_position
+		var way := clampf(wrapf(atan2(out.x, -out.z) + p.yaw, -PI, PI), -1.0, 1.0)
+		var ex := mid.x + way * wide / 2
+		draw_colored_polygon(PackedVector2Array([Vector2(ex - 6, 48), Vector2(ex + 6, 48), Vector2(ex, 57)]), GOOD)
+		_text(Vector2(ex, low_line), "%s %dm" % [e.name, roundi(out.length())], 14, GOOD, 1)
+		low_line += 18.0
 	_text(Vector2(30, 36), "%d:%02d left" % [int(Data.all.limit - game.clock) / 60, int(Data.all.limit - game.clock) % 60], 17)
 	for i in _notes.size():
 		_text(Vector2(30, 66 + i * 22), _notes[i].text, 16, Color(INK, minf(1.0, _notes[i].left)))
@@ -190,6 +215,8 @@ func _draw() -> void:
 		_bar(Vector2(mid.x - 80, area.y - 50), 160, 5, p.work.get("t", 1.0), INK)
 	elif game.near != null:
 		_text(mid + Vector2(0, 150), "[E]  %s" % Bag.title(game.near), 18, INK, 1)
+		if game.near is Door:
+			_text(mid + Vector2(0, 172), "Locked. Opens with the %s" % Data.name_of(game.near.key()).to_lower(), 14, DIM, 1)
 
 func _gear(at: Vector2, table: Dictionary, id: String, left: float) -> void:
 	if id == "":

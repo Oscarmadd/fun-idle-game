@@ -48,6 +48,8 @@ func _init(kind: String, at: Vector3, turn: float) -> void:
 			_hinge = Vector3(0, s.y * 0.72, s.z / 2)
 	_lid.position = _hinge
 	add_child(_lid)
+	for part: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		part.visibility_range_end = 75.0
 
 ## An open box with thin walls, so there is something to reach into.
 static func _shell(b: Blocks, kind: String, s: Vector3, c: Color) -> void:

@@ -50,10 +50,10 @@ const WEARS := {
 	heron = { armor = ["plate3"], helmet = ["cap2"] },
 }
 ## Degrees of aim error for each point of `shake`.
-const SHAKE := 0.2
+const SHAKE := 0.24
 const GRENADE := { fuse = 2.4, near = 2.0, far = 7.0, throw = 13.0 }
 ## `bare` is how often somebody has been through a container before you.
-const SEARCH := { bare = 0.42, body = 2.6, door = 2.8, box = 0.8, reach = 1.9 }
+const SEARCH := { bare = 0.55, body = 2.6, door = 2.8, box = 0.8, reach = 1.9 }
 ## Seconds to turn up each thing in a container, and to examine something new, by how rare it is.
 const REVEAL := { common = 0.45, uncommon = 0.65, rare = 1.0, epic = 1.4, legendary = 2.2 }
 const EXAMINE := { common = 0.8, uncommon = 1.1, rare = 1.6, epic = 2.2, legendary = 3.5 }
@@ -69,6 +69,12 @@ const WHIZ := 3.2
 const SIGHT := 60.0
 ## The most people who come after you at once. The rest get ready and hold.
 const HUNTERS := 2
+## Seconds before anyone else from farther off comes to see what the shooting is about.
+const ANSWER := 45.0
+## Nobody stands closer than this to where you begin.
+const QUIET_START := 60.0
+## Beyond this, people who have not noticed you think a few times a second instead of sixty.
+const DOZE := 80.0
 const HEAR_HELP := 20.0
 
 const EXTRACT_TIME := 7.0

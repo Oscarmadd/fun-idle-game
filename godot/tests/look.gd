@@ -114,3 +114,42 @@ func _try(t: Node3D, title: String) -> void:
 	await _shot(title + "_bag")
 	main.close_bag()
 	await _wait(20)
+
+## Walks a camera through the map: places from above and from the ground, then the weather.
+func places() -> void:
+	var only := OS.get_cmdline_user_args().slice(2)
+	for id: String in only:
+		var part := id.split(":")
+		var setup: Dictionary = main.profile.raid_setup()
+		setup.kit = _kit("kr5")
+		setup.weather = part[1] if part.size() > 1 else "clear"
+		setup.night = part.size() > 2
+		if part.size() > 2 and part[2] != "bare":
+			setup.kit.eyes = Data.make(part[2])
+		main.start(setup)
+		p.bot = { ready = true }
+		for e: Enemy in main.enemies:
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+		for place in main.world.places:
+			if place.id != part[0]:
+				continue
+			var spots: Array = [[place.at + Vector3(-place.size.x * 0.55, 15, place.size.y * 0.75), place.at], [place.at + Vector3(place.size.x * 0.6, 12, -place.size.y * 0.7), place.at],
+				[place.routes[0][0] + Vector3.UP * 1.65, place.routes[0][1] + Vector3.UP * 1.2], [place.routes[1][0] + Vector3.UP * 1.65, place.routes[1][1] + Vector3.UP * 1.2]]
+			if part.size() > 1:
+				spots = [spots[2], [place.at + Vector3(-place.size.x * 0.7, 1.7, place.size.y * 0.4), place.at + Vector3.UP]]
+			for i in spots.size():
+				p.global_position = Vector3(spots[i][0].x, spots[i][0].y - 1.65, spots[i][0].z)
+				p._was = p.global_position
+				p.set_physics_process(false)
+				var to: Vector3 = spots[i][1] - spots[i][0]
+				p.yaw = atan2(-to.x, -to.z)
+				p.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+				await _wait(6)
+				await _shot("%s_%d" % [id.replace(":", "_"), i])
+				print("%s %d: %d draw calls, %dk triangles" % [id, i, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+
+func chart() -> void:
+	_begin(_kit("kr5"))
+	main.chart.visible = true
+	await _wait(10)
+	await _shot("chart")

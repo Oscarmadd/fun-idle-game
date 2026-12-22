@@ -8,6 +8,7 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float grime = 1.0;
 uniform float rough = 0.92;
 uniform float rim = 0.0;
+uniform float heat = 0.0;
 varying vec3 world;
 varying vec3 face;
 void vertex() {
@@ -25,6 +26,7 @@ void fragment() {
 	float low = mix(1.0, smoothstep(-0.5, 1.6, world.y) * 0.4 + 0.62, grime * step(a.y, 0.6));
 	// A light edge keeps people from melting into the background.
 	EMISSION = COLOR.rgb * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	EMISSION += vec3(0.9, 0.85, 0.75) * heat;
 	ALBEDO = pow(COLOR.rgb, vec3(1.9)) * 1.25 * dirt * low;
 	ROUGHNESS = rough;
 	SPECULAR = 0.25;
@@ -45,9 +47,31 @@ void fragment() {
 	ALBEDO = pow(COLOR.rgb, vec3(1.9)) * (0.6 + up * 1.4);
 }"
 
+const RAIN := "
+shader_type spatial;
+render_mode unshaded, cull_disabled, world_vertex_coords, shadows_disabled;
+uniform float dry = 0.6;
+void vertex() {
+	vec3 root = MODEL_MATRIX[3].xyz;
+	vec3 local = VERTEX - root;
+	vec3 size = vec3(26.0, 14.0, 26.0);
+	vec3 p = root + vec3(-TIME * 1.5, -TIME * 17.0, 0.0);
+	p = mod(p - CAMERA_POSITION_WORLD + size * 0.5, size) - size * 0.5 + CAMERA_POSITION_WORLD;
+	vec3 to = p - CAMERA_POSITION_WORLD;
+	vec3 side = normalize(vec3(to.z, 0.0, -to.x));
+	VERTEX = p + side * local.x + vec3(0.09, 1.0, 0.0) * local.y;
+	if (length(to.xz) < dry || p.y < 0.0) { VERTEX = vec3(0.0, -90.0, 0.0); }
+}
+void fragment() {
+	ALBEDO = vec3(0.62, 0.68, 0.72);
+	ALPHA = 0.22;
+}"
+
 const SKY := "
 shader_type sky;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+uniform float night = 0.0;
+uniform float gloom = 0.0;
 void sky() {
 	float h = max(EYEDIR.y, 0.0);
 	vec3 low = vec3(0.64, 0.64, 0.61);
@@ -57,7 +81,9 @@ void sky() {
 	float n = texture(noise, uv * 0.13 + TIME * 0.0012).r * 0.6 + texture(noise, uv * 0.37 - TIME * 0.0018).r * 0.4;
 	c *= mix(1.0, 0.62 + n * 0.75, smoothstep(0.02, 0.3, h));
 	float glow = pow(max(dot(EYEDIR, normalize(vec3(-0.62, 0.42, 0.5))), 0.0), 7.0);
-	COLOR = c + vec3(0.30, 0.23, 0.14) * glow;
+	vec3 day = mix(c + vec3(0.30, 0.23, 0.14) * glow, c * vec3(0.62, 0.68, 0.72), gloom);
+	vec3 dark = c * vec3(0.07, 0.095, 0.14) * (1.0 - gloom * 0.45) + vec3(0.16, 0.2, 0.28) * pow(max(dot(EYEDIR, normalize(vec3(-0.62, 0.42, 0.5))), 0.0), 60.0) * (1.0 - gloom);
+	COLOR = mix(day, dark, night);
 }"
 
 static var noise: NoiseTexture2D
@@ -77,11 +103,15 @@ static func setup() -> void:
 	f.fractal_octaves = 5
 	noise.noise = f
 
+static var _shaders := {}
+
+## Materials with the same code share one shader, so the graphics card prepares it only once.
 static func from_code(code: String) -> ShaderMaterial:
-	var s := Shader.new()
-	s.code = code
+	if not _shaders.has(code):
+		_shaders[code] = Shader.new()
+		_shaders[code].code = code
 	var m := ShaderMaterial.new()
-	m.shader = s
+	m.shader = _shaders[code]
 	return m
 
 static func grunge(grime := 1.0, rough := 0.92, rim := 0.0) -> ShaderMaterial:

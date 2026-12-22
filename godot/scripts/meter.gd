@@ -6,6 +6,8 @@ const RECENT := 600
 var now := 0.0
 var low := 0.0
 var frames: Array[float] = []
+## The longest single frames, as [milliseconds, seconds into the raid].
+var slowest: Array = []
 var _recent: Array[float] = []
 var _last := 0
 var _sum := 0.0
@@ -13,10 +15,11 @@ var _count := 0
 
 func start() -> void:
 	frames.clear()
+	slowest.clear()
 	_recent.clear()
 	_last = 0
 
-func tick(keep: bool) -> void:
+func tick(keep: bool, clock := 0.0) -> void:
 	var t := Time.get_ticks_usec()
 	if _last > 0:
 		var ms := (t - _last) / 1000.0
@@ -25,6 +28,10 @@ func tick(keep: bool) -> void:
 			_recent.pop_front()
 		if keep:
 			frames.append(ms)
+			if ms > 25.0 and (slowest.size() < 6 or ms > slowest[-1][0]):
+				slowest.append([ms, clock])
+				slowest.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+				slowest.resize(mini(slowest.size(), 6))
 		_sum += ms
 		_count += 1
 		if _sum > 250.0:

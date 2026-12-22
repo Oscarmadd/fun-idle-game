@@ -114,6 +114,9 @@ var _roll_of_cloth: Node3D
 var _found: Node3D
 var _bomb: Node3D
 var _lamp := OmniLight3D.new()
+var _torch := SpotLight3D.new()
+## Night gear is switched on.
+var goggles := false
 var _wraps: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 
@@ -137,6 +140,15 @@ func _ready() -> void:
 	_lamp.position = Vector3(0.1, 0.15, -0.1)
 	_lamp.visible = false
 	camera.add_child(_lamp)
+	_torch.spot_range = 45.0
+	_torch.spot_angle = 27.0
+	_torch.light_energy = 13.0
+	_torch.spot_attenuation = 0.7
+	_torch.spot_angle_attenuation = 0.6
+	_torch.light_color = Color(1.0, 0.95, 0.84)
+	_torch.position = Vector3(0.12, 0.1, 0)
+	_torch.visible = false
+	camera.add_child(_torch)
 
 func _build_hands() -> void:
 	var glove := Color(0.31, 0.29, 0.25)
@@ -260,6 +272,21 @@ func reset(at: Vector3, turn: float, kit: Dictionary, effects: Dictionary) -> vo
 
 # ---- Gear -----------------------------------------------------------------
 
+func _night_gear() -> String:
+	var worn: Variant = bag.kit.eyes
+	return worn.id if worn != null else ""
+
+## A torch gives you away.
+func lit() -> bool:
+	return _torch.visible
+
+## Switches the torch or goggles. At night they start switched on.
+func see_at_night(on: bool) -> void:
+	var gear := _night_gear()
+	goggles = on and gear != ""
+	_torch.visible = goggles and gear == "torch"
+	game.look_through(gear if goggles else "")
+
 ## Puts on whatever armor and helmet the kit says, as worn as they are.
 func dress() -> void:
 	var a: Variant = bag.kit.armor
@@ -309,6 +336,8 @@ func draw(which: String) -> void:
 ## After the bag has been rearranged: a changed gun or attachment shows at once.
 func refit() -> void:
 	dress()
+	if goggles and _night_gear() == "":
+		see_at_night(false)
 	if _swap > 0.0:
 		return
 	if bag.kit[slot] == null and bag.kit["second" if slot == "gun" else "gun"] != null:
@@ -363,6 +392,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		swap_to("second")
 	elif event.is_action_pressed("wheel"):
 		swap_to("second" if slot == "gun" else "gun")
+	elif event.is_action_pressed("gear") and bag.kit.eyes != null:
+		see_at_night(not goggles)
+		game.sfx.near("dry", -10.0)
 	elif event.is_action_pressed("crouch"):
 		_toggle_crouch()
 

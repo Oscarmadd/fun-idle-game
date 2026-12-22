@@ -1,6 +1,6 @@
 # Greyline, first person
 
-Greyline as a first-person game in Godot 4.8. Get ready in the menus, raid the fuel stop, and carry out what you find. The browser version in the rest of this repository is separate, and its prices, jobs and items are copied here by `tools/export_data.mjs`.
+Greyline as a first-person game in Godot 4.8. Get ready in the menus, raid the valley, and carry out what you find. The browser version in the rest of this repository is separate, and its prices, jobs and items are copied here by `tools/export_data.mjs`.
 
 ## Play
 
@@ -16,7 +16,8 @@ Or run `Greyline.exe` if you have it. To make one, install the export templates 
 | 1, 2, mouse wheel | Change guns |
 | R, T | Reload, change the kind of rounds |
 | Q, X, G | Medkit, bandage, grenade |
-| E | Search a body or container |
+| N, M | Night gear, map |
+| E | Search a body or container, open a locked room |
 | Tab | Backpack |
 | Esc | Pause and settings |
 
@@ -28,7 +29,9 @@ The game saves itself in Godot's user folder. Each finished run adds a line to `
 | --- | --- |
 | `scripts/tune.gd` | Every number worth tuning |
 | `scripts/main.gd` | Starts and ends a raid, lights, settings |
-| `scripts/world.gd` | The map, and how enemies find their way and their cover |
+| `scripts/world.gd`, `blocks.gd` | What every map is built from, and how enemies find their way and their cover |
+| `scripts/valley.gd` | The valley: its places, starts, ways out, locked rooms and routes |
+| `scripts/chart.gd`, `door.gd` | The paper map, and the doors of locked rooms |
 | `scripts/player.gd` | Moving, the gun and the hands |
 | `scripts/enemy.gd` | What enemies notice, decide and look like |
 | `scripts/body.gd` | Body parts, armor, helmets and bleeding, for everyone |
@@ -50,7 +53,7 @@ The game saves itself in Godot's user folder. Each finished run adds a line to `
 
 | Command | Does |
 | --- | --- |
-| `godot --headless --fixed-fps 60 --path . res://tests/raids.tscn -- 10` | A bot plays 10 raids, looting as it goes, and prints how they went. It gets out alive about two times in three |
-| `godot --headless --fixed-fps 60 --path . res://tests/rules.tscn` | Tries loading, swapping, grenades, sway, trading, dying and saving |
-| `godot --path . res://tests/look.tscn -- <folder> menus` | Takes pictures of the menus, or with `guns` or `search`, of those |
+| `godot --headless --fixed-fps 60 --path . res://tests/raids.tscn -- 10` | A bot plays 10 raids, looting as it goes, and prints how they went. It gets out alive about two times in five, going to the two nearest places. Add `night` or `drifter` for those |
+| `godot --headless --fixed-fps 60 --path . res://tests/rules.tscn` | Tries loading, swapping, grenades, sway, trading, dying, saving, keys, night gear and drifter runs |
+| `godot --path . res://tests/look.tscn -- <folder> menus` | Takes pictures of the menus, or with `guns`, `search`, `chart` or `places farm clinic:fog motel:clear:nvg`, of those |
 | `godot --path . --script res://tools/gun_icons.gd` | Redraws the gun icons after a gun's shape changes |

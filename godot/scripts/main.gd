@@ -5,14 +5,14 @@ const SAVE := "user://settings.cfg"
 const KEYS := {
 	forward = [KEY_W, KEY_UP], back = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT],
 	run = [KEY_SHIFT], crouch = [KEY_C, KEY_CTRL], jump = [KEY_SPACE], reload = [KEY_R], medkit = [KEY_Q], bandage = [KEY_X], search = [KEY_E, KEY_F],
-	first = [KEY_1], other = [KEY_2], rounds = [KEY_T], grenade = [KEY_G], bag = [KEY_TAB, KEY_I],
+	first = [KEY_1], other = [KEY_2], rounds = [KEY_T], grenade = [KEY_G], bag = [KEY_TAB, KEY_I], chart = [KEY_M], gear = [KEY_N],
 	pause = [KEY_ESCAPE], fullscreen = [KEY_F11],
 }
 const CONTROLS := "WASD  move      Shift  run      C  crouch      Space  jump
 Left click  fire      Right click  aim      R  reload      T  change rounds
 1, 2 or the wheel  change guns      G  throw a grenade
-E  search a body or container      Tab  open your bag
-X  bandage, stops bleeding      Q  medkit, heals a lot
+E  search a body or container      Tab  open your bag      M  map
+X  bandage, stops bleeding      Q  medkit, heals a lot      N  night gear
 Esc  pause and settings
 
 In the bag, drag things to move them, press R to turn them, and double-click to send them across. Click something you have never seen to examine it.
@@ -20,7 +20,7 @@ In the bag, drag things to move them, press R to turn them, and double-click to 
 Your gun sways, and shots go where the barrel points. Stand still, crouch, or fit a grip and a stock to steady it."
 
 var settings := { quality = 1, scale = 1.0, sensitivity = 1.0, fov = 75.0, volume = 0.8, limit = 0, window = 0 }
-var world := World.new()
+var world: World = Valley.new()
 var player := Player.new()
 var fx := Fx.new()
 var sfx := Sfx.new()
@@ -28,6 +28,7 @@ var hud := Hud.new()
 var profile := Profile.new()
 var menu := Menu.new()
 var bag := Bag.new()
+var chart := Chart.new()
 var screens := Screens.new()
 var meter := Meter.new()
 var enemies: Array[Enemy] = []
@@ -35,6 +36,13 @@ var running := false
 var leaving := 0.0
 ## Everything that can be searched besides bodies.
 var boxes: Array[Box] = []
+var doors: Array[Door] = []
+## The two ways out that are open this time.
+var exits: Array[Dictionary] = []
+## The named place you are in, or nothing.
+var here := {}
+var _covered := false
+var _roof_wait := 0.0
 ## What is close enough to search, and what is being searched.
 var near: Node3D = null
 var searching: Node3D = null
@@ -90,6 +98,11 @@ func _ready() -> void:
 	add_child(layer)
 	hud.game = self
 	layer.add_child(hud)
+	chart.game = self
+	chart.visible = false
+	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(chart)
+	chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 70)
 	bag.game = self
 	layer.add_child(bag)
 	menu.game = self
@@ -104,9 +117,6 @@ func _ready() -> void:
 	screens.changed.connect(func() -> void:
 		_apply()
 		_save())
-	fx.smoke_from(World.EXIT)
-	_people()
-	_fill()
 	_apply()
 	fx.warm(_scene.global_position - _scene.global_basis.z * 5.0)
 	screens.visible = false
@@ -149,6 +159,7 @@ func _light() -> void:
 	var paint := Looks.from_code(Looks.SKY)
 	paint.set_shader_parameter("noise", Looks.noise)
 	sky.sky_material = paint
+	_paint = paint
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	e.background_mode = Environment.BG_SKY
@@ -165,6 +176,50 @@ func _light() -> void:
 	e.tonemap_exposure = 1.3
 	_air.environment = e
 	add_child(_air)
+
+## Sets the light, the haze and how far anyone can see and hear for this raid.
+func _weather() -> void:
+	var sky: Dictionary = Data.all.weather[raid.weather]
+	var night: bool = raid.night
+	view = float(sky.view) * (float(Data.all.night.enemyView) if night else 1.0)
+	hear = sky.hear
+	var e := _air.environment
+	var gloom: float = { clear = 0.0, rain = 0.45, fog = 0.3, storm = 0.8 }[raid.weather]
+	_sun.light_color = Color(0.55, 0.68, 1.0) if night else Color(1.0, 0.9, 0.74).lerp(Color(0.85, 0.9, 0.95), gloom)
+	_sun.light_energy = (0.62 if night else 1.6) * (1.0 - gloom * 0.75)
+	e.ambient_light_color = Color(0.32, 0.42, 0.6) if night else Color(0.60, 0.66, 0.72)
+	_ambient = (0.68 if night else 0.92) * (1.0 - gloom * 0.12)
+	e.ambient_light_energy = _ambient
+	e.fog_light_color = Color(0.06, 0.08, 0.11) if night else Color(0.6, 0.61, 0.59).lerp(Color(0.36, 0.385, 0.4), maxf(gloom, 0.75 if raid.weather == "fog" else 0.0))
+	_haze = { clear = 0.0042, rain = 0.0085, fog = 0.026, storm = 0.014 }[raid.weather]
+	e.fog_density = _haze
+	_paint.set_shader_parameter("night", 1.0 if night else 0.0)
+	_paint.set_shader_parameter("gloom", maxf(gloom, 0.75 if raid.weather == "fog" else 0.0))
+	fx.rain(sky.rain / 200.0)
+	sfx.rain(sky.rain / 200.0)
+
+## What the night gear does to the view: green tubes, or heat.
+func look_through(gear: String) -> void:
+	var e := _air.environment
+	hud.gear = gear if gear != "torch" else ""
+	e.ambient_light_energy = _ambient
+	e.fog_density = _haze
+	Looks.grunge(0.0, 0.9, 0.3).set_shader_parameter("rim", 0.3)
+	Looks.grunge(0.0, 0.9, 0.3).set_shader_parameter("heat", 0.0)
+	match gear:
+		"nvg":
+			e.ambient_light_energy = 2.3 if raid.night else 1.6
+		"thermal":
+			e.ambient_light_energy = 1.5 if raid.night else 0.8
+			e.fog_density = _haze * 0.25
+			Looks.grunge(0.0, 0.9, 0.3).set_shader_parameter("heat", 1.0)
+
+var _haze := 0.0042
+var hear := 1.0
+## When someone last set off toward a noise.
+var answered := -99.0
+var _ambient := 0.92
+var _paint: ShaderMaterial
 
 # ---- Settings -------------------------------------------------------------
 
@@ -200,23 +255,56 @@ func _apply() -> void:
 
 # ---- The raid -------------------------------------------------------------
 
-func _people() -> void:
+## Puts everyone in their places. Nobody starts near you.
+func _people(from: Vector3) -> void:
 	for e in enemies:
 		e.queue_free()
 	enemies.clear()
-	for post: Dictionary in World.POSTS:
+	var posts: Array[Dictionary] = []
+	for place in world.places:
+		var crew: Array = place.crew.duplicate()
+		for id: String in raid.bosses:
+			var boss: Dictionary = Data.all.bosses[id]
+			if boss.home == place.id:
+				# Bodyguards take over from whoever is usually there.
+				crew = crew.slice(int(boss.crew))
+				crew.append(id)
+				for i in boss.crew:
+					crew.append("crew")
+		var routes: Array = place.routes.duplicate()
+		routes.shuffle()
+		for i in crew.size():
+			posts.append({ kind = crew[i], route = _from_anywhere(routes[i % routes.size()]) })
+	var trails: Array = world.trails.duplicate()
+	trails.shuffle()
+	var walkers := ["scav", "scav", "rival"] + (["deserter"] if randf() < 0.5 else [])
+	for i in mini(walkers.size(), trails.size()):
+		posts.append({ kind = walkers[i], route = _from_anywhere(trails[i]) })
+	for post in posts:
+		if post.route[0].distance_to(from) < Tune.QUIET_START:
+			continue
 		var e := Enemy.new()
 		e.setup(self, post)
 		add_child(e)
 		enemies.append(e)
 
-## Puts out the containers. What is in them is decided when they are opened.
+## The same round, begun at a different point, so nobody is always where they were last time.
+func _from_anywhere(route: Array) -> Array:
+	var i := randi() % route.size()
+	return route.slice(i) + route.slice(0, i)
+
+## Puts out the containers and shuts the locked rooms. What is inside is decided when they are opened.
 func _fill() -> void:
-	for b in boxes:
+	for b: Node in boxes + doors:
 		b.queue_free()
 	boxes.clear()
-	for spot: Array in World.BOXES:
+	doors.clear()
+	for spot: Array in world.boxes:
 		_place(Box.new(spot[0], spot[1], spot[2]))
+	for v in world.vaults:
+		var d := Door.new(v)
+		add_child(d)
+		doors.append(d)
 
 func _place(b: Box) -> void:
 	add_child(b)
@@ -224,28 +312,101 @@ func _place(b: Box) -> void:
 
 func start(setup := {}) -> void:
 	raid = setup if not setup.is_empty() else profile.raid_setup()
+	raid.merge({ weather = "clear", bosses = [], night = false, scav = false })
 	menu.visible = false
 	fx.clear()
 	for b in _bombs:
 		b.node.queue_free()
 	_bombs.clear()
-	_people()
+	var start_at: Dictionary = world.starts.pick_random()
+	exits = world.exits.filter(func(e: Dictionary) -> bool: return e.side != start_at.side)
+	exits.shuffle()
+	exits.resize(mini(2, exits.size()))
+	fx.smoke_from(exits.map(func(e: Dictionary) -> Vector3: return e.at))
+	here = {}
+	_people(start_at.at)
 	_fill()
+	_weather()
 	hud.reset()
 	bag.shut()
 	kill_list = []
-	tally = { searched = 0, containers = 0, vaults = 0, places = ["fuel"], longest = 0.0 }
+	tally = { searched = 0, containers = 0, vaults = 0, places = [], longest = 0.0 }
 	shots_taken = 0
 	clock = 0.0
+	answered = -99.0
 	leaving = 0.0
 	dying = 0.0
 	near = null
 	searching = null
-	player.reset(World.START, World.START_YAW, raid.kit, raid.effects)
+	var toward: Vector3 = -start_at.at
+	player.reset(start_at.at, atan2(-toward.x, -toward.z), raid.kit, raid.effects)
 	player.bag.ground = put_down
+	player.see_at_night(raid.night)
 	player.camera.make_current()
+	if not _warmed and not quiet:
+		await _warm_up()
 	meter.start()
 	resume()
+	if raid.scav:
+		hud.note("You look like one of them. Drifters won't shoot unless you do. Jobs don't count on this run")
+
+var _warmed := false
+
+## Shows the graphics card everything it will meet, once, behind a plain screen. The first sight of
+## each kind of surface, lit and unlit, makes it stall, and that should not happen in a fight.
+func _warm_up() -> void:
+	_warmed = true
+	var cover := ColorRect.new()
+	cover.color = Color(0.05, 0.055, 0.05)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.get_parent().add_child(cover)
+	var words := Ui.label(cover, "Getting ready", 24)
+	words.set_anchors_preset(Control.PRESET_CENTER)
+	await get_tree().process_frame
+	var rig := Node3D.new()
+	player.camera.add_child(rig)
+	rig.position = Vector3(0, 0, -3)
+	var seen := {}
+	for node: Node in find_children("*", "GeometryInstance3D", true, false):
+		var many := node is MultiMeshInstance3D
+		if not (many or node is MeshInstance3D) or node.material_override == null:
+			continue
+		var m: Material = node.material_override
+		var key := [m.shader if m is ShaderMaterial else m, many]
+		if seen.has(key):
+			continue
+		var mesh: Mesh = node.multimesh.mesh if many else node.mesh
+		if mesh == null:
+			continue
+		seen[key] = true
+		# One in the light of a lamp and one well out of it.
+		for lit in 2:
+			var copy: GeometryInstance3D
+			if many:
+				copy = MultiMeshInstance3D.new()
+				copy.multimesh = MultiMesh.new()
+				copy.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+				copy.multimesh.use_colors = node.multimesh.use_colors
+				copy.multimesh.mesh = mesh
+				copy.multimesh.instance_count = 1
+				copy.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+			else:
+				copy = MeshInstance3D.new()
+				copy.mesh = mesh
+			copy.material_override = m
+			rig.add_child(copy)
+			copy.scale = Vector3.ONE * 0.05 / maxf(0.05, mesh.get_aabb().get_longest_axis_size())
+			copy.position = Vector3(seen.size() * 0.09 - 0.8, 0.5 - lit, 0)
+	var lamp := OmniLight3D.new()
+	lamp.omni_range = 0.9
+	rig.add_child(lamp)
+	lamp.position = Vector3(0, 0.5, 0.2)
+	lamp.scale = Vector3.ONE
+	fx.warm(player.camera.global_position - player.camera.global_basis.z * 2.0)
+	for i in 8:
+		await get_tree().process_frame
+	rig.queue_free()
+	cover.queue_free()
 
 func resume() -> void:
 	screens.visible = false
@@ -257,6 +418,7 @@ func resume() -> void:
 
 func _pause() -> void:
 	close_bag()
+	chart.visible = false
 	running = false
 	player.active = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -281,6 +443,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_bag()
 		else:
 			_pause()
+	elif event.is_action_pressed("chart") and running and not bag_open:
+		chart.visible = not chart.visible
 	elif event.is_action_pressed("bag"):
 		if bag_open:
 			close_bag()
@@ -299,6 +463,7 @@ func hunters() -> int:
 	return enemies.filter(func(e: Enemy) -> bool: return e.state == Enemy.FIGHT or e.state == Enemy.SEARCH).size()
 
 func noise(where: Vector3, reach: float) -> void:
+	reach *= hear
 	for e in enemies:
 		var d := e.global_position.distance_to(where)
 		if d < reach:
@@ -453,7 +618,7 @@ func _blast(at: Vector3) -> void:
 			player.take_hit(part[0], Data.all.grenade.damage * mine * part[1], 3.0, at, "your own grenade")
 
 func _process(dt: float) -> void:
-	meter.tick(running and not bag_open)
+	meter.tick(running and not bag_open, clock)
 	if not running:
 		return
 	_roll(dt)
@@ -469,8 +634,14 @@ func _process(dt: float) -> void:
 		player._fall_over("the clock")
 		return
 	_search(dt)
-	var out := Vector2(player.global_position.x - World.EXIT.x, player.global_position.z - World.EXIT.z).length()
-	if out < World.EXIT_SIZE:
+	_look_around()
+	_roof_wait -= dt
+	if _roof_wait < 0.0:
+		_roof_wait = 0.25
+		var up := PhysicsRayQueryParameters3D.create(player.eye(), player.eye() + Vector3.UP * 12.0, 1)
+		_covered = not get_world_3d().direct_space_state.intersect_ray(up).is_empty()
+	fx.shelter(_covered, dt)
+	if exits.any(func(e: Dictionary) -> bool: return Vector2(player.global_position.x - e.at.x, player.global_position.z - e.at.z).length() < World.EXIT_SIZE):
 		if floori(leaving) != floori(leaving + dt) or leaving == 0.0:
 			sfx.near("tick", -12.0, 0.0)
 		leaving += dt
@@ -478,6 +649,16 @@ func _process(dt: float) -> void:
 			_end(true)
 	else:
 		leaving = 0.0
+
+## Notes each named place the first time you walk into it.
+func _look_around() -> void:
+	var now := world.place_at(player.global_position)
+	if now.is_empty() or now == here:
+		return
+	here = now
+	if not now.id in tally.places:
+		tally.places.append(now.id)
+		hud.note(now.name)
 
 # ---- Searching ------------------------------------------------------------
 
@@ -488,9 +669,10 @@ func _find_near() -> void:
 	var ahead := -player.camera.global_basis.z
 	var things: Array[Node3D] = []
 	things.append_array(boxes)
+	things.append_array(doors.filter(func(d: Door) -> bool: return not d.open))
 	things.append_array(enemies.filter(func(e: Enemy) -> bool: return e.state == Enemy.DEAD))
 	for t in things:
-		var to: Vector3 = t.global_position + Vector3.UP * (0.15 if t is Enemy else Box.SHAPES[t.type].size.y * 0.6) - player.eye()
+		var to: Vector3 = t.global_position + Vector3.UP * (0.15 if t is Enemy else (1.2 if t is Door else Box.SHAPES[t.type].size.y * 0.6)) - player.eye()
 		var d := Vector2(to.x, to.z).length() + (0.0 if to.normalized().dot(ahead) > 0.75 else 0.6)
 		if d < best and (d < 0.8 or to.normalized().dot(ahead) > 0.35):
 			best = d
@@ -499,6 +681,9 @@ func _find_near() -> void:
 func begin_search(t: Node3D) -> void:
 	if not player._free_hands():
 		return
+	if t is Door:
+		_unlock(t)
+		return
 	searching = t
 	player.work = t.search_spots()
 	player.work.t = 0.0
@@ -506,6 +691,24 @@ func begin_search(t: Node3D) -> void:
 	if t is Box:
 		t.wanted = 1.0
 		sfx.near("handle", -8.0, 0.1, 0.8)
+
+## Turns the key, if you have it with you. Each key works a few times.
+func _unlock(d: Door) -> void:
+	for g: Dictionary in player.bag.grids().values():
+		for item: Dictionary in g.items:
+			if item.id == d.key() and item.get("uses", 0) > 0:
+				item.uses -= 1
+				if item.uses <= 0:
+					Carry.remove(g, item)
+				d.swing()
+				near = null
+				tally.vaults += 1
+				hud.note("%s unlocked. %s" % [d.place.name, "The key broke" if item.uses <= 0 else ("The key will work %d more time%s" % [item.uses, "" if item.uses == 1 else "s"])])
+				sfx.at("bolt_home", d.global_position, 0.0, 3.0, 0.05, 0.7)
+				noise(d.global_position, 12.0)
+				return
+	sfx.at("dry", d.global_position, -2.0, 2.0, 0.05, 0.8)
+	hud.note("Locked. It needs the %s" % Data.name_of(d.key()).to_lower())
 
 func _search(dt: float) -> void:
 	if searching == null:
@@ -597,7 +800,7 @@ func _end(won: bool, by := "") -> void:
 	screens.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	sfx.near("win" if won else "lose", -8.0, 0.0)
-	var r := { survived = won, night = raid.night, kill_list = kill_list, hits = player.hits, walked = player.walked, treated = player.treated, damage = player.damage_taken,
+	var r := { survived = won, scav = raid.scav, night = raid.night, kill_list = kill_list, hits = player.hits, walked = player.walked, treated = player.treated, damage = player.damage_taken,
 		time = clock, shots = player.shots, killer = by, ran = _record("left" if won else "died") }
 	r.merge(tally)
 	for g: Dictionary in [raid.kit.pack_grid, raid.kit.pockets, raid.kit.pouch]:
@@ -615,7 +818,7 @@ func _record(how: String) -> String:
 	var card := RenderingServer.get_video_adapter_name()
 	var speed := "Average %d FPS, lowest 1%% %d FPS" % [roundi(meter.average()), roundi(Meter.worst(meter.frames))]
 	var detail := "%s graphics, %d%% sharpness, %d x %d\n%s" % [graphics, roundi(settings.scale * 100), screen.x, screen.y, card]
-	_log("%s | %s | %s | limit %s | %ds | %s" % [Time.get_datetime_string_from_system(), speed, detail.replace("\n", " | "), settings.limit, roundi(clock), how])
+	_log("%s | %s | %s | limit %s | %ds | %s | slowest %s" % [Time.get_datetime_string_from_system(), speed, detail.replace("\n", " | "), settings.limit, roundi(clock), how, ", ".join(meter.slowest.map(func(s: Array) -> String: return "%d ms at %d s" % s))])
 	meter.frames.clear()
 	return speed + "\n" + detail
 

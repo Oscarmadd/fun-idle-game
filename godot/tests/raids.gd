@@ -3,9 +3,10 @@ extends Node
 ## godot --headless --fixed-fps 60 --path . res://tests/raids.tscn -- 10
 ## It exits with an error if the basics are broken: nobody shoots, nobody can die, or nobody can leave.
 
-const ROUTE := [Vector3(-26, 0, 21), Vector3(-15, 0, 12.5), Vector3(-9.4, 0, -5), Vector3(-9.4, 0, -9), Vector3(5, 0, -5), Vector3(16, 0, 0), Vector3(26, 0, -5), Vector3(27, 0, -18), Vector3(36.5, 0, -30.5)]
 
 var main: Node
+## The nearest two places, then a way out.
+var plan: Array[Vector3] = []
 var p: Player
 var path := PackedVector3Array()
 var step := 0
@@ -17,6 +18,10 @@ var stuck := 0.0
 var damage := 0.0
 var prize: Node3D
 var facing := 0.0
+var people := 0
+## How long the bot has been standing about.
+var still := 0.0
+var last := Vector3.ZERO
 
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
@@ -34,9 +39,12 @@ func _ready() -> void:
 	for i in count:
 		seed(i + (int(args[1]) if args.size() > 1 else 0) * 1000)
 		_begin()
-		while main.running and main.clock < 600.0:
+		while main.running and main.clock < 1500.0 and still < 60.0:
 			await get_tree().physics_frame
 			_play(1.0 / 60.0)
+			still = 0.0 if p.global_position.distance_to(last) > 1.5 else still + 1.0 / 60.0
+			if still == 0.0:
+				last = p.global_position
 		if p.health <= 0.0:
 			died += 1
 		elif main.leaving >= Tune.EXTRACT_TIME:
@@ -44,7 +52,7 @@ func _ready() -> void:
 		shot_at += main.shots_taken
 		kills += main.kill_list.size()
 		worth += main.menu.report.get("worth", 0)
-		print("raid %d: %s, %ds, kills %d, health %d, shot at %d times, hit for %d, %d/%d rounds hit, searched %d, brought home %s" % [i, "died" if p.health <= 0.0 else ("left" if main.leaving >= Tune.EXTRACT_TIME else "STUCK at %s" % p.global_position), main.clock, main.kill_list.size(), p.health, main.shots_taken, damage, p.hits, p.shots, main.tally.searched, Data.cash(main.menu.report.get("worth", 0))])
+		print("raid %d: %s, %ds, kills %d of %d, health %d, shot at %d times, hit for %d, %d/%d rounds hit, searched %d, brought home %s" % [i, "died" if p.health <= 0.0 else ("left" if main.leaving >= Tune.EXTRACT_TIME else "STUCK at %s" % p.global_position), main.clock, main.kill_list.size(), people, p.health, main.shots_taken, damage, p.hits, p.shots, main.tally.searched, Data.cash(main.menu.report.get("worth", 0))])
 		main.running = false
 	print("TOTAL left %d, died %d, of %d. Kills %.1f and worth %d a raid" % [won, died, count, float(kills) / count, worth / count])
 	get_tree().quit(0 if shot_at > 0 and kills > 0 and won + died == count else 1)
@@ -55,14 +63,28 @@ func _begin() -> void:
 	main.profile.quiet = true
 	main.profile.first()
 	main.menu.report = {}
-	main.start()
+	main.profile.settings.night = OS.get_cmdline_user_args().has("night")
+	main.start(main.profile.scav_setup() if OS.get_cmdline_user_args().has("drifter") else {})
+	people = main.enemies.size()
 	p.bot = { ready = true }
 	path.clear()
 	stop = 0
+	plan.clear()
+	var at := p.global_position
+	var left: Array = main.world.places.duplicate()
+	for i in 2:
+		left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_to(at) < b.at.distance_to(at))
+		var place: Dictionary = left.pop_front()
+		for route: Array in place.routes:
+			for spot: Vector3 in route:
+				plan.append(spot)
+		at = place.at
+	plan.append(main.exits[0].at if main.exits[0].at.distance_to(at) < main.exits[1].at.distance_to(at) else main.exits[1].at)
 	target = null
 	prize = null
 	damage = 0.0
 	stuck = 0.0
+	still = 0.0
 	if not p.hurt.is_connected(_ouch):
 		p.hurt.connect(_ouch)
 
@@ -80,6 +102,8 @@ func _play(dt: float) -> void:
 	if target == null:
 		var best := 55.0
 		for e: Enemy in main.enemies:
+			if e.calm:
+				continue
 			var to := e.global_position - p.global_position
 			var ahead := absf(angle_difference(p.yaw, atan2(-to.x, -to.z))) < 0.9
 			if e.state != Enemy.DEAD and to.length() < best and (ahead or e.state == Enemy.FIGHT) and _clear(e):
@@ -156,11 +180,11 @@ func _walk(bot: Dictionary, dt: float) -> void:
 			path.clear()
 		return
 	if path.is_empty():
-		path = main.world.path(p.global_position, ROUTE[stop])
+		path = main.world.path(p.global_position, plan[stop])
 		step = 0
 	if step >= path.size():
 		path.clear()
-		stop = mini(stop + 1, ROUTE.size() - 1)
+		stop = mini(stop + 1, plan.size() - 1)
 		return
 	var to := path[step] - p.global_position
 	to.y = 0

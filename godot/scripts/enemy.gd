@@ -21,6 +21,8 @@ var route: Array = []
 ## Rises while they can see you. At 1 they are sure.
 var notice := 0.0
 var sees := false
+## Takes you for one of their own, on a drifter run, until you prove otherwise.
+var calm := false
 ## What they had on them, laid out once they are dead.
 var loot := {}
 var searched := 0.0
@@ -72,6 +74,7 @@ func setup(from: Node, post: Dictionary) -> void:
 	game = from
 	kind = post.kind
 	info = Data.all.enemies[kind]
+	calm = from.raid.scav and kind == "scav"
 	var wears: Dictionary = Tune.WEARS[kind]
 	body = Body.new(wears.armor.pick_random(), wears.helmet.pick_random(), maxf(1.0, info.hp / 100.0))
 	var weapon: String = info.guns.pick_random()
@@ -286,6 +289,8 @@ func _clear(from: Vector3, to: Vector3) -> bool:
 func _notice(dt: float) -> void:
 	var p: Player = game.player
 	sees = false
+	if calm:
+		return
 	if p.active and p.health > 0.0:
 		var to := p.eye() - eyes()
 		var d := to.length()
@@ -302,6 +307,8 @@ func _notice(dt: float) -> void:
 				rate *= 0.5
 			if state != PATROL:
 				rate *= 3.0
+			if p.lit():
+				rate *= 1.5
 			notice = minf(1.0, notice + rate * dt)
 			sees = notice >= 1.0
 			if notice > 0.35 and state == PATROL:
@@ -324,10 +331,13 @@ func _notice(dt: float) -> void:
 
 ## Someone fired, ran past or shouted at `where`.
 func hear(where: Vector3, sure: bool) -> void:
-	if state == DEAD or state == FIGHT:
+	if state == DEAD or state == FIGHT or calm:
 		return
 	_last_seen = where
-	if sure and game.hunters() < Tune.HUNTERS:
+	var close := global_position.distance_to(where) < Tune.HEAR_HELP
+	if sure and game.hunters() < Tune.HUNTERS and (close or game.clock - game.answered > Tune.ANSWER):
+		if not close:
+			game.answered = game.clock
 		state = SEARCH
 		_busy = randf_range(0.3, 1.1)
 		_go(where + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
@@ -344,6 +354,10 @@ func _turn_to(where: Vector3) -> void:
 func hit(part: String, damage: float, pen: float, along: Vector3) -> Dictionary:
 	if state == DEAD:
 		return { dealt = 0.0, stopped = false, broke = "", dead = false }
+	for e: Enemy in game.enemies:
+		if calm and e.global_position.distance_to(global_position) < 26.0 and e != self:
+			e.calm = false
+	calm = false
 	var out := body.hit(part, damage, pen)
 	_hurt = 0.5 if out.stopped else 1.0
 	_settled = 0.0
@@ -508,8 +522,8 @@ func _take_cover() -> void:
 	var threat: Vector3 = game.player.eye()
 	var best := Vector3.INF
 	var score := 1e9
-	var spots: Array[Vector3] = game.world.cover
-	for i in 26:
+	var spots: PackedVector3Array = game.world.cover_near(global_position)
+	for i in mini(26, spots.size()):
 		var c := spots[randi() % spots.size()]
 		var d := c.distance_to(global_position)
 		if d > 14.0 or d < 1.0 or c.distance_to(threat) < 6.0:
@@ -580,6 +594,7 @@ func _shoot() -> void:
 	game.enemy_shot(self, from, lines, _flash.global_position)
 
 var _flash_time := 0.0
+var _doze := 0
 
 # ---- Moving ---------------------------------------------------------------
 
@@ -592,6 +607,12 @@ func _physics_process(dt: float) -> void:
 			global_position = Vector3(_doll.points[0].x, 0, _doll.points[0].z)
 		return
 	_was = global_position
+	# Far off and unaware: think now and then, in bigger steps.
+	if state == PATROL and notice <= 0.0 and global_position.distance_to(game.player.global_position) > Tune.DOZE:
+		_doze += 1
+		if _doze % 6 != get_index() % 6:
+			return
+		dt *= 6.0
 	_hurt = maxf(0.0, _hurt - dt * 1.6)
 	if body.bleeding > 0 and game.running:
 		body.bleed(dt)
@@ -607,7 +628,11 @@ func _physics_process(dt: float) -> void:
 		_notice(dt)
 		_think(dt)
 	if velocity != Vector3.ZERO:
-		move_and_slide()
+		if dt > 0.05:
+			global_position += velocity * dt
+			_was = global_position
+		else:
+			move_and_slide()
 		global_position.y = 0.0
 		var before := _stride
 		_stride += velocity.length() * dt * 1.75
@@ -622,6 +647,10 @@ func _process(dt: float) -> void:
 			_flop(part_way)
 		return
 	_at = _was.lerp(global_position, part_way)
+	var away := global_position.distance_to(game.player.global_position)
+	visible = away < 150.0 * maxf(1.0, game.player.zoom * 0.7)
+	if not visible or (away > Tune.DOZE and state == PATROL and (Engine.get_process_frames() + get_index()) % 4 != 0):
+		return
 	_jolt = _jolt.lerp(Vector3.ZERO, minf(1.0, dt * 6.0))
 	_flash_time -= dt
 	_flash.visible = _flash_time > 0.0

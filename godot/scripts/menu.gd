@@ -145,8 +145,8 @@ func _raid_page() -> void:
 	var page := Ui.row(_body, 14)
 	var left := Ui.column(Ui.panel(page), 10)
 	left.custom_minimum_size.x = 420
-	Ui.label(left, "The fuel stop", 28)
-	Ui.label(left, "Search the shop, the garage and the yard, then leave by the green smoke. You have %d minutes. Whatever isn't in your pouch is lost if you die." % (Data.all.limit / 60), 16, Ui.DIM, true)
+	Ui.label(left, game.world.title, 28)
+	Ui.label(left, "%s You have %d minutes to leave by one of the green smokes. Whatever isn't in your pouch is lost if you die." % [game.world.about, Data.all.limit / 60], 16, Ui.DIM, true)
 	var gun: Variant = p.kit.gun if p.kit.gun != null else p.kit.second
 	if gun == null:
 		Ui.label(left, "You have no gun. You'll be lent a pistol, a vest and some supplies, and the loan goes back afterwards.", 15, Ui.GOLD, true)
@@ -163,6 +163,13 @@ func _raid_page() -> void:
 			Ui.check(left, pair[2], p.settings[pair[0]], func(on: bool) -> void:
 				p.settings[pair[0]] = on
 				p.save())
+	var sky: Dictionary = Data.all.weather[p.next.weather]
+	Ui.label(left, "Expect %s.%s" % [sky.name.to_lower(), "" if p.next.rumors.is_empty() else " " + " ".join(p.next.rumors.map(func(id: String) -> String: return Data.all.bosses[id].rumor))], 16, Ui.GOLD, true)
+	Ui.check(left, "Go at night: harder to see and be seen, more experience", p.settings.night, func(on: bool) -> void:
+		p.settings.night = on
+		act(""))
+	if p.settings.night and p.kit.eyes == null:
+		Ui.label(left, "You have no torch or goggles.", 15, Ui.BAD)
 	var cover := Ui.row(left)
 	Ui.label(cover, "Insurance", 15, Ui.DIM)
 	var pick := OptionButton.new()
@@ -181,12 +188,29 @@ func _raid_page() -> void:
 	var go := Ui.button(left, "START THE RAID", func() -> void:
 		game.start())
 	go.add_theme_font_size_override("font_size", 24)
+	var rest := ceili(p.scav_minutes())
+	var drift := Ui.button(left, "Drifter run, ready in %d min" % rest if rest > 0 else "Drifter run: a stranger's gear, nothing of yours at risk", func() -> void:
+		game.start(p.scav_setup()))
+	drift.disabled = rest > 0
 	var middle := Ui.panel(page)
 	middle.size_flags_horizontal = SIZE_EXPAND_FILL
 	if report.is_empty():
-		_record_card(Ui.column(middle))
+		_front(middle)
 	else:
 		_report_card(Ui.scroll(middle))
+
+## The map on one side of the fold, your record and the controls on the other.
+func _front(to: Control) -> void:
+	var tabs := TabContainer.new()
+	to.add_child(tabs)
+	var map := Chart.new()
+	map.game = game
+	map.live = false
+	map.name = "Map"
+	tabs.add_child(map)
+	var record := Ui.scroll(tabs)
+	tabs.set_tab_title(1, "Record and controls")
+	_record_card(record)
 
 func _record_card(to: VBoxContainer) -> void:
 	Ui.label(to, "Your record", 24)
@@ -199,7 +223,7 @@ func _record_card(to: VBoxContainer) -> void:
 
 func _report_card(to: VBoxContainer) -> void:
 	var r := report
-	Ui.label(to, "YOU GOT OUT" if r.survived else "YOU DIED", 34, Ui.GOOD if r.survived else Ui.BAD)
+	Ui.label(to, ("YOUR DRIFTER MADE IT" if r.survived else "YOUR DRIFTER DIED") if r.scav else "YOU GOT OUT" if r.survived else "YOU DIED", 34, Ui.GOOD if r.survived else Ui.BAD)
 	if not r.survived:
 		var how := "You bled out"
 		if r.killer == "the clock":
@@ -208,7 +232,7 @@ func _report_card(to: VBoxContainer) -> void:
 			how = "You gave up"
 		elif r.killer != "":
 			how = "Killed by %s" % (r.killer if r.killer.begins_with("The ") or r.killer.begins_with("your") or r.killer.begins_with("Mother") else "a " + r.killer.to_lower())
-		Ui.label(to, "%s. What you wore and carried is gone, apart from your pouch." % how, 16, Ui.DIM, true)
+		Ui.label(to, (how + (". Nothing of yours was lost." if r.scav else ". What you wore and carried is gone, apart from your pouch.")), 16, Ui.DIM, true)
 	var accuracy := roundi(100.0 * r.hits / r.shots) if r.shots > 0 else 0
 	Ui.label(to, "Time %d:%02d     Killed %d     Accuracy %d%%     Searched %d     Experience %d" % [int(r.time) / 60, int(r.time) % 60, r.kill_list.size(), accuracy, r.searched, r.xp], 16)
 	if r.get("levels", 0) > 0:

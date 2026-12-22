@@ -13,6 +13,7 @@ Every recording is from OpenGameArt and licensed CC0 (public domain, no credit r
 | [Different steps](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | TinyWorlds | gravel, mud02, stone01 | Steps on paving, dirt and body hits |
 | [Fantozzi's footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | Fantozzi (submitted by qubodup) | Fantozzi-Sand*, Fantozzi-Stone* | Steps |
 | [Footsteps leather, cloth, armor](https://opengameart.org/content/footsteps-leather-cloth-armor) | HaelDB (offered under OGA-BY 3.0 or CC0; used under CC0) | step_lth1, 2, 4 | Healing, searching, handling, steps, falls |
+| [Rain loop](https://opengameart.org/content/amb-rain-loop-1) | Kresiek The Furry | amb_rain_loop_1 | Rain |
 
 Which gun was recorded for which: Walther PPQ (pistols), S&W 642 and 1911 (revolver), Carl Gustav M45 (submachine gun), AR-15 (KR-5, Wisp), AK-47 (Dray, Mauler), SKS (VK-308, Harrow, Lynx), Mosin Nagant (Longbow), Benelli Nova and Charles Daly (shotguns), Savage 10 .300 (silenced).
 

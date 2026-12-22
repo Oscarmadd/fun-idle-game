@@ -65,6 +65,8 @@ func open(what: Node3D) -> void:
 	board.refresh()
 
 static func title(what: Node3D) -> String:
+	if what is Door:
+		return what.place.name
 	return what.info.name if what is Enemy else Box.title(what.type)
 
 func shut() -> void:

@@ -24,6 +24,9 @@ func _ready() -> void:
 		_money()
 		await _death()
 		_saving()
+		await _doors()
+		await _night()
+		await _drifter()
 	print("RULES %s" % ("all fine" if wrong == 0 else "%d WRONG" % wrong))
 	get_tree().quit(1 if wrong > 0 else 0)
 
@@ -51,6 +54,53 @@ func _start(gun: String, second := "") -> void:
 	for e: Enemy in main.enemies:
 		e.global_position = Vector3(60, -50, 60)
 		e.process_mode = Node.PROCESS_MODE_DISABLED
+
+## A locked room stays shut without its key, and each opening wears the key.
+func _doors() -> void:
+	_start("kr5")
+	var d: Door = main.doors[0]
+	main._unlock(d)
+	_check(main.tally.vaults == 0, "a door opened without a key")
+	var key := Data.make(d.key())
+	var uses: int = key.uses
+	p.bag.spill(key)
+	main._unlock(d)
+	await _wait(1.0)
+	_check(main.tally.vaults == 1, "the key didn't open its door")
+	_check(key.uses == uses - 1, "the key didn't wear")
+
+func _night() -> void:
+	for gear: String in ["torch", "nvg", "thermal"]:
+		main.profile = Profile.new()
+		main.profile.quiet = true
+		main.profile.first()
+		main.profile.settings.night = true
+		main.profile.kit.eyes = Data.make(gear)
+		main.start()
+		p.bot = { ready = true }
+		await _wait(0.1)
+		_check(p.goggles, "%s didn't start on at night" % gear)
+		_check(p.lit() == (gear == "torch"), "%s and the light don't match" % gear)
+		p.see_at_night(false)
+		_check(not p.lit() and main.hud.gear == "", "%s didn't switch off" % gear)
+
+## Drifters leave you alone until you shoot one, and your own kit stays home.
+func _drifter() -> void:
+	_start("kr5")
+	var mine: Dictionary = main.profile.kit
+	var jobs: Dictionary = main.profile.tasks.duplicate(true)
+	main.start(main.profile.scav_setup())
+	p.bot = { ready = true }
+	var them: Array = main.enemies.filter(func(e: Enemy) -> bool: return e.kind == "scav")
+	_check(them.size() > 1 and them.all(func(e: Enemy) -> bool: return e.calm), "drifters aren't friendly on a drifter run")
+	them[1].global_position = them[0].global_position + Vector3(3, 0, 0)
+	them[0].hit("arm_l", 5.0, 1.0, Vector3.FORWARD)
+	_check(not them[0].calm and not them[1].calm, "shooting a drifter upset nobody")
+	main._end(false, "a test")
+	await _wait(0.2)
+	_check(is_same(main.profile.kit, mine) and mine.gun != null, "a drifter run cost you your own gear")
+	_check(main.profile.tasks == jobs, "a drifter run counted for a job")
+	_check(main.profile.scav_minutes() > 10.0, "a drifter run can be repeated at once")
 
 ## Every gun loads fully from the bag, and no round is made or lost.
 func _loading(from: int, every: int) -> void:

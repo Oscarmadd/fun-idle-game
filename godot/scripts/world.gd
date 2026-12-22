@@ -1,15 +1,11 @@
 class_name World
 extends Node3D
-## The fuel stop: a road, a shop, a garage, a yard and the woods around them.
-## East is +X and south is +Z.
+## What every map is made from: ground, walls, wrecks, plants, and how people find their way.
+## One script for each map says what goes where. East is +X and south is +Z.
 
-const HALF := Vector2(42, 36)
 const CELL := 0.5
-
-const START := Vector3(-37, 0, 30)
-const START_YAW := -0.95
-const EXIT := Vector3(36.5, 0, -30.5)
 const EXIT_SIZE := 3.4
+const BUCKET := 8.0
 
 const CONCRETE := Color(0.47, 0.465, 0.44)
 const PLASTER := Color(0.60, 0.57, 0.49)
@@ -22,47 +18,61 @@ const TEAL := Color(0.19, 0.33, 0.33)
 const SAND := Color(0.44, 0.40, 0.30)
 const PINE := Color(0.135, 0.19, 0.125)
 
-## Who starts where, and the points they walk between.
-const POSTS := [
-	{ kind = "scav", route = [Vector3(-9, 0, -8.5), Vector3(-7.8, 0, -11), Vector3(-9, 0, -8.5), Vector3(-13.5, 0, -9.5)] },
-	{ kind = "scav", route = [Vector3(2, 0, 9), Vector3(-15, 0, 9), Vector3(-15, 0, -0.5), Vector3(2, 0, -0.5)] },
-	{ kind = "deserter", route = [Vector3(18.8, 0, -8), Vector3(20, 0, -1), Vector3(13, 0, -2)] },
-	{ kind = "deserter", route = [Vector3(29, 0, -20), Vector3(33, 0, -29), Vector3(20, 0, -29)] },
-]
-
+## The playable area reaches this far from the middle.
+var half := Vector2(42, 36)
+var title := ""
+var about := ""
+## Quiet places to begin: { at, side }.
+var starts: Array[Dictionary] = []
+## Ways out: { name, at, side }.
+var exits: Array[Dictionary] = []
+## Named places: { id, name, at, size, crew, routes }. `crew` lists who is usually there.
+var places: Array[Dictionary] = []
+## Where people without a post walk, in short hops.
+var trails: Array = []
 ## Things worth opening: what it is, where, and which way it faces.
-const BOXES := [
-	["medbox", Vector3(-2.6, 0.42, -14.6), 0.2], ["drawers", Vector3(-8.6, 0.06, -15.6), 0.0], ["safe", Vector3(-13.2, 0.06, -15.5), 0.0],
-	["fridge", Vector3(-12.6, 0.06, -11.98), 0.0], ["computer", Vector3(-3.2, 1.1, -10.3), -PI / 2],
-	["toolbox", Vector3(19.4, 0.95, -14.1), 0.1], ["toolbox", Vector3(23.4, 0.06, -7.6), -PI / 2], ["gearbox", Vector3(15.0, 0.06, -14.55), 0.0],
-	["crate", Vector3(-9.8, 0.04, -27.7), 0.05], ["guncase", Vector3(12.2, 0.0, -29.3), 0.0], ["crate", Vector3(28.4, 0, -27.8), 0.5],
-	["guncase", Vector3(25.0, 0, 18.3), -1.4], ["medbox", Vector3(26.8, 0, 24.2), -1.2],
-	["crate", Vector3(5.35, 0, 31.1), -PI / 2], ["drawers", Vector3(1.0, 0, 31.85), PI],
-]
+var boxes: Array = []
+## Locked rooms: { id, name, at, turn }.
+var vaults: Array[Dictionary] = []
+## Streams of dirt between places: [points, width].
+var tracks: Array = []
+## Drawn on the map: paved roads and roofs.
+var roads: Array[Rect2] = []
+var roofs: Array[Rect2] = []
+## Where a river runs, as a function of z, and how wide it is. 0 means there is none.
+var river_wide := 0.0
 
 var blocks: Blocks
 var nav := AStarGrid2D.new()
-var cover: Array[Vector3] = []
+var _cover := {}
 var _rng := RandomNumberGenerator.new()
+## Ground that stays clear of plants, and the part of it that is paved.
+var _clear: Array[Rect2] = []
+var _paved: Array[Rect2] = []
+var _near := {}
+var _indexed := 0
+## Solid for finding a way, though they can be moved: locked doors.
+var _shut: Array[Dictionary] = []
 
 func build() -> void:
 	_rng.seed = 7481
 	blocks = Blocks.new(self)
-	_ground()
-	_road()
-	_canopy()
-	_shop()
-	_garage()
-	_yard()
-	_checkpoint()
-	_field()
-	_edges()
-	for place_of: Array in BOXES:
+	_lay_out()
+	for place_of: Array in boxes:
 		var size: Vector3 = Box.SHAPES[place_of[0]].size
 		blocks.solid(place_of[1] + w(0, size.y / 2, 0), size, "wood" if place_of[0] in ["drawers", "crate"] else "metal", Basis(Vector3.UP, place_of[2]))
+	_rim()
+	_ground()
 	blocks.finish(Looks.grunge())
 	_plants()
 	_navigation()
+
+## Each map fills this in.
+func _lay_out() -> void:
+	pass
+
+func river_x(_z: float) -> float:
+	return 0.0
 
 func w(x: float, y: float, z: float) -> Vector3:
 	return Vector3(x, y, z)
@@ -70,11 +80,18 @@ func w(x: float, y: float, z: float) -> Vector3:
 # ---- Ground ---------------------------------------------------------------
 
 func height_at(x: float, z: float) -> float:
-	var out := maxf(absf(x) - HALF.x - 1.0, absf(z) - HALF.y - 1.0)
+	var out := maxf(absf(x) - half.x - 1.0, absf(z) - half.y - 1.0)
+	if river_wide > 0.0:
+		# The bed is cut below the ground, and leaves through the hills.
+		var bank := river_wide * 0.5 - absf(x - river_x(z))
+		if bank > -14.0 and out > 0.0:
+			return (1.0 - exp(-out * 0.045)) * 15.0 * smoothstep(0.0, 14.0, -bank)
+		if bank > 0.0:
+			return -1.5 * smoothstep(0.0, 1.6, bank)
 	if out <= 0.0:
 		return 0.0
 	# The road leaves through a gap in the hills.
-	var gap := smoothstep(7.0, 26.0, absf(z - 18.0)) if absf(x) > HALF.x else 1.0
+	var gap := smoothstep(7.0, 26.0, absf(z - 18.0)) if absf(x) > half.x else 1.0
 	var bumps := 0.7 + 0.35 * sin(x * 0.13 + 1.0) + 0.35 * sin(z * 0.17 + x * 0.05)
 	return (1.0 - exp(-out * 0.045)) * 15.0 * bumps * gap
 
@@ -89,63 +106,81 @@ func _ground() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = 9
 	noise.frequency = 0.045
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var step := 3.0
-	var reach := 114.0
-	var n := int(reach * 2 / step)
-	var point := func(i: int, j: int) -> Vector3:
-		var x := -reach + i * step
-		var z := -reach + j * step
-		return Vector3(x, height_at(x, z), z)
-	for i in n:
-		for j in n:
-			var a: Vector3 = point.call(i, j)
-			var b: Vector3 = point.call(i + 1, j)
-			var c: Vector3 = point.call(i + 1, j + 1)
-			var d: Vector3 = point.call(i, j + 1)
+	var reach := half + Vector2(72, 72)
+	var n := Vector2i((reach * 2.0 / step).ceil())
+	var spots := PackedVector3Array()
+	for i in n.x + 1:
+		for j in n.y + 1:
+			var x := -reach.x + i * step
+			var z := -reach.y + j * step
+			spots.append(Vector3(x, height_at(x, z), z))
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for i in n.x:
+		for j in n.y:
+			var a := spots[i * (n.y + 1) + j]
+			var b := spots[(i + 1) * (n.y + 1) + j]
+			var c := spots[(i + 1) * (n.y + 1) + j + 1]
+			var d := spots[i * (n.y + 1) + j + 1]
 			for tri: Array in [[a, b, c], [a, c, d]]:
 				var mid: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0
 				var t := clampf(noise.get_noise_2d(mid.x, mid.z) * 1.6 + 0.5, 0.0, 1.0)
 				var color := Color(0.30, 0.255, 0.18).lerp(Color(0.255, 0.27, 0.145), t)
+				color = color.lerp(Color(0.335, 0.285, 0.21), 1.0 - smoothstep(0.0, 2.4, _off_track(mid.x, mid.z)))
 				var normal: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
 				for p: Vector3 in tri:
-					st.set_color(color)
-					st.set_normal(normal)
-					st.add_vertex(p)
+					points.append(p)
+					normals.append(normal)
+					colors.append(color)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var node := MeshInstance3D.new()
-	node.mesh = st.commit()
+	node.mesh = mesh
 	node.material_override = Looks.grunge()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
+## How far a spot is from the edge of the nearest dirt track.
+func _off_track(x: float, z: float) -> float:
+	var best := 99.0
+	var at := Vector2(x, z)
+	for track: Array in tracks:
+		var line: PackedVector2Array = track[0]
+		for i in line.size() - 1:
+			var near := Geometry2D.get_closest_point_to_segment(at, line[i], line[i + 1])
+			best = minf(best, at.distance_to(near) - float(track[1]) * 0.5)
+	return best
+
+## Water, its banks, and something to stop you wading in. `crossings` are the z of each bridge and how wide it is.
+func _river(crossings: Array) -> void:
+	var length := 5.0
+	var z := -half.y - 70.0
+	while z < half.y + 70.0:
+		var a := Vector3(river_x(z), 0, z)
+		var b := Vector3(river_x(z + length), 0, z + length)
+		var turn := Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z))
+		var mid := (a + b) * 0.5
+		blocks.box(mid + Vector3.DOWN * 0.62, w(river_wide + 0.6, 0.1, length + 0.4), Color(0.13, 0.165, 0.16), "", turn)
+		_clear.append(Rect2(mid.x - river_wide / 2, z, river_wide, length))
+		var bridged := crossings.any(func(c: Array) -> bool: return absf(mid.z - c[0]) < length * 0.5 + c[1] * 0.5)
+		if absf(mid.z) < half.y + 1.0 and not bridged:
+			blocks.solid(mid + Vector3.UP * 0.1, w(river_wide - 0.8, 1.6, length + 0.3), "dirt", turn)
+		z += length
+	for c: Array in crossings:
+		# Fill the bank up to the railings, so nobody slips past the end of a bridge.
+		var x := river_x(c[0])
+		for side: float in [-1.0, 1.0]:
+			blocks.solid(w(x, 0.1, c[0] + side * (c[1] * 0.5 + length * 0.55)), w(river_wide - 0.4, 1.6, length * 0.9), "dirt")
+
 func _slab(x: float, z: float, sx: float, sz: float, color: Color, top := 0.04) -> void:
 	blocks.box(w(x, top - 0.1, z), w(sx, 0.2, sz), color)
-
-func _road() -> void:
-	for i in 26:
-		_slab(-100 + i * 8.0, 18, 8.0, 8, Color(0.215, 0.215, 0.22), 0.05)
-		_slab(-100 + i * 8.0, 18, 2.6, 0.16, Color(0.52, 0.5, 0.42), 0.062)
-	for side: float in [-1.0, 1.0]:
-		for i in 13:
-			_slab(-100 + i * 16.0, 18 + side * 4.35, 16, 0.7, Color(0.34, 0.32, 0.27), 0.045)
-	# Forecourt and yard
-	for i in 8:
-		for j in 7:
-			var c := CONCRETE * _rng.randf_range(0.72, 0.86)
-			c.a = 1.0
-			_slab(-22.5 + i * 6.0, -24.0 + j * 6.0, 5.94, 5.94, c, 0.04)
-	# Patches and oil
-	for i in 14:
-		var c := Color(0.14, 0.14, 0.145)
-		_slab(_rng.randf_range(-24, 20), _rng.randf_range(-4, 13), _rng.randf_range(0.6, 2.2), _rng.randf_range(0.5, 1.6), c, 0.046)
-	# Power line
-	for x: float in [-34.0, -12.0, 10.0, 32.0]:
-		blocks.tube(w(x, 4.2, 24.2), 0.13, 8.4, WOOD * 0.8, 6, 0.09, Basis.IDENTITY, "wood")
-		blocks.box(w(x, 7.7, 24.2), w(0.12, 0.14, 2.2), WOOD * 0.7)
-	for side: float in [-0.9, 0.9]:
-		for i in 3:
-			_wire(w(-34 + i * 22, 7.8, 24.2 + side), w(-12 + i * 22, 7.8, 24.2 + side), 0.9)
 
 func _wire(from: Vector3, to: Vector3, sag: float) -> void:
 	var last := from
@@ -189,33 +224,6 @@ func _wall(a: Vector3, b: Vector3, high: float, color: Color, holes: Array = [],
 		at = to
 	put.call(at, length + thick * 0.5, 0.0, high)
 
-func _canopy() -> void:
-	blocks.box(w(-6, 4.95, 4), w(17, 0.7, 9), Color(0.55, 0.53, 0.48), "metal")
-	blocks.box(w(-6, 4.95, 8.53), w(17.1, 0.72, 0.08), TEAL)
-	blocks.box(w(-6, 4.95, -0.53), w(17.1, 0.72, 0.08), TEAL)
-	blocks.box(w(2.53, 4.95, 4), w(0.08, 0.72, 9.1), TEAL)
-	blocks.box(w(-14.53, 4.95, 4), w(0.08, 0.72, 9.1), TEAL)
-	blocks.box(w(-6, 4.57, 4), w(16, 0.06, 8), Color(0.36, 0.36, 0.34))
-	for x: float in [-11.0, -1.0]:
-		blocks.box(w(x, 0.06, 4), w(1.5, 0.12, 7), CONCRETE * 0.95)
-		for z: float in [1.6, 6.4]:
-			blocks.box(w(x, 2.35, z), w(0.4, 4.7, 0.4), Color(0.5, 0.48, 0.44), "metal")
-			blocks.box(w(x, 0.8, z), w(0.44, 0.9, 0.44), Color(0.47, 0.37, 0.13))
-		for z: float in [3.1, 4.9]:
-			_pump(w(x, 0.12, z))
-		for z: float in [2.4, 5.6]:
-			blocks.box(w(x, 4.51, z), w(1.3, 0.08, 0.35), Color(0.7, 0.7, 0.64))
-	# Price sign by the road
-	blocks.box(w(6.5, 3.2, 12), w(0.3, 6.4, 0.3), STEEL, "metal")
-	blocks.box(w(6.5, 5.3, 12), w(0.36, 2.8, 2.2), TEAL * 0.9, "metal")
-	for i in 3:
-		blocks.box(w(6.5, 6.1 - i * 0.75, 12), w(0.4, 0.5, 1.8), Color(0.62, 0.59, 0.49) * (0.95 - i * 0.12))
-	_car(w(-14.0, 0, 3.6), 1.45, Color(0.36, 0.17, 0.13))
-	_van(w(2.6, 0, 5.2), 1.72, Color(0.45, 0.46, 0.43))
-	_barrier(w(-6, 0, 11.2), 0.05)
-	_barrier(w(-8.4, 0, 11.4), -0.1)
-	_crates(w(-5.6, 0, 1.2))
-
 func _pump(at: Vector3) -> void:
 	blocks.box(at + w(0, 0.8, 0), w(0.55, 1.6, 0.85), Color(0.44, 0.15, 0.11), "metal")
 	blocks.box(at + w(0, 1.25, 0), w(0.58, 0.5, 0.62), Color(0.62, 0.6, 0.52))
@@ -224,43 +232,6 @@ func _pump(at: Vector3) -> void:
 	for s: float in [-1.0, 1.0]:
 		blocks.box(at + w(s * 0.32, 0.9, 0.3), w(0.08, 0.3, 0.1), DARK)
 		blocks.box(at + w(s * 0.33, 0.55, 0.3), w(0.04, 0.6, 0.04), DARK)
-
-func _shop() -> void:
-	var a := w(-17, 0, -16)
-	var b := w(-1, 0, -16)
-	var c := w(-1, 0, -7)
-	var d := w(-17, 0, -7)
-	_wall(d, c, 3.4, PLASTER, [[2.6, 2.6, 0.9, 2.4], [7.6, 1.5, 0.0, 2.25], [12.4, 3.4, 0.9, 2.4]])
-	_wall(a, b, 3.4, PLASTER, [[3.0, 1.0, 1.4, 2.3], [11.0, 1.4, 0.0, 2.2]])
-	_wall(a, d, 3.4, PLASTER, [[6.0, 1.8, 1.0, 2.3]])
-	_wall(b, c, 3.4, PLASTER, [[5.5, 1.4, 0.0, 2.2]])
-	_wall(w(-16.9, 0, -12.4), w(-1.1, 0, -12.4), 3.3, PLASTER * 0.86, [[9.6, 1.4, 0.0, 2.2]], 0.18)
-	_slab(-9, -11.5, 16, 9, Color(0.36, 0.35, 0.31), 0.06)
-	blocks.box(w(-9, 3.5, -11.5), w(17, 0.24, 10), Color(0.25, 0.25, 0.25), "concrete")
-	for z: float in [-16.45, -6.55]:
-		blocks.box(w(-9, 3.78, z), w(17, 0.36, 0.18), PLASTER * 0.7)
-	for x: float in [-17.45, -0.55]:
-		blocks.box(w(x, 3.78, -11.5), w(0.18, 0.36, 10), PLASTER * 0.7)
-	blocks.box(w(-9, 3.05, -6.75), w(9, 0.8, 0.16), TEAL)
-	_sign("FUEL + FOOD", w(-9, 3.05, -6.65), 0.0, 118, Color(0.72, 0.68, 0.55))
-	blocks.box(w(-14, 4.0, -13), w(1.4, 0.8, 1.2), STEEL, "metal")
-	blocks.box(w(-5, 3.95, -10), w(1.0, 0.7, 1.0), STEEL * 0.9, "metal")
-	# Inside: shelves, a counter, fridges and a back room
-	for x: float in [-14.4, -11.8]:
-		_shelf(w(x, 0, -9.7), 3.0, 0.0)
-	_shelf(w(-5.6, 0, -9.0), 2.6, PI / 2)
-	blocks.box(w(-3.2, 0.52, -10.9), w(0.7, 1.04, 2.5), WOOD * 1.1, "wood")
-	blocks.box(w(-3.2, 1.07, -10.9), w(0.82, 0.06, 2.6), DARK)
-	blocks.box(w(-3.2, 1.25, -11.3), w(0.4, 0.3, 0.45), Color(0.4, 0.39, 0.34))
-	for i in 3:
-		blocks.box(w(-15.9 + i * 1.05, 1.02, -12.0), w(1.0, 2.04, 0.6), Color(0.5, 0.51, 0.49), "metal")
-		blocks.box(w(-15.9 + i * 1.05, 1.1, -11.69), w(0.84, 1.6, 0.03), Color(0.1, 0.14, 0.15))
-	_shelf(w(-15.2, 0, -14.4), 2.6, 0.0)
-	_crates(w(-11.5, 0, -14.8))
-	blocks.box(w(-2.6, 0.38, -14.6), w(1.8, 0.07, 0.85), WOOD, "wood")
-	blocks.box(w(-2.6, 0.18, -14.6), w(1.6, 0.36, 0.7), WOOD * 0.7)
-	_litter(-9, -10, 14, 5, 26)
-	_lamp(w(-9, 2.9, -9.5), Color(1.0, 0.82, 0.55), 1.5, 8.0)
 
 func _shelf(at: Vector3, length: float, turn: float) -> void:
 	var b := Basis(Vector3.UP, turn)
@@ -276,144 +247,12 @@ func _shelf(at: Vector3, length: float, turn: float) -> void:
 				blocks.box(at + b * w(side, y + 0.03 + tall / 2, -length / 2 + 0.25 + k * 0.4), w(0.2, tall, 0.22), tint, "", b)
 	blocks.solid(at + w(0, 0.85, 0), w(0.7, 1.7, length), "metal", b)
 
-func _garage() -> void:
-	var a := w(9, 0, -15)
-	var b := w(24, 0, -15)
-	var c := w(24, 0, -4)
-	var d := w(9, 0, -4)
-	_wall(d, c, 4.3, BRICK, [[3.9, 4.0, 0.0, 3.3], [10.6, 4.0, 0.0, 3.3]])
-	_wall(a, b, 4.3, BRICK, [[11.5, 1.4, 0.0, 2.2]])
-	_wall(a, d, 4.3, BRICK, [[4.0, 1.4, 0.0, 2.2], [8.0, 1.6, 1.2, 2.3]])
-	_wall(b, c, 4.3, BRICK, [[5.0, 2.2, 1.2, 2.4]])
-	_slab(16.5, -9.5, 15, 11, Color(0.3, 0.3, 0.295), 0.06)
-	blocks.box(w(16.5, 4.42, -9.5), w(15.8, 0.24, 11.8), Color(0.29, 0.22, 0.19), "metal")
-	for i in 16:
-		blocks.box(w(9.1 + i, 4.58, -9.5), w(0.08, 0.09, 11.8), Color(0.25, 0.18, 0.15))
-	# Half-open shutters
-	blocks.box(w(12.9, 3.0, -4.05), w(4, 0.75, 0.1), STEEL, "metal")
-	blocks.box(w(19.6, 2.95, -4.05), w(4, 0.9, 0.1), STEEL * 0.9, "metal")
-	_sign("REPAIRS", w(16.5, 3.8, -3.84), 0.0, 100, Color(0.62, 0.58, 0.47))
-	# Car on a lift, benches, tyres
-	for s: float in [-1.0, 1.0]:
-		blocks.box(w(13 + s * 1.35, 1.4, -9.5), w(0.25, 2.8, 0.35), Color(0.45, 0.33, 0.1), "metal")
-		blocks.box(w(13 + s * 0.8, 1.42, -9.5), w(0.9, 0.12, 2.6), STEEL)
-	_car(w(13, 1.42, -9.5), 0.0, Color(0.24, 0.29, 0.33), false)
-	blocks.solid(w(13, 2.1, -9.5), w(1.9, 1.4, 4.2), "metal")
-	_bench(w(20.5, 0, -14.2), 3.6, 0.0)
-	_bench(w(23.2, 0, -12.0), 2.4, PI / 2)
-	_tyres(w(10.1, 0, -14.1), 4)
-	_tyres(w(11.0, 0, -14.2), 3)
-	_tyres(w(18.0, 0, -5.4), 2)
-	_drum(w(22.9, 0, -5.2), RUST)
-	_drum(w(22.2, 0, -5.0), TEAL * 1.1)
-	_crates(w(16.6, 0, -8.6))
-	_litter(16.5, -9.5, 13, 9, 20)
-	_lamp(w(19, 3.7, -9.5), Color(0.85, 0.92, 0.9), 1.5, 10.0)
-	_drum(w(8.2, 0, -4.9), RUST)
-	_tyres(w(8.0, 0, -6.1), 3)
-
 func _bench(at: Vector3, length: float, turn: float) -> void:
 	var b := Basis(Vector3.UP, turn)
 	blocks.box(at + w(0, 0.9, 0), w(length, 0.1, 0.8), WOOD, "wood", b)
 	blocks.box(at + w(0, 0.42, 0), w(length - 0.2, 0.84, 0.6), STEEL * 0.7, "metal", b)
 	for i in 5:
 		blocks.box(at + b * w(-length / 2 + 0.4 + i * length / 5.5, 1.02, _rng.randf_range(-0.2, 0.2)), w(0.24, 0.14, 0.16), RUST * _rng.randf_range(0.6, 1.3), "", b)
-
-func _yard() -> void:
-	_container(w(-12, 0, -29.5), 0.0, Color(0.31, 0.17, 0.13))
-	_container(w(-4.6, 0, -30.2), 0.12, Color(0.19, 0.27, 0.31))
-	_container(w(-11.4, 2.6, -29.8), 0.05, Color(0.33, 0.32, 0.24))
-	_container(w(9, 0, -22), PI / 2, Color(0.24, 0.29, 0.2))
-	_container(w(17, 0, -31), 0.0, Color(0.36, 0.27, 0.14))
-	for z: float in [-15.0, -10.5]:
-		var turn := Basis(Vector3.FORWARD, PI / 2)
-		blocks.tube(w(31.5, 2.0, z), 1.4, 6.0, Color(0.52, 0.51, 0.46), 12, -1.0, turn)
-		blocks.solid(w(31.5, 2.0, z), w(6, 2.6, 2.4), "metal")
-		for x: float in [29.5, 33.5]:
-			blocks.box(w(x, 0.4, z), w(0.4, 0.8, 2.2), CONCRETE, "concrete")
-	_truck(w(24.5, 0, -24), 0.25)
-	_crates(w(-1, 0, -22))
-	_crates(w(14, 0, -24.5))
-	_crates(w(29, 0, -25.5))
-	_barrier(w(3.6, 0, -27), 1.4)
-	_barrier(w(20.5, 0, -19), 0.1)
-	_barrier(w(-9, 0, -21), 0.05)
-	_tyres(w(-17.5, 0, -19.5), 4)
-	_tyres(w(-16.6, 0, -19.3), 2)
-	_drum(w(5.6, 0, -17.2), RUST)
-	_drum(w(6.3, 0, -17.0), RUST * 0.8)
-	_drum(w(5.9, 0, -17.8), TEAL)
-	_sandbags(w(31, 0, -26), 0.7, 3.2)
-	_sandbags(w(12, 0, -28), 0.0, 3.0)
-	# A dumpster by the shop
-	blocks.box(w(-19.3, 0.65, -13), w(1.3, 1.3, 2.3), Color(0.2, 0.27, 0.2), "metal")
-	blocks.box(w(-19.3, 1.34, -13), w(1.4, 0.08, 2.4), DARK)
-	# The way out: a gap in the fence, marked with green smoke
-	blocks.box(w(EXIT.x - 2.2, 1.6, -34.6), w(0.3, 3.2, 0.3), STEEL, "metal")
-	blocks.box(w(EXIT.x + 2.2, 1.6, -34.6), w(0.3, 3.2, 0.3), STEEL, "metal")
-	_sign("EXIT", w(EXIT.x, 2.8, -34.5), 0.0, 90, Color(0.5, 0.62, 0.42))
-	blocks.box(w(EXIT.x, 2.8, -34.6), w(4.4, 0.7, 0.08), DARK)
-
-func _checkpoint() -> void:
-	_sandbags(w(23, 0, 16), PI / 2 + 0.1, 4.0)
-	_sandbags(w(24.5, 0, 20.6), PI / 2 - 0.2, 3.0)
-	_barrier(w(19, 0, 15.4), 1.3)
-	_barrier(w(18.4, 0, 20.2), 1.8)
-	_car(w(33, 0, 15.8), 1.3, Color(0.3, 0.31, 0.28))
-	blocks.box(w(28.5, 1.25, 24.6), w(2.4, 2.5, 2.4), Color(0.33, 0.36, 0.28), "metal")
-	blocks.box(w(28.5, 2.56, 24.6), w(2.8, 0.14, 2.8), STEEL)
-	blocks.box(w(28.5, 1.6, 23.38), w(1.5, 0.8, 0.04), DARK)
-	_bus(w(-27, 0, 16.6), 0.32)
-	_car(w(-1.5, 0, 19.8), 1.75, Color(0.42, 0.39, 0.31))
-	_car(w(10.5, 0, 17.0), 2.0, Color(0.17, 0.21, 0.27))
-
-func _field() -> void:
-	# A shed south of the road
-	var c := w(3, 0, 30)
-	_wall(c + w(-3, 0, -2.2), c + w(3, 0, -2.2), 2.6, WOOD, [[1.4, 1.2, 1.0, 1.9], [4.3, 1.3, 0.0, 2.1]], 0.14, "wood")
-	_wall(c + w(-3, 0, 2.2), c + w(3, 0, 2.2), 2.6, WOOD, [], 0.14, "wood")
-	_wall(c + w(-3, 0, -2.2), c + w(-3, 0, 2.2), 2.6, WOOD, [[2.2, 1.3, 1.0, 1.9]], 0.14, "wood")
-	_wall(c + w(3, 0, -2.2), c + w(3, 0, 2.2), 2.6, WOOD, [], 0.14, "wood")
-	for s: float in [-1.0, 1.0]:
-		blocks.box(c + w(0, 3.0, s * 1.3), w(6.8, 0.1, 2.9), RUST * 0.9, "metal", Basis(Vector3.RIGHT, s * 0.32))
-	_crates(c + w(-1.7, 0, 1.0))
-	for at: Vector3 in [w(-24, 0, 27), w(-13, 0, 31), w(-8, 0, 25.5), w(16, 0, 27), w(22, 0, 32), w(-31, 0, 23.5), w(34, 0, 29), w(-20, 0, 23)]:
-		blocks.rock(at, w(_rng.randf_range(1.4, 2.6), _rng.randf_range(1.0, 1.9), _rng.randf_range(1.4, 2.4)), Color(0.37, 0.365, 0.34))
-	for x: float in [-33.0, -26.0]:
-		_log(w(x, 0, 26.5 + (x + 33) * 0.3), 3.6, 0.4)
-	_log(w(-16, 0, 28), 4.0, -0.3)
-	_log(w(11, 0, 26), 3.4, 0.1)
-	# West side, along the forecourt
-	_barrier(w(-23, 0, 6), 1.5)
-	_barrier(w(-26, 0, -3), 0.3)
-	_crates(w(-22, 0, -7))
-	_car(w(-31, 0, -14), 0.6, Color(0.27, 0.2, 0.16))
-	blocks.rock(w(-32, 0, 5), w(2.6, 2.0, 2.2), Color(0.36, 0.355, 0.33))
-	blocks.rock(w(-35, 0, -24), w(3.2, 2.4, 2.6), Color(0.36, 0.355, 0.33))
-	blocks.rock(w(33, 0, 4), w(2.6, 1.8, 2.4), Color(0.36, 0.355, 0.33))
-	_sandbags(w(28.5, 0, 3), 0.4, 3.0)
-	_crates(w(30, 0, -3.4))
-
-func _edges() -> void:
-	# Nobody walks past here. The fence and the slope explain why.
-	var long := HALF.x * 2 + 4
-	var deep := HALF.y * 2 + 4
-	blocks.solid(w(0, 5, -HALF.y - 0.5), w(long, 10, 1), "dirt")
-	blocks.solid(w(0, 5, HALF.y + 0.5), w(long, 10, 1), "dirt")
-	blocks.solid(w(-HALF.x - 0.5, 5, 0), w(1, 10, deep), "dirt")
-	blocks.solid(w(HALF.x + 0.5, 5, 0), w(1, 10, deep), "dirt")
-	for i in 29:
-		var x := -42.0 + i * 3.0
-		if absf(x - EXIT.x) > 3.0:
-			_fence(w(x, 0, -35.6), 0.0)
-	for i in 23:
-		var z := -33.0 + i * 3.0
-		if z < 11.5 or z > 24.5:
-			_fence(w(41.6, 0, z), PI / 2)
-			_fence(w(-41.6, 0, z), PI / 2)
-	for s: float in [-1.0, 1.0]:
-		for i in 3:
-			blocks.box(w(s * 41.0, 0.55, 15.4 + i * 2.6), w(0.7, 1.1, 2.3), CONCRETE * 0.95, "concrete")
 
 func _fence(at: Vector3, turn: float) -> void:
 	var b := Basis(Vector3.UP, turn)
@@ -424,6 +263,222 @@ func _fence(at: Vector3, turn: float) -> void:
 	for i in 5:
 		if _rng.randf() < 0.85:
 			blocks.box(at + b * w(-1.2 + i * 0.6, 1.15, 0), w(0.03, 2.1, 0.025), STEEL * 0.7, "", lean)
+
+## Stops anyone at the edge of the map. The slope beyond explains why.
+func _rim() -> void:
+	var long := half.x * 2 + 4
+	var deep := half.y * 2 + 4
+	for side: float in [-1.0, 1.0]:
+		blocks.solid(w(0, 5, side * (half.y + 0.5)), w(long, 10, 1), "dirt")
+		blocks.solid(w(side * (half.x + 0.5), 5, 0), w(1, 10, deep), "dirt")
+
+## A paved or bare yard: nothing grows on it.
+func _pave(x0: float, z0: float, x1: float, z1: float, paved := true, color := CONCRETE) -> void:
+	_clear.append(Rect2(x0, z0, x1 - x0, z1 - z0))
+	if not paved:
+		return
+	_paved.append(Rect2(x0, z0, x1 - x0, z1 - z0))
+	var across := maxi(1, roundi((x1 - x0) / 6.0))
+	var down := maxi(1, roundi((z1 - z0) / 6.0))
+	var size := Vector2((x1 - x0) / across, (z1 - z0) / down)
+	for i in across:
+		for j in down:
+			var c := color * _rng.randf_range(0.72, 0.86)
+			c.a = 1.0
+			_slab(x0 + (i + 0.5) * size.x, z0 + (j + 0.5) * size.y, size.x - 0.06, size.y - 0.06, c, 0.04)
+
+## Four walls, a floor and a roof. Holes are listed for each side as in `_wall`, from the west or the north.
+func _room(x0: float, z0: float, x1: float, z1: float, high: float, color: Color, holes: Dictionary, roof := "flat", roof_color := Color(0.25, 0.25, 0.25), thick := 0.26, kind := "concrete", floor_color := Color(0.33, 0.32, 0.3)) -> void:
+	var a := w(x0, 0, z0)
+	var b := w(x1, 0, z0)
+	var c := w(x1, 0, z1)
+	var d := w(x0, 0, z1)
+	_wall(a, b, high, color, holes.get("n", []), thick, kind)
+	_wall(d, c, high, color, holes.get("s", []), thick, kind)
+	_wall(a, d, high, color, holes.get("w", []), thick, kind)
+	_wall(b, c, high, color, holes.get("e", []), thick, kind)
+	var mid := w((x0 + x1) / 2, 0, (z0 + z1) / 2)
+	var wide := x1 - x0
+	var deep := z1 - z0
+	_slab(mid.x, mid.z, wide, deep, floor_color, 0.06)
+	_clear.append(Rect2(x0 - 0.3, z0 - 0.3, wide + 0.6, deep + 0.6))
+	_paved.append(Rect2(x0, z0, wide, deep))
+	roofs.append(Rect2(x0, z0, wide, deep))
+	if roof == "flat":
+		blocks.box(mid + w(0, high + 0.1, 0), w(wide + 0.8, 0.22, deep + 0.8), roof_color, "concrete")
+		for side: float in [-1.0, 1.0]:
+			blocks.box(mid + w(0, high + 0.36, side * (deep / 2 + 0.3)), w(wide + 0.8, 0.34, 0.18), color * 0.7)
+			blocks.box(mid + w(side * (wide / 2 + 0.3), high + 0.36, 0), w(0.18, 0.34, deep + 0.8), color * 0.7)
+	elif roof == "gable":
+		# The ridge runs along the longer side.
+		var along := wide >= deep
+		var span := (deep if along else wide) / 2 + 0.5
+		var length := (wide if along else deep) + 0.9
+		var rise := span * 0.55
+		var turn := Basis.IDENTITY if along else Basis(Vector3.UP, PI / 2)
+		var slope := atan2(rise, span)
+		for side: float in [-1.0, 1.0]:
+			var tilt := turn * Basis(Vector3.RIGHT, side * slope)
+			blocks.box(mid + w(0, high + rise / 2, 0) + turn * w(0, 0, side * span / 2), w(length, 0.12, span / cos(slope) + 0.06), roof_color, "wood", tilt)
+			blocks.gable(mid + w(0, high - 0.02, 0) + turn * w(side * (length / 2 - 0.45), 0, 0), span * 2.0 - 0.8, rise - 0.24, thick, color * 0.92, turn * Basis(Vector3.UP, PI / 2))
+		blocks.box(mid + w(0, high + rise + 0.02, 0), w(length, 0.1, 0.3), roof_color * 0.8, "", turn)
+
+## A small locked store with a strongbox and a gun case inside. The door faces +Z before turning.
+func _store(id: String, name_of: String, at: Vector3, turn: float) -> void:
+	var b := Basis(Vector3.UP, turn)
+	var c := Color(0.36, 0.37, 0.33)
+	var corner := func(x: float, z: float) -> Vector3: return at + b * w(x, 0, z)
+	_wall(corner.call(-2.2, -1.7), corner.call(2.2, -1.7), 2.6, c, [], 0.3)
+	_wall(corner.call(-2.2, 1.7), corner.call(2.2, 1.7), 2.6, c, [[2.2, 1.3, 0.0, 2.15]], 0.3)
+	_wall(corner.call(-2.2, -1.7), corner.call(-2.2, 1.7), 2.6, c, [], 0.3)
+	_wall(corner.call(2.2, -1.7), corner.call(2.2, 1.7), 2.6, c, [], 0.3)
+	blocks.box(at + w(0, 0.0, 0), w(4.4, 0.12, 3.4), Color(0.3, 0.3, 0.29), "", b)
+	blocks.box(at + w(0, 2.7, 0), w(5.0, 0.22, 4.0), Color(0.28, 0.3, 0.24), "concrete", b)
+	blocks.box(at + b * w(0, 2.45, 1.88), w(1.7, 0.1, 0.3), RUST, "", b)
+	_clear.append(Rect2(at.x - 2.6, at.z - 2.6, 5.2, 5.2))
+	boxes.append(["vault", at + b * w(-1.2, 0.06, -1.15), turn])
+	boxes.append(["guncase", at + b * w(1.0, 0.06, -1.15), turn])
+	var door := at + b * w(0, 0, 1.7)
+	vaults.append({ id = id, name = name_of, at = door, turn = turn })
+	_shut.append({ at = door + Vector3.UP, size = w(1.5, 2.0, 0.6), turn = b })
+
+func _bed(at: Vector3, turn: float, color := Color(0.3, 0.33, 0.36)) -> void:
+	var b := Basis(Vector3.UP, turn)
+	blocks.box(at + w(0, 0.28, 0), w(1.0, 0.2, 2.0), STEEL * 0.8, "", b)
+	blocks.box(at + w(0, 0.46, 0), w(0.96, 0.18, 1.94), Color(0.5, 0.48, 0.42), "", b)
+	blocks.box(at + b * w(0, 0.52, 0.3), w(1.0, 0.14, 1.3), color, "", b)
+	blocks.box(at + b * w(0, 0.6, -0.72), w(0.6, 0.12, 0.36), Color(0.57, 0.55, 0.5), "", b)
+	blocks.box(at + b * w(0, 0.6, -1.0), w(1.0, 0.85, 0.06), WOOD, "", b)
+	blocks.solid(at + w(0, 0.35, 0), w(1.0, 0.7, 2.0), "wood", b)
+
+func _table(at: Vector3, turn: float, size := Vector2(1.5, 0.8)) -> void:
+	var b := Basis(Vector3.UP, turn)
+	blocks.box(at + w(0, 0.76, 0), w(size.x, 0.07, size.y), WOOD * 1.1, "", b)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			blocks.box(at + b * w(x * (size.x / 2 - 0.08), 0.37, z * (size.y / 2 - 0.08)), w(0.07, 0.74, 0.07), WOOD * 0.8, "", b)
+	blocks.solid(at + w(0, 0.4, 0), w(size.x, 0.8, size.y), "wood", b)
+
+func _bale(at: Vector3, turn: float) -> void:
+	var b := Basis(Vector3.UP, turn)
+	blocks.tube(at + w(0, 0.65, 0), 0.65, 1.3, Color(0.47, 0.4, 0.22), 10, -1.0, b * Basis(Vector3.FORWARD, PI / 2))
+	blocks.solid(at + w(0, 0.6, 0), w(1.3, 1.2, 1.2), "dirt", b)
+
+func _tractor(at: Vector3, turn: float) -> void:
+	var b := Basis(Vector3.UP, turn)
+	var c := Color(0.4, 0.16, 0.1)
+	blocks.box(at + b * w(0, 1.0, -0.9), w(0.8, 0.7, 1.8), c, "metal", b)
+	blocks.box(at + b * w(0, 0.95, 0.7), w(1.1, 0.5, 1.2), c * 0.85, "metal", b)
+	blocks.box(at + b * w(0, 2.3, 0.6), w(1.4, 0.08, 1.5), c * 0.8, "", b)
+	blocks.box(at + b * w(0.28, 1.75, -1.2), w(0.08, 0.9, 0.08), DARK, "", b)
+	for s: float in [-1.0, 1.0]:
+		blocks.tube(at + b * w(s * 0.85, 0.75, 0.8), 0.75, 0.36, Color(0.1, 0.1, 0.1), 11, -1.0, b * Basis(Vector3.FORWARD, PI / 2))
+		blocks.tube(at + b * w(s * 0.6, 0.42, -1.4), 0.42, 0.24, Color(0.1, 0.1, 0.1), 9, -1.0, b * Basis(Vector3.FORWARD, PI / 2))
+		for z: float in [0.0, 1.25]:
+			blocks.box(at + b * w(s * 0.6, 1.75, z), w(0.06, 1.1, 0.06), DARK, "", b)
+	blocks.solid(at + b * w(0, 0.7, 0.3), w(2.0, 1.4, 1.9), "metal", b)
+
+func _logs(at: Vector3, turn: float, length := 5.0) -> void:
+	var b := Basis(Vector3.UP, turn)
+	for row in 3:
+		for i in 4 - row:
+			blocks.tube(at + b * w(0, 0.32 + row * 0.55, (i - (3 - row) / 2.0) * 0.64), 0.32, length * _rng.randf_range(0.92, 1.0), Color(0.3, 0.235, 0.17) * _rng.randf_range(0.85, 1.1), 7, 0.3, b * Basis(Vector3.FORWARD, PI / 2))
+	blocks.solid(at + w(0, 0.75, 0), w(length, 1.5, 2.2), "wood", b)
+
+func _tent(at: Vector3, turn: float, color := Color(0.29, 0.31, 0.2)) -> void:
+	var b := Basis(Vector3.UP, turn)
+	for s: float in [-1.0, 1.0]:
+		blocks.box(at + b * w(s * 0.75, 0.95, 0), w(0.07, 2.4, 3.2), color, "wood", b * Basis(Vector3.BACK, s * 0.62))
+	blocks.box(at + b * w(0, 0.9, -1.55), w(1.4, 1.7, 0.05), color * 0.8, "", b)
+	blocks.box(at + b * w(0.2, 0.12, 0), w(0.8, 0.14, 1.9), Color(0.35, 0.3, 0.22), "", b)
+
+func _fire(at: Vector3) -> void:
+	for i in 6:
+		blocks.rock(at + Vector3(cos(i * 1.05), 0, sin(i * 1.05)) * 0.55, w(0.3, 0.3, 0.3), Color(0.33, 0.32, 0.3), false)
+	for i in 3:
+		blocks.tube(at + w(0, 0.12, 0), 0.05, 0.8, Color(0.13, 0.1, 0.08), 5, -1.0, Basis(Vector3.UP, i * 1.1) * Basis(Vector3.FORWARD, 1.45))
+	_lamp(at + w(0, 0.15, 0), Color(1.0, 0.55, 0.22), 1.6, 7.0, Vector3(0.22, 0.1, 0.22))
+
+func _rack(at: Vector3, turn: float, length := 5.0) -> void:
+	var b := Basis(Vector3.UP, turn)
+	for x: float in [-1.0, 0.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			blocks.box(at + b * w(x * length / 2, 1.9, z * 0.5), w(0.1, 3.8, 0.1), Color(0.2, 0.27, 0.36), "", b)
+	for level in 3:
+		var y := 0.25 + level * 1.35
+		blocks.box(at + w(0, y, 0), w(length + 0.1, 0.1, 1.1), Color(0.5, 0.3, 0.12), "", b)
+		var x := -length / 2 + 0.7
+		while x < length / 2 - 0.3:
+			if _rng.randf() < 0.75:
+				var tall := _rng.randf_range(0.5, 1.05)
+				blocks.box(at + b * w(x, y + 0.05 + tall / 2, 0), w(1.0, tall, 0.9), (WOOD * 1.2).lerp(Color(0.42, 0.42, 0.4), _rng.randf()) * _rng.randf_range(0.7, 1.0), "", b)
+			x += 1.25
+	blocks.solid(at + w(0, 2.0, 0), w(length + 0.1, 4.0, 1.1), "wood", b)
+
+func _mast(at: Vector3, tall: float) -> void:
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			blocks.box(at + w(x * 0.9, 1.2, z * 0.9), w(0.35, 2.4, 0.35), CONCRETE, "concrete")
+			var foot := at + w(x * 0.8, 2.0, z * 0.8)
+			var top := at + w(x * 0.12, tall, z * 0.12)
+			blocks.box((foot + top) / 2, w(0.1, 0.1, foot.distance_to(top)), Color(0.42, 0.2, 0.16), "", Basis.looking_at(top - foot, Vector3.RIGHT))
+	for i in 9:
+		var t := (i + 0.5) / 9.0
+		var r := lerpf(0.8, 0.12, t)
+		var y := lerpf(2.0, tall, t)
+		for s: float in [-1.0, 1.0]:
+			blocks.box(at + w(0, y, s * r), w(r * 2, 0.06, 0.06), Color(0.5, 0.48, 0.44), "")
+			blocks.box(at + w(s * r, y, 0), w(0.06, 0.06, r * 2), Color(0.5, 0.48, 0.44), "")
+	for i in 3:
+		blocks.tube(at + w(0.5, tall * (0.55 + i * 0.14), 0.0), 0.6 - i * 0.1, 0.25, Color(0.6, 0.6, 0.57), 9, -1.0, Basis(Vector3.BACK, PI / 2 + i * 0.4))
+	_lamp(at + w(0, tall, 0), Color(1.0, 0.12, 0.08), 0.8, 5.0, Vector3(0.3, 0.3, 0.3))
+
+func _tower(at: Vector3, tall: float, color: Color) -> void:
+	for i in 4:
+		var d := Vector3(cos(i * PI / 2 + PI / 4), 0, sin(i * PI / 2 + PI / 4)) * 2.0
+		blocks.tube(at + d + w(0, tall / 2, 0), 0.16, tall, STEEL * 0.8, 6, -1.0, Basis.IDENTITY, "metal")
+	for y: float in [tall * 0.35, tall * 0.7]:
+		for i in 4:
+			var turn := Basis(Vector3.UP, i * PI / 2)
+			blocks.box(at + turn * w(0, y, 1.42), w(2.84, 0.08, 0.08), STEEL * 0.7, "", turn)
+	blocks.tube(at + w(0, tall + 1.6, 0), 2.6, 3.2, color, 12, -1.0, Basis.IDENTITY, "metal")
+	blocks.tube(at + w(0, tall + 3.8, 0), 2.7, 1.2, color * 0.8, 12, 0.2)
+
+func _desk(at: Vector3, turn: float) -> void:
+	var b := Basis(Vector3.UP, turn)
+	_table(at, turn, Vector2(1.6, 0.75))
+	blocks.box(at + b * w(0.55, 0.4, 0), w(0.42, 0.7, 0.66), STEEL * 0.9, "", b)
+	blocks.box(at + b * w(-0.25, 1.0, -0.15), w(0.5, 0.36, 0.06), DARK, "", b)
+	blocks.box(at + b * w(-0.25, 0.82, 0.12), w(0.45, 0.03, 0.16), DARK * 1.4, "", b)
+
+func _apc(at: Vector3, turn: float) -> void:
+	var b := Basis(Vector3.UP, turn)
+	var c := Color(0.24, 0.27, 0.18)
+	blocks.box(at + b * w(0, 1.25, 0.2), w(2.5, 1.1, 5.4), c, "metal", b)
+	blocks.box(at + b * w(0, 1.05, -2.8), w(2.4, 0.6, 1.0), c * 0.95, "metal", b * Basis(Vector3.RIGHT, 0.25))
+	blocks.box(at + b * w(0, 2.05, 0.3), w(1.5, 0.55, 1.7), c * 1.1, "metal", b)
+	blocks.tube(at + b * w(0, 2.1, -1.4), 0.06, 2.0, DARK, 6, -1.0, b * Basis(Vector3.RIGHT, PI / 2))
+	for s: float in [-1.0, 1.0]:
+		for i in 4:
+			blocks.tube(at + b * w(s * 1.15, 0.5, -2.1 + i * 1.45), 0.5, 0.34, Color(0.1, 0.1, 0.1), 9, -1.0, b * Basis(Vector3.FORWARD, PI / 2))
+
+func _fence_line(from: Vector3, to: Vector3) -> void:
+	var n := maxi(1, roundi(from.distance_to(to) / 3.0))
+	var turn := atan2(-(to.z - from.z), to.x - from.x)
+	for i in n:
+		var at := from.lerp(to, (i + 0.5) / n)
+		_fence(at, turn)
+		blocks.solid(at + w(0, 1.1, 0), w(3.0, 2.2, 0.1), "metal", Basis(Vector3.UP, turn))
+
+func _rail(from: Vector3, to: Vector3) -> void:
+	var n := maxi(1, roundi(from.distance_to(to) / 2.4))
+	var turn := Basis(Vector3.UP, atan2(-(to.z - from.z), to.x - from.x))
+	for i in n:
+		var at := from.lerp(to, (i + 0.5) / n)
+		blocks.box(at + turn * w(-1.2, 0.45, 0), w(0.1, 0.9, 0.1), WOOD * 0.8, "", turn)
+		for y: float in [0.45, 0.82]:
+			blocks.box(at + w(0, y, 0), w(2.4, 0.09, 0.06), WOOD, "", turn)
+	blocks.solid((from + to) / 2 + w(0, 0.45, 0), w(from.distance_to(to), 0.9, 0.14), "wood", turn)
 
 # ---- Props ----------------------------------------------------------------
 
@@ -439,7 +494,7 @@ func _sign(text: String, at: Vector3, turn: float, size: int, color: Color) -> v
 	label.rotation.y = turn
 	add_child(label)
 
-func _lamp(at: Vector3, color: Color, energy: float, reach: float) -> void:
+func _lamp(at: Vector3, color: Color, energy: float, reach: float, bulb_size := Vector3(0.9, 0.06, 0.16)) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = energy
@@ -447,13 +502,16 @@ func _lamp(at: Vector3, color: Color, energy: float, reach: float) -> void:
 	light.omni_attenuation = 1.3
 	light.shadow_enabled = false
 	light.position = at
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 45.0
+	light.distance_fade_length = 10.0
 	add_child(light)
 	var bulb := MeshInstance3D.new()
 	var shape := BoxMesh.new()
-	shape.size = w(0.9, 0.06, 0.16)
+	shape.size = bulb_size
 	bulb.mesh = shape
 	bulb.material_override = Looks.glow(color)
-	bulb.position = at + w(0, 0.3, 0)
+	bulb.position = at + (w(0, 0.3, 0) if bulb_size.y < 0.08 else Vector3.ZERO)
 	add_child(bulb)
 
 func _wheel(at: Vector3, b: Basis) -> void:
@@ -584,15 +642,16 @@ func _litter(x: float, z: float, sx: float, sz: float, count: int) -> void:
 
 func _spread(mesh: Mesh, at: Array[Transform3D], material: Material, shadows: bool, reach := 0.0) -> void:
 	# Split into patches so the ones behind you are not drawn.
+	var wide := 28.0 if reach > 0.0 or shadows else 60.0
 	var patches := {}
 	for t in at:
-		var key := Vector2i(floori(t.origin.x / 28.0), floori(t.origin.z / 28.0))
+		var key := Vector2i(floori(t.origin.x / wide), floori(t.origin.z / wide))
 		if not patches.has(key):
 			patches[key] = []
 		patches[key].append(t)
 	for key: Vector2i in patches:
 		var list: Array = patches[key]
-		var center := Vector3(key.x * 28.0 + 14.0, 0, key.y * 28.0 + 14.0)
+		var center := Vector3(key.x * wide + wide / 2, 0, key.y * wide + wide / 2)
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.mesh = mesh
@@ -610,22 +669,34 @@ func _spread(mesh: Mesh, at: Array[Transform3D], material: Material, shadows: bo
 			node.visibility_range_end = reach
 		add_child(node)
 
-func _free(x: float, z: float, gap: float) -> bool:
-	if absf(z - 18.0) < 5.2 + gap:
-		return false
-	if x > -26 - gap and x < 23 + gap and z > -28 - gap and z < 13 + gap:
-		return false
-	if Vector2(x - START.x, z - START.z).length() < 3.0 + gap or Vector2(x - EXIT.x, z - EXIT.z).length() < 4.0 + gap:
-		return false
-	for s in blocks.solids:
+## The rough bounds of everything solid, looked up by where it stands.
+func _index() -> void:
+	while _indexed < blocks.solids.size():
+		var s := blocks.solids[_indexed]
+		_indexed += 1
 		if s.size.y > 9.0:
 			continue
+		var reach := Vector2(s.size.x, s.size.z).length() / 2 + 1.2
+		for i in range(floori((s.at.x - reach) / BUCKET), floori((s.at.x + reach) / BUCKET) + 1):
+			for j in range(floori((s.at.z - reach) / BUCKET), floori((s.at.z + reach) / BUCKET) + 1):
+				_near.get_or_add(Vector2i(i, j), []).append(s)
+
+func _free(x: float, z: float, gap: float) -> bool:
+	for r in _clear:
+		if x > r.position.x - gap and x < r.end.x + gap and z > r.position.y - gap and z < r.end.y + gap:
+			return false
+	_index()
+	for s: Dictionary in _near.get(Vector2i(floori(x / BUCKET), floori(z / BUCKET)), []):
 		var p: Vector3 = (s.at - w(x, s.at.y, z)) * s.turn
 		if absf(p.x) < s.size.x / 2 + gap and absf(p.z) < s.size.z / 2 + gap:
 			return false
-	return true
+	return _off_track(x, z) > gap * 0.5
 
 func _plants() -> void:
+	# Trees stand in clumps with open ground between, so there are long views as well as cover.
+	var clumps := FastNoiseLite.new()
+	clumps.seed = 4
+	clumps.frequency = 0.028
 	var trunks := Blocks.new(self)
 	for kind in 3:
 		var shape := Blocks.new()
@@ -634,13 +705,13 @@ func _plants() -> void:
 		var mesh := shape.mesh()
 		var inside: Array[Transform3D] = []
 		var outside: Array[Transform3D] = []
-		for i in 170:
-			var x := _rng.randf_range(-88, 88)
-			var z := _rng.randf_range(-82, 82)
-			var within := absf(x) < HALF.x + 1 and absf(z) < HALF.y + 1
-			if within and (i > 80 or not _free(x, z, 1.1)):
+		for i in int(half.x * half.y * 0.15):
+			var x := _rng.randf_range(-half.x - 46, half.x + 46)
+			var z := _rng.randf_range(-half.y - 46, half.y + 46)
+			var within := absf(x) < half.x + 1 and absf(z) < half.y + 1
+			if (within and (_rng.randf() < 0.55 - clumps.get_noise_2d(x, z) * 1.3 or not _free(x, z, 1.1))) or (river_wide > 0.0 and absf(x - river_x(z)) < river_wide):
 				continue
-			if absf(z - 18.0) < 9.0:
+			if not within and absf(z - 18.0) < 9.0:
 				continue
 			var tall := _rng.randf_range(7.0, 13.0)
 			var t := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(tall, tall * _rng.randf_range(0.9, 1.15), tall)), w(x, height_at(x, z) - 0.1, z))
@@ -664,9 +735,9 @@ func _plants() -> void:
 			blade.set_normal(Vector3.UP)
 			blade.add_vertex(p)
 	var tufts: Array[Transform3D] = []
-	for i in 9000:
-		var x := _rng.randf_range(-HALF.x - 3, HALF.x + 3)
-		var z := _rng.randf_range(-HALF.y - 3, HALF.y + 3)
+	for i in int(half.x * half.y * 3.4):
+		var x := _rng.randf_range(-half.x - 3, half.x + 3)
+		var z := _rng.randf_range(-half.y - 3, half.y + 3)
 		if _free(x, z, 0.1):
 			var s := _rng.randf_range(0.6, 1.5)
 			tufts.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.7, 1.2), s)), w(x, height_at(x, z), z)))
@@ -678,9 +749,9 @@ func _plants() -> void:
 		var a := i * 1.3
 		bush.tube(w(cos(a) * 0.35, 0.35 + 0.08 * (i % 2), sin(a) * 0.35), 0.42, 0.75, Color(0.2, 0.225, 0.125) * (0.85 + i * 0.08), 6, 0.14, Basis.from_euler(Vector3(cos(a) * 0.4, a, sin(a) * 0.4)))
 	var spots: Array[Transform3D] = []
-	for i in 260:
-		var x := _rng.randf_range(-HALF.x - 6, HALF.x + 6)
-		var z := _rng.randf_range(-HALF.y - 6, HALF.y + 6)
+	for i in int(half.x * half.y * 0.11):
+		var x := _rng.randf_range(-half.x - 6, half.x + 6)
+		var z := _rng.randf_range(-half.y - 6, half.y + 6)
 		if _free(x, z, 0.6):
 			spots.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.7)), w(x, height_at(x, z) - 0.1, z)))
 	_spread(bush.mesh(), spots, Looks.grunge(0.7), true)
@@ -688,15 +759,15 @@ func _plants() -> void:
 # ---- Finding a way --------------------------------------------------------
 
 func _navigation() -> void:
-	var size := Vector2i(int(HALF.x * 2 / CELL), int(HALF.y * 2 / CELL))
+	var size := Vector2i(int(half.x * 2 / CELL), int(half.y * 2 / CELL))
 	nav.region = Rect2i(Vector2i.ZERO, size)
 	nav.cell_size = Vector2(CELL, CELL)
-	nav.offset = Vector2(-HALF.x + CELL / 2, -HALF.y + CELL / 2)
+	nav.offset = Vector2(-half.x + CELL / 2, -half.y + CELL / 2)
 	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	nav.update()
 	var room := 0.38
-	for s in blocks.solids:
-		if s.at.y - s.size.y / 2 > 1.7 or s.at.y + s.size.y / 2 < 0.35 or s.size.y > 9.0:
+	for s: Dictionary in blocks.solids + _shut:
+		if s.at.y - s.size.y / 2 > 1.7 or s.at.y + s.size.y / 2 < 0.2 or s.size.y > 9.0:
 			continue
 		var reach: float = Vector2(s.size.x, s.size.z).length() / 2 + room
 		var low := cell(s.at - w(reach, 0, reach))
@@ -707,6 +778,7 @@ func _navigation() -> void:
 				var d: Vector3 = (w(p.x, s.at.y, p.y) - s.at) * s.turn
 				if absf(d.x) < s.size.x / 2 + room and absf(d.z) < s.size.z / 2 + room:
 					nav.set_point_solid(Vector2i(i, j))
+	_close_pockets(size)
 	# Anywhere you can stand right beside something is worth hiding behind.
 	for i in range(1, size.x - 1, 2):
 		for j in range(1, size.y - 1, 2):
@@ -715,11 +787,36 @@ func _navigation() -> void:
 				continue
 			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				if nav.is_point_solid(c + d):
-					cover.append(place(c))
+					var at := place(c)
+					_cover.get_or_add(Vector2i(floori(at.x / BUCKET), floori(at.z / BUCKET)), PackedVector3Array()).append(at)
 					break
 
+## Fills in gaps nobody can walk out of, like the one behind a bed, so that every open cell leads everywhere.
+func _close_pockets(size: Vector2i) -> void:
+	var first := cell(starts[0].at)
+	var wide := size.x
+	var seen := PackedByteArray()
+	seen.resize(size.x * size.y)
+	var queue := PackedInt32Array([first.y * wide + first.x])
+	seen[queue[0]] = 1
+	var i := 0
+	while i < queue.size():
+		var c := queue[i]
+		i += 1
+		var x := c % wide
+		for o: int in [c - wide, c + wide, c - 1 if x > 0 else -1, c + 1 if x < wide - 1 else -1]:
+			if o >= 0 and o < seen.size() and seen[o] == 0:
+				seen[o] = 1
+				if not nav.is_point_solid(Vector2i(o % wide, o / wide)):
+					queue.append(o)
+				else:
+					seen[o] = 2
+	for c in seen.size():
+		if seen[c] == 0:
+			nav.set_point_solid(Vector2i(c % wide, c / wide))
+
 func cell(at: Vector3) -> Vector2i:
-	var c := Vector2i(floori((at.x + HALF.x) / CELL), floori((at.z + HALF.y) / CELL))
+	var c := Vector2i(floori((at.x + half.x) / CELL), floori((at.z + half.y) / CELL))
 	return c.clamp(Vector2i.ZERO, nav.region.size - Vector2i.ONE)
 
 func place(c: Vector2i) -> Vector3:
@@ -738,6 +835,14 @@ func open_cell(at: Vector3) -> Vector2i:
 					return o
 	return c
 
+## Spots to hide behind within about 12 metres.
+func cover_near(at: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			out.append_array(_cover.get(Vector2i(floori(at.x / BUCKET) + i, floori(at.z / BUCKET) + j), PackedVector3Array()))
+	return out
+
 func is_open(at: Vector3) -> bool:
 	return not nav.is_point_solid(cell(at))
 
@@ -749,4 +854,11 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 
 ## Whether a footstep here lands on something hard.
 func is_hard(at: Vector3) -> bool:
-	return absf(at.z - 18.0) < 4.2 or (at.x > -25.5 and at.x < 22.5 and at.z > -27.0 and at.z < 15.0)
+	return _paved.any(func(r: Rect2) -> bool: return r.has_point(Vector2(at.x, at.z)))
+
+## The named place someone is standing in, or nothing.
+func place_at(at: Vector3) -> Dictionary:
+	for p in places:
+		if absf(at.x - p.at.x) < p.size.x / 2 and absf(at.z - p.at.z) < p.size.y / 2:
+			return p
+	return {}

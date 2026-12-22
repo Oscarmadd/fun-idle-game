@@ -97,6 +97,16 @@ func tube(at: Vector3, radius: float, height: float, color: Color, sides := 8, t
 	if kind != "":
 		solid(at, Vector3(radius * 1.8, height, radius * 1.8), kind, turn)
 
+## The triangle of wall under a sloping roof. `wide` runs along X.
+func gable(at: Vector3, wide: float, tall: float, thick: float, color: Color, turn: Basis) -> void:
+	var st := _tool(at)
+	for side: float in [-1.0, 1.0]:
+		var z := side * thick / 2
+		var points: Array[Vector3] = [at + turn * Vector3(-wide / 2, 0, z), at + turn * Vector3(0, tall, z), at + turn * Vector3(wide / 2, 0, z)]
+		if side < 0.0:
+			points.reverse()
+		face(st, points, color)
+
 ## An upright pine, in jagged layers.
 func pine(at: Vector3, tall: float, color: Color) -> void:
 	tube(at + Vector3.UP * tall * 0.15, tall * 0.028, tall * 0.34, Color(0.2, 0.16, 0.13), 5)

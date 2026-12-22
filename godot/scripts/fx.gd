@@ -16,7 +16,8 @@ var _puff_mesh: MultiMesh
 var _line_mesh: MultiMesh
 var _hole_mesh: MultiMesh
 var _hole := 0
-var _smoke_at := Vector3.ZERO
+var _smoke_at: Array = []
+var _drops: MultiMeshInstance3D
 var _smoke_wait := 0.0
 var _flashes: Array[OmniLight3D] = []
 var sfx: Sfx
@@ -203,8 +204,36 @@ func caught(at: Vector3, along: Vector3) -> void:
 		_bit(at, (along + Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)) * 0.8) * randf_range(1.0, 3.0), Vector3.ONE * randf_range(0.01, 0.025), Color(0.55, 0.52, 0.45), randf_range(0.2, 0.5))
 	puff(at, along * 1.0, 0.1, 0.5, Color(0.7, 0.68, 0.62, 0.55), 0.4)
 
-func smoke_from(at: Vector3) -> void:
+func smoke_from(at: Array) -> void:
 	_smoke_at = at
+
+## Rain falls in a box that follows the camera. The graphics card moves every drop by itself.
+func rain(much: float) -> void:
+	if _drops == null:
+		var drop := QuadMesh.new()
+		drop.size = Vector2(0.012, 0.55)
+		var m := MultiMesh.new()
+		m.transform_format = MultiMesh.TRANSFORM_3D
+		m.mesh = drop
+		m.instance_count = 900
+		for i in m.instance_count:
+			m.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(randf_range(0, 26), randf_range(0, 14), randf_range(0, 26))))
+		_drops = MultiMeshInstance3D.new()
+		_drops.multimesh = m
+		_drops.material_override = Looks.from_code(Looks.RAIN)
+		_drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_drops.custom_aabb = AABB(Vector3(-400, -50, -400), Vector3(800, 100, 800))
+		add_child(_drops)
+	_drops.visible = much > 0.0
+	_drops.multimesh.visible_instance_count = int(900 * much) if much > 0.0 else 0
+
+## Under a roof, the rain keeps its distance.
+func shelter(covered: bool, dt: float) -> void:
+	if _drops != null and _drops.visible:
+		_dry = move_toward(_dry, 7.0 if covered else 0.6, dt * 20.0)
+		_drops.material_override.set_shader_parameter("dry", _dry)
+
+var _dry := 0.6
 
 func clear() -> void:
 	for t in _things:
@@ -221,9 +250,9 @@ func _process(dt: float) -> void:
 		light.light_energy = maxf(0.0, light.light_energy - dt * 45.0)
 	_tumble(dt)
 	_smoke_wait -= dt
-	if _smoke_wait < 0.0 and _smoke_at != Vector3.ZERO:
-		_smoke_wait = 0.16
-		puff(_smoke_at + Vector3(randf_range(-0.1, 0.1), 0.15, randf_range(-0.1, 0.1)), Vector3(0.5, 1.15, 0.12), 0.3, 2.6, Color(0.30, 0.48, 0.24, 0.42), 3.6)
+	if _smoke_wait < 0.0 and not _smoke_at.is_empty():
+		_smoke_wait = 0.16 / _smoke_at.size()
+		puff(_smoke_at.pick_random() + Vector3(randf_range(-0.1, 0.1), 0.15, randf_range(-0.1, 0.1)), Vector3(0.5, 1.15, 0.12), 0.3, 2.6, Color(0.30, 0.48, 0.24, 0.42), 3.6)
 	for i in range(_bits.size() - 1, -1, -1):
 		var b := _bits[i]
 		b.life -= dt
