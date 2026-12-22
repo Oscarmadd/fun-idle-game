@@ -4,16 +4,17 @@ extends Node3D
 const SAVE := "user://settings.cfg"
 const KEYS := {
 	forward = [KEY_W, KEY_UP], back = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT],
-	run = [KEY_SHIFT], crouch = [KEY_C, KEY_CTRL], jump = [KEY_SPACE], reload = [KEY_R], medkit = [KEY_Q], search = [KEY_E],
+	run = [KEY_SHIFT], crouch = [KEY_C, KEY_CTRL], jump = [KEY_SPACE], reload = [KEY_R], medkit = [KEY_Q], bandage = [KEY_X], search = [KEY_E],
 	pause = [KEY_ESCAPE], fullscreen = [KEY_F11],
 }
 const CONTROLS := "WASD  move
 Mouse  look, left click fires, right click aims
 Shift  run      C  crouch      Space  jump
-R  reload      Q  medkit      E  search a body
+R  reload      E  search a body
+X  bandage, stops bleeding      Q  medkit, heals a lot
 Esc  pause and settings
 
-Deal with the people at the fuel stop, or slip past them, then leave by the green smoke. Rounds are limited, and bodies carry more."
+Deal with the people at the fuel stop, or slip past them, then leave by the green smoke. Rounds are limited, and bodies carry more. Where you hit someone, what they wear and how far away they are all matter."
 
 var settings := { quality = 1, scale = 1.0, sensitivity = 1.0, fov = 75.0, volume = 0.8, limit = 0, window = 0 }
 var world := World.new()
@@ -78,6 +79,7 @@ func _ready() -> void:
 	fx.smoke_from(World.EXIT)
 	_people()
 	_apply()
+	fx.warm(_scene.global_position - _scene.global_basis.z * 5.0)
 	screens.open("GREYLINE", "First-person test: the fuel stop", CONTROLS, "Start")
 
 func _keys() -> void:
@@ -244,13 +246,37 @@ func player_shot(from: Vector3, along: Vector3, muzzle: Vector3) -> void:
 	if hit:
 		if hit.collider.has_meta("enemy"):
 			var e: Enemy = hit.collider.get_meta("enemy")
+			var part: String = hit.collider.get_meta("part")
+			var far := from.distance_to(end)
+			var damage: float = Tune.GUN.damage * Body.carry(far) * randf_range(0.9, 1.1)
+			var pen: float = Tune.GUN.pen * lerpf(1.0, Tune.FAR_PEN, smoothstep(Tune.NEAR, Tune.FAR, far))
 			player.hits += 1
-			fx.blood(end, -along)
-			sfx.at("hit_body", end, 0.0, 6.0)
-			hud.mark(e.hit(hit.collider.get_meta("part"), Tune.GUN.damage, along))
+			_struck(e, part, damage, pen, end, along)
+			# An arm doesn't save what is behind it.
+			if part.begins_with("arm") and e.state != Enemy.DEAD:
+				q.from = end + along * 0.02
+				q.to = end + along * 0.6
+				q.exclude = e.arm_boxes()
+				var behind := get_world_3d().direct_space_state.intersect_ray(q)
+				if behind and behind.collider.has_meta("enemy") and behind.collider.get_meta("enemy") == e:
+					_struck(e, behind.collider.get_meta("part"), damage * Tune.THROUGH_ARM, pen * 0.85, behind.position, along)
 		else:
 			fx.impact(end, hit.normal, hit.collider.get_meta("kind", "dirt"))
 	noise(from, Tune.NOISE.shot)
+
+func _struck(e: Enemy, part: String, damage: float, pen: float, at: Vector3, along: Vector3) -> void:
+	var out := e.hit(part, damage, pen, along)
+	if out.stopped:
+		fx.caught(at, -along)
+		sfx.at("armor", at, 0.0, 8.0)
+	else:
+		fx.blood(at, -along)
+		sfx.at("hit_body", at, 0.0, 6.0)
+	hud.mark(out.dead, out.stopped)
+	if out.dead:
+		hud.note("Hit in the %s from %dm" % [Body.PARTS[part].name, roundi(at.distance_to(player.eye()))])
+	elif out.broke != "":
+		hud.note("Broke their %s" % out.broke.to_lower())
 
 func enemy_shot(who: Enemy, from: Vector3, along: Vector3, muzzle: Vector3) -> void:
 	shots_taken += 1
@@ -261,8 +287,9 @@ func enemy_shot(who: Enemy, from: Vector3, along: Vector3, muzzle: Vector3) -> v
 	var end: Vector3 = hit.position if hit else from + along * 110.0
 	fx.tracer(muzzle, end, Color(1.0, 0.7, 0.4, 0.8))
 	if hit and hit.collider == player:
-		var head := randf() < 0.1
-		player.take_hit(who.info.damage * (2.0 if head else 1.0) * randf_range(0.85, 1.15), from, who.info.name)
+		var share := Body.carry(far) * randf_range(0.9, 1.1) * float(Tune.PLAYER.toughness)
+		var pen: float = Tune.GUN.pen * lerpf(1.0, Tune.FAR_PEN, smoothstep(Tune.NEAR, Tune.FAR, far))
+		player.take_hit(player.part_at(hit.position), Tune.GUN.damage * share, pen, from, who.info.name)
 		return
 	if hit:
 		fx.impact(end, hit.normal, hit.collider.get_meta("kind", "dirt"))
@@ -272,7 +299,7 @@ func enemy_shot(who: Enemy, from: Vector3, along: Vector3, muzzle: Vector3) -> v
 
 func enemy_died(e: Enemy) -> void:
 	kills += 1
-	hud.note("%s down, %dm" % [e.info.name, roundi(e.global_position.distance_to(player.global_position))])
+	hud.note("%s down" % e.info.name + (", bled out" if e.body.bleeding > 0 and not e.body.hp.head <= 0.0 and e._hurt < 0.4 else ""))
 
 func _process(dt: float) -> void:
 	meter.tick(running)
@@ -325,6 +352,28 @@ func _search(dt: float) -> void:
 		if near_body.kind == "deserter":
 			player.medkits += 1
 			hud.note("+1 medkit")
+		else:
+			player.bandages += 1
+			hud.note("+1 bandage")
+		_take_gear(near_body.body)
+
+## Swaps onto anything they wore that would stop more than yours still can.
+func _take_gear(from: Body) -> void:
+	var mine := player.body
+	if from.armor != "" and _worth(Body.ARMORS, from.armor, from.armor_left) > _worth(Body.ARMORS, mine.armor, mine.armor_left):
+		mine.armor = from.armor
+		mine.armor_left = from.armor_left
+		hud.note("Put on their %s, %d%% left" % [Body.ARMORS[mine.armor].name.to_lower(), _left(Body.ARMORS, mine.armor, mine.armor_left)])
+	if from.helmet != "" and _worth(Body.HELMETS, from.helmet, from.helmet_left) > _worth(Body.HELMETS, mine.helmet, mine.helmet_left):
+		mine.helmet = from.helmet
+		mine.helmet_left = from.helmet_left
+		hud.note("Put on their %s, %d%% left" % [Body.HELMETS[mine.helmet].name.to_lower(), _left(Body.HELMETS, mine.helmet, mine.helmet_left)])
+
+static func _worth(table: Dictionary, id: String, left: float) -> float:
+	return table[id].grade * left if id != "" else 0.0
+
+static func _left(table: Dictionary, id: String, left: float) -> int:
+	return roundi(100.0 * left / table[id].points)
 
 func _end(won: bool, by := "") -> void:
 	if not running:
@@ -335,7 +384,7 @@ func _end(won: bool, by := "") -> void:
 	sfx.near("win" if won else "lose", -8.0, 0.0)
 	var accuracy := roundi(100.0 * player.hits / player.shots) if player.shots > 0 else 0
 	var ran := _record("left" if won else "died")
-	screens.open("YOU GOT OUT" if won else "YOU DIED", "" if won else "Killed by a %s" % by.to_lower(),
+	screens.open("YOU GOT OUT" if won else "YOU DIED", "" if won else ("You bled out" if by == "" else "Killed by a %s" % by.to_lower()),
 		"Time  %d:%02d\nHostiles down  %d of %d\nAccuracy  %d%%\n\nHow it ran\n%s" % [int(clock) / 60, int(clock) % 60, kills, enemies.size(), accuracy, ran], "Go again")
 
 ## Writes down how the raid ran, once, and returns it in words.

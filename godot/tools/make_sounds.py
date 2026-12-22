@@ -56,9 +56,45 @@ def save(name, s, peak=0.9):
 
 
 def click(pitch, length=0.02, gain=1.0):
-    t = span(length * 6)
-    ring = np.sin(2 * np.pi * pitch * t) * 0.5 + np.sin(2 * np.pi * pitch * 2.63 * t) * 0.35
-    return gain * (ring * fade(t, length) + noise(length * 6, pitch, 9000) * fade(t, length * 0.4) * 0.8)
+    return clack(pitch * 0.45, length * 0.6, gain)
+
+
+def clack(low, length, gain=1.0, body=0.6, modes=16):
+    """Two hard parts meeting. Many clashing tones that die at once, over a dull body, so nothing rings."""
+    total = length * 9 + 0.03
+    t = span(total)
+    out = np.zeros_like(t)
+    for at, g in ((0, 1.0), (rng.uniform(0.004, 0.007), 0.55), (rng.uniform(0.010, 0.016), 0.3)):
+        i = int(at * RATE)
+        s = np.zeros_like(t)
+        for f in np.exp(rng.uniform(np.log(low), np.log(low * 9), modes)):
+            s += np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) * fade(t, length * (low / f) ** 0.5) * rng.uniform(0.3, 1) * (low / f) ** 0.35
+        s = s / np.abs(s).max() + noise(total, low, low * 10, 0.4) * fade(t, length * 0.3) * 0.9
+        out[i:] += s[: len(t) - i] * g
+    out += tone(t, low * 0.8, low * 0.45, 0.01) * fade(t, length * 1.6, 0.001) * body
+    return gain * out / np.abs(out).max()
+
+
+def scrape(seconds, low, high, gain=1.0):
+    """Metal or plastic sliding: a rough, uneven rub instead of smooth hiss."""
+    s = noise(seconds, low, high, 0.5)
+    grit = np.abs(noise(seconds, 15, 120)) ** 0.7
+    return gain * s * (0.25 + grit) * np.hanning(len(s))
+
+
+def cloth(seconds, gain=1.0):
+    return gain * noise(seconds, 180, 2600, 0.7) * np.hanning(int(seconds * RATE)) * (0.4 + np.abs(noise(seconds, 4, 30)))
+
+
+def room(s, amount=0.16):
+    """A little space around a dry sound, and no harsh top."""
+    out = np.concatenate([s, np.zeros(int(0.09 * RATE))])
+    for ms, g in ((7, 0.5), (13, 0.42), (21, 0.33), (34, 0.24), (49, 0.15)):
+        i = int(ms / 1000 * RATE)
+        d = np.convolve(s, np.ones(9) / 9, "same") * g * amount
+        out[i : i + len(d)] += d[: len(out) - i]
+    f = np.fft.rfftfreq(len(out), 1 / RATE)
+    return np.fft.irfft(np.fft.rfft(out) / (1 + (f / 5200) ** 4), len(out))
 
 
 def loud(s):
@@ -114,11 +150,15 @@ for i, pitch in enumerate((1.0, 0.96, 1.05)):
     punch(f"shot{i}", pitch)
 far_shot()
 
-save("dry", click(1500, 0.012), 0.5)
-save("mag_out", mix(0.35, (0, click(900, 0.02)), (0.05, noise(0.12, 500, 5000) * 0.3 * np.hanning(int(0.12 * RATE))), (0.17, click(520, 0.03, 0.7))), 0.6)
-save("mag_in", mix(0.35, (0, noise(0.09, 500, 5000) * 0.25 * np.hanning(int(0.09 * RATE))), (0.09, click(640, 0.03)), (0.12, click(1200, 0.015, 0.6))), 0.7)
-save("bolt", mix(0.35, (0, click(1300, 0.018, 0.8)), (0.03, noise(0.08, 900, 7000) * 0.3 * np.hanning(int(0.08 * RATE))), (0.13, click(820, 0.03, 1.1))), 0.75)
-save("case", mix(0.5, *[(at, click(p, 0.03, g)) for at, p, g in ((0, 4200, 1), (0.09, 4600, 0.6), (0.15, 4400, 0.4), (0.19, 4700, 0.25))]), 0.35)
+# Handling the carbine
+save("dry", room(clack(480, 0.007)), 0.5)
+save("handle", room(mix(0.4, (0, cloth(0.3)), (0.1, clack(260, 0.009, 0.4)), (0.2, clack(330, 0.006, 0.22)))), 0.55)
+save("mag_out", room(mix(0.42, (0, clack(620, 0.005, 0.45)), (0.035, scrape(0.13, 250, 2400, 0.5)), (0.14, clack(230, 0.012, 0.8)), (0.16, cloth(0.24, 0.45)))), 0.65)
+save("mag_in", room(mix(0.45, (0, clack(300, 0.008, 0.35)), (0.02, scrape(0.09, 220, 2200, 0.5)), (0.1, clack(170, 0.017, 1.0, 1.1)), (0.112, clack(560, 0.006, 0.5)), (0.27, clack(150, 0.013, 0.6, 1.2)))), 0.8)
+save("bolt_pull", room(mix(0.3, (0, clack(420, 0.006, 0.3)), (0.01, scrape(0.14, 350, 3000, 0.6)), (0.14, clack(260, 0.011, 0.8)))), 0.65)
+save("bolt_home", room(mix(0.35, (0, scrape(0.03, 400, 3200, 0.4)), (0.022, clack(190, 0.016, 1.0, 1.0, 22)), (0.034, clack(480, 0.007, 0.45)))), 0.85)
+save("case", room(mix(0.3, *[(at, clack(p, 0.005, g, 0.1)) for at, p, g in ((0, 1500, 1), (0.07, 1650, 0.5), (0.115, 1550, 0.3))]), 0.1), 0.3)
+save("clatter", room(mix(0.6, (0, clack(140, 0.02, 1.0, 1.0, 22)), (0.09, clack(230, 0.014, 0.55)), (0.16, clack(180, 0.012, 0.4)), (0.21, scrape(0.2, 200, 1800, 0.2)))), 0.75)
 
 for i in range(3):
     t = span(0.22)
@@ -127,26 +167,34 @@ for i in range(3):
 
 t = span(0.35)
 save("hit_dirt", noise(0.35, 80, 1800, 0.4) * fade(t, 0.05), 0.7)
-save("hit_concrete", noise(0.35, 700, 9000) * fade(t, 0.03) + noise(0.35, 200, 2000) * fade(t, 0.06) * 0.6, 0.7)
+save("hit_concrete", room(noise(0.35, 250, 4200, 0.4) * fade(t, 0.014) + tone(t, 190, 80, 0.012) * fade(t, 0.03) * 0.8 + noise(0.35, 500, 3000) * fade(t, 0.09, 0.02) * 0.14), 0.75)
 save("hit_wood", noise(0.35, 200, 2600) * fade(t, 0.025) + tone(t, 420, 260, 0.02) * fade(t, 0.04), 0.7)
 t = span(0.6)
-ping = sum(np.sin(2 * np.pi * f * t) * g * fade(t, d) for f, g, d in ((1430, 0.6, 0.09), (2310, 0.5, 0.07), (3890, 0.4, 0.05), (640, 0.5, 0.05)))
-save("hit_metal", ping + noise(0.6, 1500, 9000) * fade(t, 0.012), 0.6)
+save("hit_metal", room(clack(150, 0.03, 1.0, 1.0, 26)[: len(t)]), 0.7)
+save("armor", room(clack(120, 0.02, 1.0, 1.6, 20) + mix(0.21, (0, noise(0.2, 90, 1400, 0.5) * fade(span(0.2), 0.025)))[: int(RATE * 0.21)][: len(clack(120, 0.02))]), 0.85)
 t = span(0.3)
 save("hit_body", noise(0.3, 60, 900, 0.5) * fade(t, 0.05, 0.002) + tone(t, 130, 60, 0.03) * fade(t, 0.05), 0.8)
 save("hurt", noise(0.3, 50, 600, 0.6) * fade(t, 0.07, 0.002) + tone(t, 95, 45, 0.04) * fade(t, 0.09) * 1.2, 0.9)
 t = span(0.22)
-save("whiz", noise(0.22, 1800, 8000) * np.exp(-(((t - 0.05) / 0.022) ** 2)) + noise(0.22, 700, 2500) * np.exp(-(((t - 0.09) / 0.03) ** 2)) * 0.5, 0.7)
+save("whiz", room(noise(0.22, 500, 5000, 0.3) * fade(t, 0.004, 0.0002) + noise(0.22, 400, 2200, 0.4) * np.exp(-(((t - 0.04) / 0.03) ** 2)) * 0.35), 0.7)
 t = span(0.7)
 save("fall", mix(0.7, (0.0, noise(0.3, 50, 700, 0.5) * fade(span(0.3), 0.08, 0.01)), (0.28, noise(0.3, 60, 1500, 0.4) * fade(span(0.3), 0.06, 0.004)), (0.33, click(700, 0.03, 0.3))), 0.8)
 t = span(3.0)
-rip = noise(3.0, 700, 6000) * (0.12 + sum(np.exp(-(((t - c) / w) ** 2)) for c, w in ((0.25, 0.1), (0.8, 0.14), (1.4, 0.12), (2.1, 0.2), (2.6, 0.08))))
-save("heal", rip, 0.3)
-save("search", mix(1.2, *[(at, noise(0.2, 500, 4500) * np.hanning(int(0.2 * RATE)) * g) for at, g in ((0, 0.6), (0.25, 1), (0.55, 0.7), (0.9, 0.9))]), 0.35)
-t = span(0.12)
-save("tick", tone(t, 880, 880, 1) * fade(t, 0.03, 0.002), 0.35)
-save("win", mix(1.6, *[(i * 0.16, tone(span(1.0), f, f, 1) * fade(span(1.0), 0.3, 0.01)) for i, f in enumerate((294, 370, 440, 587))]), 0.4)
-save("lose", mix(2.0, *[(i * 0.3, tone(span(1.2), f, f * 0.97, 0.6) * fade(span(1.2), 0.4, 0.02)) for i, f in enumerate((220, 185, 147))]), 0.5)
+save("heal", room(mix(3.0, *[(at, cloth(d, g)) for at, d, g in ((0.1, 0.35, 0.7), (0.55, 0.5, 1), (1.1, 0.5, 0.9), (1.65, 0.5, 1), (2.3, 0.28, 1.3), (2.75, 0.2, 0.5))])), 0.4)
+save("search", room(mix(1.2, *[(at, cloth(0.24, g)) for at, g in ((0, 0.6), (0.25, 1), (0.55, 0.7), (0.9, 0.9))], (0.42, clack(280, 0.008, 0.25)))), 0.45)
+save("tick", room(clack(240, 0.006, 1.0, 0.8, 8)), 0.35)
+
+
+def swell(seconds, notes, bend):
+    """A low, dark chord for the end of a raid."""
+    t = span(seconds)
+    s = sum(np.sin(2 * np.pi * np.cumsum(f * d * (1 + bend * t / seconds)) / RATE) for f in notes for d in (0.997, 1.0, 1.004))
+    s = s + noise(seconds, 60, 500, 0.8) * 1.2
+    return s * np.minimum(1, t / 0.25) * np.exp(-t / (seconds * 0.35))
+
+
+save("win", swell(2.6, (98, 147, 196, 247), 0.0), 0.45)
+save("lose", swell(3.0, (65, 98, 104), -0.05), 0.6)
 
 # A low, slow wind that loops without a seam: its noise already repeats exactly.
 t = span(12)
@@ -158,3 +206,12 @@ with wave.open(str(OUT / "wind.wav"), "wb") as w:
     w.setsampwidth(2)
     w.setframerate(RATE)
     w.writeframes((s * 32767).astype("<i2").tobytes())
+
+
+if __name__ == "__main__":
+    # Tinny sounds sit high. Anything well above 2500 Hz deserves another listen.
+    for path in sorted(OUT.glob("*.wav")):
+        with wave.open(str(path)) as w:
+            x = np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768
+        power = np.abs(np.fft.rfft(x)) ** 2
+        print(f"{path.stem:14} centre {int((power * np.fft.rfftfreq(len(x), 1 / RATE)).sum() / power.sum()):5} Hz")

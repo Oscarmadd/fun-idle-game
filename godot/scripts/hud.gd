@@ -12,6 +12,7 @@ var _font := ThemeDB.fallback_font
 var _wounds: Array[Dictionary] = []
 var _marker := 0.0
 var _marker_kill := false
+var _marker_stopped := false
 var _notes: Array[Dictionary] = []
 var _red := 0.0
 var _vignette: GradientTexture2D
@@ -37,7 +38,8 @@ func wound(from: Vector3) -> void:
 	_wounds.append({ from = from, left = 1.4 })
 	_red = 1.0
 
-func mark(kill: bool) -> void:
+func mark(kill: bool, stopped := false) -> void:
+	_marker_stopped = stopped
 	_marker = 0.35 if kill else 0.16
 	_marker_kill = kill
 
@@ -79,7 +81,7 @@ func _draw() -> void:
 	if not game.running:
 		return
 	var p: Player = game.player
-	var hurt := 1.0 - p.health / Tune.PLAYER.health
+	var hurt := 1.0 - minf(p.health / 100.0, minf(p.body.hp.head / 35.0, p.body.hp.chest / 85.0))
 	var red := clampf(_red * 0.5 + maxf(0.0, hurt - 0.5) * 0.9, 0.0, 0.85)
 	if red > 0.01:
 		draw_texture_rect(_vignette, Rect2(Vector2.ZERO, area), false, Color(0.45, 0.04, 0.02, red))
@@ -93,19 +95,23 @@ func _draw() -> void:
 		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 			draw_line(mid + d * gap, mid + d * (gap + 7), Color(INK, 0.6 * open), 2.0)
 	if _marker > 0.0:
-		var c := BAD if _marker_kill else INK
+		var c := BAD if _marker_kill else (Color(0.45, 0.66, 0.85) if _marker_stopped else INK)
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			draw_line(mid + d * 7, mid + d * 14, c, 2.0)
 	for hit in _wounds:
 		var to: Vector3 = hit.from - p.global_position
 		var a := -(atan2(-to.x, -to.z) - p.yaw) - PI / 2
 		draw_arc(mid, 120, a - 0.28, a + 0.28, 14, Color(0.8, 0.16, 0.1, minf(1.0, hit.left)), 6.0)
-	# Bottom left: you
-	var low := Vector2(30, area.y - 40)
-	_bar(low, 230, 12, p.health / Tune.PLAYER.health, BAD if p.health < 35 else Color(0.66, 0.63, 0.54))
-	_text(low + Vector2(0, -8), "Health %d" % ceili(p.health), 17)
-	_bar(low + Vector2(0, 18), 230, 4, p.stamina / Tune.PLAYER.stamina, Color(0.45, 0.55, 0.42))
-	_text(low + Vector2(250, 12), "Medkits %d  [Q]" % p.medkits, 17, INK if p.medkits > 0 else DIM)
+	# Bottom left: you, part by part
+	_figure(Vector2(34, area.y - 176), p.body)
+	var low := Vector2(140, area.y - 40)
+	_text(low + Vector2(0, -78), "Health %d" % ceili(p.health), 20, BAD if p.health < 40.0 else INK)
+	if p.body.bleeding > 0:
+		_text(low + Vector2(120, -78), "Bleeding, press X", 18, Color(BAD.lightened(0.25), 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008)))
+	_gear(low + Vector2(0, -54), Body.HELMETS, p.body.helmet, p.body.helmet_left)
+	_gear(low + Vector2(0, -32), Body.ARMORS, p.body.armor, p.body.armor_left)
+	_text(low + Vector2(0, -8), "[X] Bandages %d    [Q] Medkits %d" % [p.bandages, p.medkits], 16, INK if p.bandages + p.medkits > 0 else DIM)
+	_bar(low + Vector2(0, 6), 230, 4, p.stamina / Tune.PLAYER.stamina, Color(0.45, 0.55, 0.42))
 	# Bottom right: the gun
 	var right := Vector2(area.x - 30, area.y - 30)
 	_text(right + Vector2(0, -26), "%d / %d" % [p.mag, p.spare], 34, BAD if p.mag <= 6 else INK, 2)
@@ -113,7 +119,7 @@ func _draw() -> void:
 	if p.reloading > 0.0:
 		_text(mid + Vector2(0, 90), "Reloading", 17, DIM, 1)
 	if p.healing > 0.0:
-		_text(mid + Vector2(0, 90), "Using a medkit", 17, INK, 1)
+		_text(mid + Vector2(0, 90), "Using a %s" % p.using, 17, INK, 1)
 		_bar(mid + Vector2(-80, 100), 160, 5, 1.0 - p.healing / Tune.PLAYER.heal_time, GOOD)
 	# Top: compass with the way out
 	var wide := 420.0
@@ -143,3 +149,21 @@ func _draw() -> void:
 		_text(mid + Vector2(0, 150), "Hold E to search", 18, INK, 1)
 		if game.near_body.searched > 0.0:
 			_bar(mid + Vector2(-80, 162), 160, 5, game.near_body.searched / 1.2, INK)
+
+func _gear(at: Vector2, table: Dictionary, id: String, left: float) -> void:
+	if id == "":
+		return
+	var share: float = left / table[id].points
+	_text(at, "%s (class %d)" % [table[id].name, table[id].grade], 15, INK if share > 0.0 else DIM)
+	_bar(at + Vector2(180, -8), 50, 6, share, Color(0.45, 0.62, 0.78))
+
+func _figure(at: Vector2, body: Body) -> void:
+	for piece: Array in [["head", 30, 0, 24, 24], ["chest", 22, 27, 40, 36], ["stomach", 24, 66, 36, 24],
+			["arm_l", 6, 28, 13, 58], ["arm_r", 65, 28, 13, 58], ["leg_l", 23, 93, 17, 56], ["leg_r", 44, 93, 17, 56]]:
+		var share: float = body.hp[piece[0]] / Body.PARTS[piece[0]].hp
+		var c := Color(0.06, 0.05, 0.05, 0.85) if share <= 0.0 else BAD.lerp(Color(0.72, 0.72, 0.64), share)
+		var r := Rect2(at + Vector2(piece[1], piece[2]), Vector2(piece[3], piece[4]))
+		draw_rect(r.grow(1.5), Color(0, 0, 0, 0.6))
+		draw_rect(r, Color(c, 0.85))
+		if share <= 0.0:
+			draw_line(r.position, r.end, BAD, 2.0)

@@ -153,7 +153,7 @@ func _tumble(dt: float) -> void:
 			if node.global_position.y <= 0.1:
 				node.global_position.y = 0.1
 				if t.speed.y < -1.4:
-					sfx.at("hit_metal", node.global_position, -20.0, 2.0)
+					sfx.at("clatter", node.global_position, -10.0, 2.0)
 					t.speed = Vector3(t.speed.x * 0.4, -t.speed.y * 0.18, t.speed.z * 0.4)
 				else:
 					t.speed = Vector3.ZERO
@@ -165,6 +165,33 @@ func _tumble(dt: float) -> void:
 			z = z.normalized() if z.length() > 0.05 else Vector3.BACK
 			node.global_basis = b.orthonormalized().slerp(Basis(x, z.cross(x), z), minf(1.0, dt * 12.0))
 			node.global_position.y = lerpf(node.global_position.y, 0.085, minf(1.0, dt * 10.0))
+
+## Draws one of everything out of the way, because the first time a graphics card
+## meets a new effect it stalls, and that should not be mid-fight.
+func warm(at: Vector3) -> void:
+	for light in _flashes:
+		light.global_position = at + Vector3(randf_range(-1, 1), 0.5, randf_range(-1, 1))
+		light.light_energy = 3.0
+	_bit(at, Vector3.ZERO, Vector3.ONE * 0.01, Color.GRAY, 0.4)
+	puff(at, Vector3.ZERO, 0.02, 0.02, Color(1, 1, 1, 0.1), 0.4)
+	tracer(at, at + Vector3(4, 0, 0), Color(0.01, 0.01, 0.01, 0.1))
+	_hole_mesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at))
+	var spark := MeshInstance3D.new()
+	spark.mesh = QuadMesh.new()
+	spark.scale = Vector3.ONE * 0.01
+	spark.material_override = Looks.glow(Color(0.1, 0.1, 0.1, 0.1), true)
+	add_child(spark)
+	spark.global_position = at
+	get_tree().create_timer(0.4).timeout.connect(spark.queue_free)
+
+func drip(at: Vector3) -> void:
+	_bit(at, Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), Vector3.ONE * 0.025, Color(0.24, 0.035, 0.03), 4.0)
+
+## A round caught by armor: dust and fibres, no blood.
+func caught(at: Vector3, along: Vector3) -> void:
+	for i in 7:
+		_bit(at, (along + Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)) * 0.8) * randf_range(1.0, 3.0), Vector3.ONE * randf_range(0.01, 0.025), Color(0.55, 0.52, 0.45), randf_range(0.2, 0.5))
+	puff(at, along * 1.0, 0.1, 0.5, Color(0.7, 0.68, 0.62, 0.55), 0.4)
 
 func smoke_from(at: Vector3) -> void:
 	_smoke_at = at

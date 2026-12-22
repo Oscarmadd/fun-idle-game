@@ -79,7 +79,7 @@ func _play(dt: float) -> void:
 				error = Vector2(randf_range(-0.05, 0.05), randf_range(-0.03, 0.03))
 	if target != null:
 		seen += dt
-		var to := target.global_position + Vector3.UP * lerpf(1.25, 0.8, target._low) - p.eye()
+		var to := target.global_position + Vector3.UP * lerpf(1.32, 0.85, target._low) - p.eye()
 		error = error.lerp(Vector2.from_angle(randf() * TAU) * 0.006, dt * 3.0)
 		var want := Vector2(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length())) + error
 		p.yaw = lerp_angle(p.yaw, want.x, minf(1.0, dt * 9.0))
@@ -88,8 +88,10 @@ func _play(dt: float) -> void:
 		bot.fire = seen > 0.45 and fmod(seen, 0.9) < 0.5 and absf(angle_difference(p.yaw, want.x)) < 0.05
 		bot.move = Vector2(sin(main.clock * 1.6), 0) * 0.7
 	else:
-		if p.health < 55.0:
-			p.heal()
+		if p.health < 60.0 or p.body.hp.chest < 40.0:
+			p.heal("medkit")
+		if p.body.bleeding > 0:
+			p.heal("bandage")
 		if p.mag < 12:
 			p.reload()
 		if main.near_body != null:

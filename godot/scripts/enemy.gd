@@ -12,7 +12,7 @@ var game: Node
 var kind := "scavenger"
 var info: Dictionary
 var state := PATROL
-var hp := 80.0
+var body := Body.new()
 var route: Array = []
 ## Rises while they can see you. At 1 they are sure.
 var notice := 0.0
@@ -40,6 +40,7 @@ var _duck := false
 var _speed := 0.0
 var _facing := 0.0
 var _hurt := 0.0
+var _drip := 0.0
 
 var _hips := Node3D.new()
 var _torso: Node3D
@@ -56,8 +57,8 @@ var _pitch := 0.0
 var _kick := 0.0
 ## Knocked back by a hit, springing upright again.
 var _jolt := Vector3.ZERO
-var _body: Ragdoll
-var _body_from := PackedVector3Array()
+var _doll: Ragdoll
+var _doll_from := PackedVector3Array()
 var _mag_part: Node3D
 ## Where they are drawn: smoothed between physics steps.
 var _at := Vector3.ZERO
@@ -67,7 +68,7 @@ func setup(from: Node, post: Dictionary) -> void:
 	game = from
 	kind = post.kind
 	info = Tune.ENEMIES[kind]
-	hp = info.hp
+	body = Body.new(info.armor.pick_random(), info.helmet.pick_random())
 	route = post.route
 	loot = randi_range(14, 26)
 	position = route[0]
@@ -98,45 +99,44 @@ func _build() -> void:
 	var skin := Color(0.56, 0.46, 0.39)
 	var rig := Color(0.17, 0.165, 0.13)
 	add_child(_hips)
-	_torso = Models.part("torso%d" % look, func(b: Blocks) -> void:
+	var plain := look != 3
+	_torso = Models.part("torso%d%s" % [look, body.armor], func(b: Blocks) -> void:
 		b.box(Vector3(0, -0.02, 0), Vector3(0.33, 0.18, 0.21), trousers)
 		b.box(Vector3(0, 0.08, 0), Vector3(0.35, 0.06, 0.23), rig * 0.8)
 		b.box(Vector3(0, 0.2, 0), Vector3(0.36, 0.2, 0.22), coat)
 		b.box(Vector3(0, 0.39, 0), Vector3(0.42, 0.22, 0.25), coat * 1.06)
 		b.box(Vector3(0, 0.52, 0.01), Vector3(0.24, 0.08, 0.17), coat * 0.9)
-		if tough:
-			b.box(Vector3(0, 0.33, -0.005), Vector3(0.37, 0.32, 0.31), rig)
-			for i in 3:
-				b.box(Vector3(-0.11 + i * 0.11, 0.24, -0.175), Vector3(0.085, 0.14, 0.05), rig * 1.35)
-			b.box(Vector3(0, 0.36, 0.2), Vector3(0.27, 0.34, 0.12), coat * 0.75)
-			b.box(Vector3(0.19, 0.44, 0.1), Vector3(0.05, 0.13, 0.06), Color(0.08, 0.08, 0.08))
-		else:
-			b.box(Vector3(0.0, 0.3, -0.125), Vector3(0.03, 0.4, 0.012), coat * 0.6)
-			b.box(Vector3(0.08, 0.31, 0), Vector3(0.05, 0.42, 0.262), rig * 1.2, "", Basis(Vector3.BACK, 0.5))
+		_armor(b, body.armor)
+		if plain:
+			if body.armor == "":
+				b.box(Vector3(0.0, 0.3, -0.125), Vector3(0.03, 0.4, 0.012), coat * 0.6)
+				b.box(Vector3(0.08, 0.31, 0), Vector3(0.05, 0.42, 0.262), rig * 1.2, "", Basis(Vector3.BACK, 0.5))
 			b.box(Vector3(-0.17, 0.06, 0.03), Vector3(0.12, 0.17, 0.2), rig * 1.3)
 			if look == 0:
-				b.box(Vector3(0, 0.34, 0.19), Vector3(0.3, 0.38, 0.16), Color(0.3, 0.2, 0.15)))
+				b.box(Vector3(0, 0.34, 0.21), Vector3(0.3, 0.38, 0.16), Color(0.3, 0.2, 0.15))
+		else:
+			b.box(Vector3(0, 0.36, 0.23), Vector3(0.27, 0.34, 0.12), coat * 0.75))
 	_hips.add_child(_torso)
-	_head = Models.part("head%d" % look, func(b: Blocks) -> void:
+	_head = Models.part("head%d%s" % [look, body.helmet], func(b: Blocks) -> void:
 		b.box(Vector3(0, -0.02, 0.01), Vector3(0.1, 0.1, 0.11), skin * 0.85)
 		b.box(Vector3(0, 0.12, 0), Vector3(0.165, 0.21, 0.195), skin)
 		b.box(Vector3(0, 0.1, -0.105), Vector3(0.03, 0.05, 0.03), skin * 0.95)
 		b.box(Vector3(0, 0.145, -0.098), Vector3(0.13, 0.025, 0.01), Color(0.07, 0.06, 0.05))
-		if tough:
+		if look == 3:
 			b.box(Vector3(0, 0.06, -0.01), Vector3(0.18, 0.1, 0.205), Color(0.13, 0.14, 0.12))
-			b.box(Vector3(0, 0.215, 0.005), Vector3(0.215, 0.1, 0.25), coat * 0.9)
-			b.box(Vector3(0, 0.275, 0.005), Vector3(0.17, 0.04, 0.2), coat * 0.95)
-			b.box(Vector3(0, 0.14, 0.07), Vector3(0.21, 0.12, 0.12), coat * 0.85)
-		elif look == 0:
-			b.box(Vector3(0, 0.225, 0.005), Vector3(0.185, 0.09, 0.215), Color(0.17, 0.13, 0.12))
-			b.box(Vector3(0, 0.19, 0), Vector3(0.195, 0.04, 0.225), Color(0.21, 0.165, 0.15))
 		elif look == 1:
 			b.box(Vector3(0, 0.12, 0.015), Vector3(0.19, 0.24, 0.19), Color(0.13, 0.14, 0.15))
 			b.box(Vector3(0, 0.145, -0.09), Vector3(0.14, 0.05, 0.03), skin * 0.9)
-		else:
+		elif look == 2:
+			b.box(Vector3(0, 0.05, -0.02), Vector3(0.175, 0.08, 0.17), Color(0.2, 0.14, 0.1))
+		if body.helmet != "":
+			_helmet(b, body.helmet)
+		elif look == 0:
+			b.box(Vector3(0, 0.225, 0.005), Vector3(0.185, 0.09, 0.215), Color(0.17, 0.13, 0.12))
+			b.box(Vector3(0, 0.19, 0), Vector3(0.195, 0.04, 0.225), Color(0.21, 0.165, 0.15))
+		elif look == 2:
 			b.box(Vector3(0, 0.23, 0.0), Vector3(0.18, 0.06, 0.21), Color(0.23, 0.24, 0.17))
-			b.box(Vector3(0, 0.21, -0.14), Vector3(0.15, 0.018, 0.09), Color(0.2, 0.21, 0.15))
-			b.box(Vector3(0, 0.05, -0.02), Vector3(0.175, 0.08, 0.17), Color(0.2, 0.14, 0.1)))
+			b.box(Vector3(0, 0.21, -0.14), Vector3(0.15, 0.018, 0.09), Color(0.2, 0.21, 0.15)))
 	_head.position = Vector3(0, 0.6, 0)
 	_torso.add_child(_head)
 	_gun = Models.carbine(tough)
@@ -174,12 +174,52 @@ func _build() -> void:
 		_limbs.append(Models.limb("fore%d" % look, ARM, 0.095, coat * 0.95, hand))
 	for limb in _limbs:
 		add_child(limb)
-	_hitbox(_head, "head", Vector3(0.21, 0.29, 0.24), Vector3(0, 0.14, 0))
-	_hitbox(_torso, "body", Vector3(0.46, 0.64, 0.34), Vector3(0, 0.24, 0))
-	for i: int in [0, 1, 2, 3]:
-		_hitbox(_limbs[i], "legs", Vector3(0.18, 0.5, 0.2), Vector3(0, -0.23, 0))
-	for i: int in [4, 6]:
-		_hitbox(_limbs[i], "legs", Vector3(0.14, 0.32, 0.14), Vector3(0, -0.16, 0))
+	_hitbox(_head, "head", Vector3(0.2, 0.27, 0.24), Vector3(0, 0.15, 0))
+	_hitbox(_torso, "chest", Vector3(0.42, 0.29, 0.3), Vector3(0, 0.415, 0))
+	_hitbox(_torso, "stomach", Vector3(0.38, 0.35, 0.28), Vector3(0, 0.09, 0))
+	for side in 2:
+		var end := "_l" if side == 0 else "_r"
+		for i in 2:
+			_hitbox(_limbs[side * 2 + i], "leg" + end, Vector3(0.17, 0.48, 0.19), Vector3(0, -0.23, 0))
+			_hitbox(_limbs[4 + side * 2 + i], "arm" + end, Vector3(0.12, 0.33, 0.12), Vector3(0, -0.16, 0))
+
+## Each class of armor has its own shape and color, so you can tell what you are up against.
+static func _armor(b: Blocks, id: String) -> void:
+	match id:
+		"vest2":
+			var c := Color(0.13, 0.15, 0.2)
+			b.box(Vector3(0, 0.32, 0), Vector3(0.385, 0.38, 0.275), c)
+			for s: float in [-1.0, 1.0]:
+				b.box(Vector3(s * 0.13, 0.5, 0), Vector3(0.08, 0.04, 0.27), c * 1.15)
+			b.box(Vector3(0, 0.22, 0), Vector3(0.395, 0.04, 0.285), c * 1.3)
+		"plate3":
+			var c := Color(0.42, 0.35, 0.23)
+			b.box(Vector3(0, 0.34, 0), Vector3(0.38, 0.31, 0.32), c)
+			b.box(Vector3(0, 0.36, -0.165), Vector3(0.28, 0.27, 0.04), c * 1.12)
+			for s: float in [-1.0, 1.0]:
+				b.box(Vector3(s * 0.12, 0.51, 0), Vector3(0.07, 0.05, 0.3), c * 0.8)
+			for i in 3:
+				b.box(Vector3(-0.11 + i * 0.11, 0.19, -0.185), Vector3(0.09, 0.14, 0.06), c * 0.8)
+			b.box(Vector3(0.2, 0.44, 0.1), Vector3(0.05, 0.13, 0.06), Color(0.08, 0.08, 0.08))
+		"heavy4":
+			var c := Color(0.2, 0.215, 0.2)
+			b.box(Vector3(0, 0.3, 0), Vector3(0.42, 0.42, 0.36), c)
+			b.box(Vector3(0, 0.36, -0.19), Vector3(0.32, 0.28, 0.04), c * 1.35)
+			b.box(Vector3(0, 0.08, -0.12), Vector3(0.24, 0.2, 0.1), c * 0.85)
+			b.box(Vector3(0, 0.555, 0.02), Vector3(0.27, 0.09, 0.26), c * 1.15)
+			for s: float in [-1.0, 1.0]:
+				b.box(Vector3(s * 0.255, 0.45, 0), Vector3(0.13, 0.16, 0.22), c * 1.2)
+
+static func _helmet(b: Blocks, id: String) -> void:
+	var c: Color = { cap2 = Color(0.16, 0.18, 0.22), helm3 = Color(0.4, 0.34, 0.23), helm4 = Color(0.2, 0.215, 0.2) }[id]
+	b.box(Vector3(0, 0.215, 0.005), Vector3(0.215, 0.1, 0.25), c)
+	b.box(Vector3(0, 0.275, 0.005), Vector3(0.17, 0.04, 0.2), c * 1.08)
+	if id != "cap2":
+		b.box(Vector3(0, 0.14, 0.07), Vector3(0.225, 0.13, 0.13), c * 0.95)
+		b.box(Vector3(0, 0.24, -0.128), Vector3(0.06, 0.05, 0.03), Color(0.08, 0.08, 0.08))
+	if id == "helm4":
+		b.box(Vector3(0, 0.12, -0.13), Vector3(0.2, 0.13, 0.02), Color(0.1, 0.13, 0.15))
+		b.box(Vector3(0, 0.05, -0.12), Vector3(0.19, 0.05, 0.05), c * 0.8)
 
 func _hitbox(on: Node3D, part: String, size: Vector3, at: Vector3) -> void:
 	var area := Area3D.new()
@@ -196,6 +236,13 @@ func _hitbox(on: Node3D, part: String, size: Vector3, at: Vector3) -> void:
 	area.position = at
 	on.add_child(area)
 	_boxes.append(area)
+
+func arm_boxes() -> Array[RID]:
+	var out: Array[RID] = []
+	for a in _boxes:
+		if a.get_meta("part").begins_with("arm"):
+			out.append(a.get_rid())
+	return out
 
 func eyes() -> Vector3:
 	return global_position + Vector3.UP * lerpf(1.62, 1.08, _low)
@@ -261,27 +308,31 @@ func hear(where: Vector3, sure: bool) -> void:
 func _turn_to(where: Vector3) -> void:
 	_facing = atan2(-(where.x - global_position.x), -(where.z - global_position.z))
 
-func hit(part: String, damage: float, along: Vector3) -> bool:
+## Takes a round and returns what it did.
+func hit(part: String, damage: float, pen: float, along: Vector3) -> Dictionary:
 	if state == DEAD:
-		return false
-	hp -= damage * (Tune.HEAD if part == "head" else (Tune.LEGS if part == "legs" else 1.0))
-	_hurt = 1.0
+		return { dealt = 0.0, stopped = false, broke = "", dead = false }
+	var out := body.hit(part, damage, pen)
+	_hurt = 0.5 if out.stopped else 1.0
 	_settled = 0.0
 	var push := along * global_basis
-	var hard := 0.5 if part == "body" else 0.35
+	var hard := (0.5 if part in ["chest", "stomach", "head"] else 0.35) * (0.6 if out.stopped else 1.0)
 	_jolt += Vector3(push.z * hard, randf_range(-0.35, 0.35), -push.x * hard)
-	if hp <= 0.0:
+	if part == "head":
+		# Rung like a bell, even through a helmet.
+		_react = maxf(_react, 0.8)
+	if out.dead:
 		_die(along, part)
-		return true
+		return out
 	notice = 1.0
 	_last_seen = game.player.global_position
 	_since_seen = 0.0
 	if state != FIGHT:
 		state = FIGHT
-		_react = info.react * 0.7
+		_react = maxf(_react, info.react * 0.7)
 		game.call_help(self, _last_seen)
 	_plan = minf(_plan, 0.15)
-	return false
+	return out
 
 func _die(along: Vector3, part: String) -> void:
 	state = DEAD
@@ -300,23 +351,23 @@ func _die(along: Vector3, part: String) -> void:
 		points[Ragdoll.ELBOW_L + side] = _limbs[5 + side * 2].global_position
 		points[Ragdoll.HAND_L + side] = _limbs[5 + side * 2].global_transform * Vector3(0, -ARM, 0)
 	points[Ragdoll.HEAD] = _head.global_transform * Vector3(0, 0.12, 0)
-	_body = Ragdoll.new(points, velocity, 1.0 if part == "head" else randf_range(0.0, 0.5))
-	_body_from = points
+	_doll = Ragdoll.new(points, velocity, 1.0 if part == "head" else randf_range(0.0, 0.5))
+	_doll_from = points
 	var flat := Vector3(along.x, along.y * 0.3, along.z).normalized()
 	var spin := randf_range(-1.0, 1.0)
 	if part == "head":
-		_body.push(Ragdoll.HEAD, flat * 4.4)
-		_body.push(Ragdoll.SHOULDER_L, flat * 2.0)
-		_body.push(Ragdoll.SHOULDER_R, flat * 1.6)
-	elif part == "legs":
-		_body.push(Ragdoll.KNEE_L, flat * 3.0)
-		_body.push(Ragdoll.KNEE_R, flat * 3.0)
+		_doll.push(Ragdoll.HEAD, flat * 4.4)
+		_doll.push(Ragdoll.SHOULDER_L, flat * 2.0)
+		_doll.push(Ragdoll.SHOULDER_R, flat * 1.6)
+	elif part.begins_with("leg"):
+		_doll.push(Ragdoll.KNEE_L, flat * 3.0)
+		_doll.push(Ragdoll.KNEE_R, flat * 3.0)
 	else:
-		_body.push(Ragdoll.SHOULDER_L, flat * (3.2 + spin))
-		_body.push(Ragdoll.SHOULDER_R, flat * (3.2 - spin))
-		_body.push(Ragdoll.HEAD, flat * 2.6)
-		_body.push(Ragdoll.HIP_L, flat * 0.8)
-		_body.push(Ragdoll.HIP_R, flat * 0.8)
+		_doll.push(Ragdoll.SHOULDER_L, flat * (3.2 + spin))
+		_doll.push(Ragdoll.SHOULDER_R, flat * (3.2 - spin))
+		_doll.push(Ragdoll.HEAD, flat * 2.6)
+		_doll.push(Ragdoll.HIP_L, flat * 0.8)
+		_doll.push(Ragdoll.HIP_R, flat * 0.8)
 	_mag_part.visible = true
 	_mag_part.position = Vector3.ZERO
 	game.fx.drop(_gun, velocity + flat * 0.8 + Vector3(randf_range(-0.6, 0.6), 0.7, randf_range(-0.6, 0.6)))
@@ -450,7 +501,8 @@ func _follow(dt: float) -> bool:
 			if gap.length() < 0.9 and gap.length() > 0.01:
 				way += gap.normalized() * 0.6
 	_facing = lerp_angle(_facing, atan2(-to.x, -to.z), minf(1.0, dt * 8.0))
-	velocity = way.normalized() * _speed
+	# Bad legs, or heavy armor
+	velocity = way.normalized() * _speed * [1.0, 0.6, 0.35][body.lost("leg")] * (Body.ARMORS[body.armor].slow if body.armor != "" else 1.0)
 	return false
 
 func _shoot() -> void:
@@ -471,7 +523,7 @@ func _shoot() -> void:
 	_flash.rotation.z = randf() * TAU
 	# They start wide, then settle, and moving targets are harder.
 	var p: Player = game.player
-	var spread: float = info.spread + 2.8 * exp(-_settled * 1.3) + p.velocity.length() * 0.22 + _hurt * 1.5 + (1.2 if _speed > 0.0 else 0.0)
+	var spread: float = info.spread + 2.8 * exp(-_settled * 1.3) + p.velocity.length() * 0.22 + _hurt * 1.5 + (1.2 if _speed > 0.0 else 0.0) + 1.5 * body.lost("arm")
 	var from := eyes() + Vector3.DOWN * 0.12
 	var goal := p.chest() if _clear(from, p.chest()) else p.eye()
 	var along := (goal - from).normalized()
@@ -486,14 +538,23 @@ var _flash_time := 0.0
 
 func _physics_process(dt: float) -> void:
 	if state == DEAD:
-		if not _body.done:
-			_body_from = _body.points.duplicate()
-			_body.step(_space)
+		if not _doll.done:
+			_doll_from = _doll.points.duplicate()
+			_doll.step(_space)
 			# Keep the searchable spot under the body.
-			global_position = Vector3(_body.points[0].x, 0, _body.points[0].z)
+			global_position = Vector3(_doll.points[0].x, 0, _doll.points[0].z)
 		return
 	_was = global_position
 	_hurt = maxf(0.0, _hurt - dt * 1.6)
+	if body.bleeding > 0 and game.running:
+		body.bleed(dt)
+		_drip -= dt * body.bleeding
+		if _drip < 0.0:
+			_drip = randf_range(0.5, 1.0)
+			game.fx.drip(global_position + Vector3(randf_range(-0.1, 0.1), 0.8, randf_range(-0.1, 0.1)))
+		if body.dead():
+			_die(velocity * 0.1 + Vector3.DOWN * 0.1, "stomach")
+			return
 	velocity = Vector3.ZERO
 	if game.running:
 		_notice(dt)
@@ -510,7 +571,7 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	var part_way := Engine.get_physics_interpolation_fraction()
 	if state == DEAD:
-		if not _body.done:
+		if not _doll.done:
 			_flop(part_way)
 		return
 	_at = _was.lerp(global_position, part_way)
@@ -544,7 +605,7 @@ func _pose() -> void:
 	var breath := sin(Time.get_ticks_msec() * 0.0017 + get_index()) * 0.006
 	var hip := lerpf(0.93, 0.56, _low) - 0.02 * going + bounce - _jolt.length() * 0.09
 	var b := global_basis
-	var lean := Basis.from_euler(Vector3(-0.1 - 0.18 * _low - 0.12 * fast, 0.3 * _raise, sin(_stride) * 0.03 * going) + _jolt)
+	var lean := Basis.from_euler(Vector3(-0.1 - 0.18 * _low - 0.12 * fast, 0.3 * _raise, sin(_stride) * (0.03 + 0.12 * body.lost("leg")) * going) + _jolt)
 	_hips.global_transform = Transform3D(b * lean, _at + Vector3.UP * hip)
 	_head.rotation = Vector3(_pitch * 0.6 + 0.1 * _low, -0.3 * _raise, 0) - _jolt * 0.7
 	# The gun: across the chest, or up at the shoulder.
@@ -582,8 +643,8 @@ func _pose() -> void:
 ## Draws the falling body from its points.
 func _flop(part_way: float) -> void:
 	var p := PackedVector3Array()
-	for i in _body.points.size():
-		p.append(_body_from[i].lerp(_body.points[i], part_way))
+	for i in _doll.points.size():
+		p.append(_doll_from[i].lerp(_doll.points[i], part_way))
 	var hips := (p[Ragdoll.HIP_L] + p[Ragdoll.HIP_R]) * 0.5
 	var neck := (p[Ragdoll.SHOULDER_L] + p[Ragdoll.SHOULDER_R]) * 0.5
 	var y := (neck - hips).normalized()

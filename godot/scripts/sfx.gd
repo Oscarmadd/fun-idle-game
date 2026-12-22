@@ -2,8 +2,8 @@ class_name Sfx
 extends Node3D
 ## Plays sounds from a small pool of players, so nothing is created mid-fight.
 
-const NAMES := ["shot0", "shot1", "shot2", "shot_far", "dry", "mag_out", "mag_in", "bolt", "case", "step_dirt0", "step_dirt1", "step_dirt2",
-	"step_hard0", "step_hard1", "step_hard2", "hit_dirt", "hit_concrete", "hit_wood", "hit_metal", "hit_body", "hurt", "whiz",
+const NAMES := ["shot0", "shot1", "shot2", "shot_far", "dry", "mag_out", "mag_in", "bolt_pull", "bolt_home", "handle", "case", "step_dirt0", "step_dirt1", "step_dirt2",
+	"step_hard0", "step_hard1", "step_hard2", "hit_dirt", "hit_concrete", "hit_wood", "hit_metal", "hit_body", "armor", "clatter", "hurt", "whiz",
 	"fall", "heal", "search", "tick", "win", "lose"]
 
 var _streams := {}

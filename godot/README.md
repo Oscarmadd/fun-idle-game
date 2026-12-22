@@ -20,6 +20,7 @@ The controls are on the start screen. Each finished run adds a line to `perf_log
 | `scripts/world.gd` | The map, and how enemies find their way and their cover |
 | `scripts/player.gd` | Moving, the gun and the hands |
 | `scripts/enemy.gd` | What enemies notice, decide and look like |
+| `scripts/body.gd` | Body parts, armor, helmets and bleeding, for everyone |
 | `scripts/ragdoll.gd` | How bodies fall |
 | `scripts/blocks.gd`, `models.gd`, `looks.gd` | Shapes, guns and paint, all made in code |
 | `scripts/fx.gd`, `sfx.gd` | Sparks, smoke, tracers and sound |

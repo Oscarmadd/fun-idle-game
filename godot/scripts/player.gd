@@ -13,9 +13,13 @@ const AIM := Vector3(0.0, -0.112, -0.27)
 
 var game: Node
 var active := false
-var health := 100.0
+var body := Body.new()
+var health: float:
+	get:
+		return body.health()
 var stamina := 9.0
-var medkits := 2
+var medkits := 1
+var bandages := 3
 var mag := 30
 var spare := 90
 var yaw := 0.0
@@ -24,6 +28,8 @@ var aim := 0.0
 var crouched := false
 var running := false
 var healing := 0.0
+## What is being used: "medkit" or "bandage".
+var using := ""
 var reloading := 0.0
 var shots := 0
 var hits := 0
@@ -163,9 +169,10 @@ func reset(at: Vector3, turn: float) -> void:
 	velocity = Vector3.ZERO
 	yaw = turn
 	pitch = 0.0
-	health = Tune.PLAYER.health
+	body = Body.new(Tune.PLAYER.armor, Tune.PLAYER.helmet)
 	stamina = Tune.PLAYER.stamina
 	medkits = Tune.PLAYER.medkits
+	bandages = Tune.PLAYER.bandages
 	mag = Tune.GUN.mag
 	spare = Tune.GUN.spare
 	aim = 0.0
@@ -207,7 +214,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("reload"):
 		reload()
 	elif event.is_action_pressed("medkit"):
-		heal()
+		heal("medkit")
+	elif event.is_action_pressed("bandage"):
+		heal("bandage")
 	elif event.is_action_pressed("crouch"):
 		_toggle_crouch()
 
@@ -224,13 +233,17 @@ func reload() -> void:
 		_reload_full = Tune.GUN.reload_empty if _empty else Tune.GUN.reload
 		reloading = _reload_full
 		_reload_step = 0
+		game.sfx.near("handle", -13.0)
 
-func heal() -> void:
-	if healing <= 0.0 and reloading <= 0.0 and medkits > 0 and health < Tune.PLAYER.health:
-		healing = Tune.PLAYER.heal_time
-		for turn in _wraps:
-			turn.visible = false
-		game.sfx.near("heal", -4.0)
+func heal(with: String) -> void:
+	var left := medkits if with == "medkit" else bandages
+	if healing > 0.0 or reloading > 0.0 or left <= 0 or (body.bleeding == 0 and health > 99.0):
+		return
+	using = with
+	healing = Tune.PLAYER.heal_time
+	for turn in _wraps:
+		turn.visible = false
+	game.sfx.near("heal", -4.0)
 
 func _physics_process(dt: float) -> void:
 	_was = global_position
@@ -244,7 +257,7 @@ func _physics_process(dt: float) -> void:
 	var want_run := _held("run") and move.y < -0.3 and healing <= 0.0 and not _held("aim")
 	if want_run and crouched:
 		_toggle_crouch()
-	running = want_run and not crouched and not _winded and is_on_floor()
+	running = want_run and not crouched and not _winded and is_on_floor() and body.lost("leg") == 0
 	if running:
 		stamina -= dt
 		if stamina <= 0.0:
@@ -257,6 +270,9 @@ func _physics_process(dt: float) -> void:
 	speed *= lerpf(1.0, Tune.PLAYER.aiming, aim)
 	if healing > 0.0:
 		speed *= 0.5
+	speed *= [1.0, 0.65, 0.45][body.lost("leg")]
+	if body.armor != "":
+		speed *= Body.ARMORS[body.armor].slow
 	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0, move.y) * speed
 	var grip := 11.0 if is_on_floor() else 1.6
 	velocity.x = lerpf(velocity.x, wish.x, minf(1.0, grip * dt))
@@ -297,15 +313,24 @@ func _process(dt: float) -> void:
 		if game.dying > 0.0:
 			_collapse(dt)
 		return
+	if body.bleeding > 0:
+		body.bleed(dt)
+		if body.dead():
+			_fall_over("")
+			return
 	_cool -= dt
 	_bloom = maxf(0.0, _bloom - dt * 5.0)
 	var wants_aim := _held("aim") and reloading <= 0.0 and healing <= 0.0 and not running
-	aim = move_toward(aim, 1.0 if wants_aim else 0.0, dt / Tune.GUN.aim_time)
+	aim = move_toward(aim, 1.0 if wants_aim else 0.0, dt / (Tune.GUN.aim_time * (1.0 + body.lost("arm") * 0.8)))
 	if healing > 0.0:
 		healing -= dt
 		if healing <= 0.0:
-			medkits -= 1
-			health = minf(Tune.PLAYER.health, health + Tune.PLAYER.heal)
+			if using == "medkit":
+				medkits -= 1
+				body.mend(Tune.PLAYER.heal)
+			else:
+				bandages -= 1
+				body.mend(Tune.PLAYER.bandage)
 	if reloading > 0.0:
 		_reload_tick(dt)
 	elif _held("fire") and not running and healing <= 0.0 and not searching:
@@ -325,7 +350,7 @@ var _dry := false
 var _tilt := 0.0
 
 func _reload_tick(dt: float) -> void:
-	reloading -= dt
+	reloading -= dt * (1.0 - 0.25 * body.lost("arm"))
 	var t: float = _reload_full - reloading
 	if _reload_step == 0 and t > 0.42:
 		_reload_step = 1
@@ -343,14 +368,17 @@ func _reload_tick(dt: float) -> void:
 		spare -= take
 	elif _reload_step == 2 and _empty and t > 1.72:
 		_reload_step = 3
-		game.sfx.near("bolt", -9.0)
+		game.sfx.near("bolt_pull", -9.0)
+	elif _reload_step == 3 and t > 1.9:
+		_reload_step = 4
+		game.sfx.near("bolt_home", -7.0)
 
 func _shoot() -> void:
 	_cool = maxf(_cool, -0.02) + 1.0 / Tune.GUN.rate
 	mag -= 1
 	shots += 1
 	var going := Vector2(velocity.x, velocity.z).length() / Tune.PLAYER.walk
-	var spread: float = lerpf(Tune.GUN.hip_spread + _bloom, Tune.GUN.aim_spread + _bloom * 0.12, aim) + going * Tune.GUN.move_spread * lerpf(1.0, 0.25, aim)
+	var spread: float = lerpf(Tune.GUN.hip_spread + _bloom, Tune.GUN.aim_spread + _bloom * 0.12, aim) + going * Tune.GUN.move_spread * lerpf(1.0, 0.25, aim) + body.lost("arm") * lerpf(1.2, 0.5, aim)
 	var b := camera.global_basis
 	var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * deg_to_rad(spread)
 	var along := (-b.z + b.x * tan(off.x) + b.y * tan(off.y)).normalized()
@@ -374,19 +402,36 @@ func _shoot() -> void:
 	fired.emit()
 
 var _flash_time := 0.0
+var turn_shake := Vector2.ZERO
 
-func take_hit(damage: float, from: Vector3, by: String) -> void:
-	if not active or health <= 0.0:
+## Which part of you a round struck, from where it landed.
+func part_at(where: Vector3) -> String:
+	var up := (where.y - global_position.y) / (_shape.height * 0.97)
+	var across := Basis(Vector3.UP, yaw).x.dot(where - global_position)
+	if up > 0.87:
+		return "head"
+	if up < 0.48:
+		return "leg_r" if across > 0.0 else "leg_l"
+	if absf(across) > 0.21:
+		return "arm_r" if across > 0.0 else "arm_l"
+	return "chest" if up > 0.64 else "stomach"
+
+func take_hit(part: String, damage: float, pen: float, from: Vector3, by: String) -> void:
+	if not active or body.dead():
 		return
-	health -= damage
-	_shake = 1.0
+	var out := body.hit(part, damage, pen)
+	_shake = 0.6 if out.stopped else 1.0
 	_punch += Vector2(randf_range(-0.02, 0.02), 0.018)
-	game.sfx.near("hurt", -3.0)
+	game.sfx.near("armor" if out.stopped else "hurt", -3.0)
+	if out.broke != "":
+		game.hud.note("Your %s is worn out" % out.broke.to_lower())
 	hurt.emit(from)
-	if health <= 0.0:
-		health = 0.0
-		active = false
-		died.emit(by)
+	if out.dead:
+		_fall_over(by)
+
+func _fall_over(by: String) -> void:
+	active = false
+	died.emit(by)
 
 func near_miss() -> void:
 	_shake = maxf(_shake, 0.45)
@@ -405,12 +450,13 @@ func _view(dt: float) -> void:
 	var ease_aim := smoothstep(0.0, 1.0, aim)
 	var steady := 1.0 - ease_aim * 0.82
 	var bob := Vector2(sin(_stride) * 0.5, -absf(cos(_stride))) * going
+	bob *= 1.0 + 0.9 * body.lost("leg")
 	var jolt := Vector2(sin(Time.get_ticks_msec() * 0.071), cos(Time.get_ticks_msec() * 0.053)) * _shake * 0.007
 	# Drawn between physics steps, so it stays smooth above 60 FPS.
 	var lag := (_was - global_position) * (1.0 - Engine.get_physics_interpolation_fraction())
 	camera.position = Vector3(bob.x * 0.018 * steady, _head + bob.y * 0.022 * steady - _land, 0) + Basis(Vector3.UP, -yaw) * lag
 	rotation.y = yaw
-	camera.rotation = Vector3(pitch + _punch.y + jolt.y, _punch.x + jolt.x, -bob.x * 0.004 * steady + _tilt)
+	camera.rotation = Vector3(pitch + _punch.y + jolt.y + turn_shake.y, _punch.x + jolt.x + turn_shake.x, -bob.x * 0.004 * steady + _tilt)
 	camera.fov = lerpf(game.settings.fov, game.settings.fov * 0.7, ease_aim) + (3.0 if running else 0.0) * _sprint
 	# The gun: hip or aimed, carried low when running or against a wall.
 	_sprint = move_toward(_sprint, 1.0 if running else 0.0, dt * 5.0)
@@ -423,6 +469,10 @@ func _view(dt: float) -> void:
 	var breath := Time.get_ticks_msec() * 0.001
 	var at := HIP.lerp(AIM, ease_aim)
 	at += Vector3(bob.x * 0.016, bob.y * 0.014 + sin(breath * 1.6) * 0.0018, 0) * steady
+	# A bad arm can't hold it still.
+	var tremble := body.lost("arm") * 0.004
+	turn_shake = Vector2(sin(breath * 5.3), cos(breath * 6.1)) * tremble
+	at += Vector3(turn_shake.x, turn_shake.y, 0) * 0.4
 	at += Vector3(-_sway.x, _sway.y, 0) * steady + Vector3(0, 0, _kick * (0.026 - 0.008 * ease_aim)) + Vector3.DOWN * _land * 0.4
 	var turn := Vector3(_kick * 0.022 * steady + _sway.y * 1.2, _sway.x * -1.6 + _kick * _roll * 0.012, bob.x * 0.03 + _sway.x * -1.5 + _kick * _roll * 0.05) * steady
 	var s := smoothstep(0.0, 1.0, _sprint)
