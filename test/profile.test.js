@@ -451,3 +451,18 @@ test('resetting goes back to a new player but keeps the sound settings', () => {
   assert.equal(p.settings, settings);
   assert.deepEqual([settings.volume, settings.night, settings.plan], [0.2, false, []]);
 });
+
+test('nothing done on a drifter run counts towards a job', () => {
+  const p = fresh();
+  p.level = 40;
+  const kinds = ['scav', 'guard', 'deserter', 'rival', 'boss', 'vesna', 'heron', 'butcher'];
+  // Walk every vendor's list, so each job gets its turn at being the open one.
+  while (p.openJobs.length) {
+    const { kit } = p.scavSetup(1);
+    const places = p.openJobs.map((t) => t.goal.place).filter(Boolean);
+    p.finishScav({ survived: true, night: true, kit, lootValue: 0, stats: { killList: kinds.map((kind) => ({ kind, gun: 'longbow', range: 99 })), places, searched: 50, containers: 50, vaults: 9, longest: 99 } });
+    assert.deepEqual(p.tasks.progress, {});
+    p.tasks.done.push(...p.openJobs.map((t) => t.id));
+  }
+  assert.equal(p.tasks.done.length, TASKS.length);
+});

@@ -579,7 +579,6 @@ export class Profile {
     report.levels = this.addXp(report.xp / this.effects.xpGain);
     this.scavAt = now + SCAV_WAIT * this.effects.scavWait * 60e3;
     this.record.scavs += 1;
-    if (survived) this.countJob('scavrun');
     this.#lookAhead();
     this.#bringHome(items, report);
     return report;

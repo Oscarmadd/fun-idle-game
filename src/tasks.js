@@ -9,7 +9,7 @@
  *   craft:  collect finished crafts, at one `station` or anywhere
  *   vault:  locked rooms opened
  *   night:  come home from night raids
- *   scavrun: come home from drifter runs
+ * Nothing done on a drifter run counts.
  */
 export const TASKS = [
   { id: 'g1', vendor: 'gunsmith', name: 'Prove yourself', text: 'Every scavenger you drop is one less on my doorstep.', goal: { type: 'kill', kind: 'scav', count: 5 }, money: 5000, xp: 500 },
@@ -34,7 +34,7 @@ export const TASKS = [
   { id: 'm6', vendor: 'medic', name: 'Pharmacy', text: 'Mix me something strong enough to work and weak enough to survive.', goal: { type: 'bring', items: { reagent: 4, stims: 1 } }, money: 45000, xp: 3200, item: 'helm4' },
   { id: 'q5', vendor: 'quartermaster', name: 'Proper shelving', text: 'I have seen how you store things. I have not slept since.', goal: { type: 'build', room: 'storage', count: 3 }, money: 36000, xp: 2600 },
   { id: 'q6', vendor: 'quartermaster', name: 'Inventory of the dead', text: 'Nine tags. Nine letters I have to write.', goal: { type: 'bring', items: { tag: 9 } }, money: 52000, xp: 3400, item: 'fort5' },
-  { id: 'f5', vendor: 'fixer', name: 'Dirty hands', text: 'Go out dressed like nobody. Come back rich.', goal: { type: 'scavrun', count: 5 }, money: 32000, xp: 2600 },
+  { id: 'f5', vendor: 'fixer', name: 'Dirty hands', text: 'Go through other people’s things. Come back rich.', goal: { type: 'search', count: 60 }, money: 32000, xp: 2600 },
   { id: 'f6', vendor: 'fixer', name: 'Warden’s funeral', text: 'He has brothers. Send them after him.', goal: { type: 'kill', kind: 'boss', count: 3 }, money: 96000, xp: 7000, item: 'dossier' },
   { id: 'e1', vendor: 'electrician', name: 'Let there be light', text: 'You are living in the dark. It is embarrassing for both of us.', goal: { type: 'build', room: 'generator', count: 1 }, money: 5000, xp: 500 },
   { id: 'e2', vendor: 'electrician', name: 'Copper thief', text: 'Strip the walls. Nobody is using them.', goal: { type: 'bring', items: { wires: 4, fuse: 2 } }, money: 9000, xp: 800, item: 'battery' },
@@ -46,7 +46,7 @@ export const TASKS = [
   { id: 'o4', vendor: 'outfitter', name: 'Collector’s pieces', text: 'The checkpoint men wear hand-stitched plates. Bring me fewer of the men.', goal: { type: 'kill', kind: 'guard', count: 15 }, money: 41500, xp: 3000, item: 'trek' },
   { id: 'h1', vendor: 'hunter', name: 'Quiet morning', text: 'Shoot something from far enough away that it is polite.', goal: { type: 'kill', range: 15, count: 5 }, money: 9500, xp: 1000, item: 'harrow' },
   { id: 'h2', vendor: 'hunter', name: 'Winter stores', text: 'Snow is coming. It always is.', goal: { type: 'bring', items: { stew: 5, sugar: 2, fuel: 1 } }, money: 14500, xp: 1300 },
-  { id: 'h3', vendor: 'hunter', name: 'Walk with wolves', text: 'Go out among the scavengers. Learn what they are afraid of.', goal: { type: 'scavrun', count: 3 }, money: 22500, xp: 1800, item: 'scope8' },
+  { id: 'h3', vendor: 'hunter', name: 'Walk with wolves', text: 'Go out among the scavengers. Come home when they are afraid of you.', goal: { type: 'kill', kind: 'scav', count: 20 }, money: 22500, xp: 1800, item: 'scope8' },
   { id: 'h4', vendor: 'hunter', name: 'Over the ridge', text: 'Thirty-five metres. Then we can talk like equals.', goal: { type: 'kill', range: 35, count: 5 }, money: 44000, xp: 3200, item: 'trek' },
   { id: 's1', vendor: 'smuggler', name: 'Small and shiny', text: 'Two watches. I am never on time.', goal: { type: 'bring', items: { watch: 2 } }, money: 17500, xp: 1300 },
   { id: 's2', vendor: 'smuggler', name: 'Unmarked cargo', text: 'The warehouse has a crate with my handwriting on it.', goal: { type: 'visit', place: 'warehouse', count: 3 }, money: 22500, xp: 1700, item: 'suppressor' },

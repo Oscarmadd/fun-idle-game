@@ -364,7 +364,6 @@ export class Menu {
     if (goal.type === 'search') return `Search ${goal.count} containers`;
     if (goal.type === 'build') return `Get the ${ROOMS[goal.room].name.toLowerCase()} to level ${goal.count} in your hideout`;
     if (goal.type === 'craft') return `Craft ${goal.count} things${goal.station ? ` at the ${ROOMS[goal.station].name.toLowerCase()}` : ''}`;
-    if (goal.type === 'scavrun') return `Come home from ${goal.count} drifter runs`;
     if (goal.type === 'survive') return `Get out alive ${goal.count} times`;
     return 'Hand over items from your stash';
   }

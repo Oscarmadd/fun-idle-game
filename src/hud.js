@@ -95,7 +95,7 @@ export class Hud {
     this.drawer.hidden = this.banner.hidden = this.pauseMenu.hidden = true;
     this.root.hidden = false;
     this.shown = null;
-    if (raid.scav) this.say('You look like one of them. Scavengers won’t shoot unless you do.', '#8fa56b');
+    if (raid.scav) this.say('You look like one of them. Scavengers won’t shoot unless you do. Jobs don’t count on this run.', '#8fa56b');
     this.say(`Ways out today: ${raid.exits.map((e) => e.name).join(' and ')}. Press M for the map.`, '#8fa56b', icon('extract'));
     this.update();
   }
