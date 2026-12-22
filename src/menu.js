@@ -42,6 +42,7 @@ export class Menu {
   go(screen) {
     this.sound.play('click');
     this.screen = screen;
+    this.resetting = false;
     this.selected = null;
     this.render(true);
   }
@@ -119,7 +120,7 @@ export class Menu {
         entry('Flea market', p.fleaOpen ? `${p.market.listings.length} offers from other players` : `Opens at level ${FLEA_LEVEL}. You are level ${p.level}`, () => this.go('flea'), p.fleaOpen ? '' : 'locked'),
         entry('Jobs', this.#ready ? `${plural(this.#ready, 'job')} ready to hand in` : 'Work from the vendors', () => this.go('jobs')),
         entry('Hideout', waiting(p).length ? `${plural(waiting(p).length, 'station')} ready to collect from` : 'Build, craft and send out crews', () => this.go('hideout')),
-        h('div', { class: 'switches' }, this.#switch('Sound', 'sound', (on) => this.sound.enable(on)), this.#switch('Sell spare loot automatically', 'autoSell')),
+        h('div', { class: 'switches' }, this.#switch('Sound', 'sound', (on) => this.sound.enable(on)), this.#switch('Sell spare loot automatically', 'autoSell'), this.#reset()),
       ),
       h('div', { class: 'home-figure' }, this.#operator('figure'),
         h('dl', { class: 'record' }, [['Raids', record.raids], ['Got out alive', record.raids ? `${Math.round((record.survived / record.raids) * 100)}%` : 'None yet'], ['Kills', record.kills], ['Longest shot', `${record.longest} m`], ['Best haul', money(record.best)], ['Trophies', `${p.trophies.length} of ${TROPHY_COUNT}`]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b)))))),
@@ -130,6 +131,25 @@ export class Menu {
   #scavEntry(entry) {
     const minutes = Math.ceil(this.profile.scavMinutes());
     return entry('Drifter run', minutes ? `Ready in ${plural(minutes, 'minute')}` : 'Ready. Random gear, nothing of yours at risk', () => (minutes ? this.toast(`Your drifter is resting for ${plural(minutes, 'more minute')}.`, 'bad') : this.deploy(true)), minutes ? 'locked' : 'scav');
+  }
+
+  /** Starting over takes two clicks, because there is no way back. */
+  #reset() {
+    const ask = (on) => { this.resetting = on; this.render(); };
+    if (!this.resetting) return h('button', { type: 'button', class: 'mini reset', onclick: () => ask(true) }, 'Reset progress');
+    const p = this.profile;
+    return h('div', { class: 'reset-ask', role: 'alertdialog', 'aria-label': 'Reset progress' },
+      h('p', null, h('b', null, 'Start again from level 1?'), ` You lose your ${money(p.money)}, stash, gear, jobs, skills and hideout for good.`),
+      h('button', { type: 'button', class: 'btn danger', onclick: () => {
+        p.reset();
+        this.resetting = false;
+        this.vendor = 'gunsmith';
+        this.flea = { view: 'browse', kind: 'all', sort: 'price', price: null };
+        this.hideout = new HideoutView(this);
+        this.toast('Progress reset. You are starting fresh.');
+        this.go('home');
+      } }, 'Yes, reset everything'),
+      h('button', { type: 'button', class: 'btn', onclick: () => ask(false) }, 'Keep my progress'));
   }
 
   #switch(label, key, then) {

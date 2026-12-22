@@ -436,3 +436,18 @@ test('job places are marked until that part of the job is done', () => {
   for (const t of p.openJobs) p.tasks.progress[t.id] = 999;
   assert.deepEqual(p.jobPlaces(), {});
 });
+
+test('resetting goes back to a new player but keeps the sound settings', () => {
+  const p = fresh();
+  const { settings } = p;
+  Object.assign(p, { money: 5, level: 20, xp: 9, scavAt: 9e15 });
+  p.tasks.done.push('g1');
+  p.rooms.storage = 2;
+  p.stash.items = [];
+  Object.assign(settings, { volume: 0.2, night: true, plan: ['farm'] });
+  p.reset();
+  const plain = (x) => [x.money, x.level, x.xp, x.scavAt, x.tasks, x.rooms, x.stash.items.map((i) => i.id), x.kit.gun.id, x.record];
+  assert.deepEqual(plain(p), plain(new Profile(null)));
+  assert.equal(p.settings, settings);
+  assert.deepEqual([settings.volume, settings.night, settings.plan], [0.2, false, []]);
+});

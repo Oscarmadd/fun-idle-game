@@ -67,6 +67,17 @@ export class Profile {
     }
   }
 
+  /** Back to a new player. Only the sound settings stay, and `settings` stays the same object for whoever holds it. */
+  reset() {
+    const { settings } = this;
+    const { sound, volume, weather } = settings;
+    const fresh = new Profile(null);
+    Object.assign(settings, fresh.settings, { sound, volume, weather });
+    for (const key of Object.keys(this)) delete this[key];
+    Object.assign(this, fresh, { settings });
+    this.save();
+  }
+
   #everything() {
     return [...this.stash.items, ...WORN.map((s) => this.kit[s]).filter(Boolean), ...this.kit.packGrid.items, ...this.kit.pockets.items, ...this.kit.pouch.items, ...this.market.listings.map((l) => l.item), ...this.market.mine.map((l) => l.item), ...this.claims.map((c) => c.item), ...Object.values(this.base.jobs).flatMap((j) => j.items ?? [])];
   }

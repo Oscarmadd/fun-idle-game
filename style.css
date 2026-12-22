@@ -139,6 +139,11 @@ h2 .mini + .mini { margin-left: 0; }
 .entry.go b { font-size: 34px; color: #eee7d2; }
 .entry.locked b { color: var(--dim); }
 .switches { margin-top: 18px; padding-left: 14px; }
+.reset { margin-top: 10px; }
+.home-list { max-height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.reset-ask { margin-top: 10px; padding: 12px; width: 330px; max-width: 100%; background: #2d1d15; border: 1px solid var(--rust); display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+.reset-ask p { width: 100%; margin: 0; }
+.btn.danger { background: var(--rust); color: #fff; border-color: var(--rust); }
 .home-figure { display: flex; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 60px); height: 100%; min-height: 0; }
 .figure { height: min(76vh, 720px); width: auto; filter: drop-shadow(0 22px 24px rgba(0, 0, 0, 0.6)); }
 .record { display: grid; gap: 12px; }
