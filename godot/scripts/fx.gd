@@ -1,0 +1,199 @@
+class_name Fx
+extends Node3D
+## Sparks, dust, tracers, shells and bullet holes. Each kind is one MultiMesh, so a firefight costs a handful of draws.
+
+const BITS := 260
+const PUFFS := 70
+const LINES := 40
+const HOLES := 160
+const GONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3(0, -50, 0))
+
+var _bits: Array[Dictionary] = []
+var _puffs: Array[Dictionary] = []
+var _lines: Array[Dictionary] = []
+var _bit_mesh: MultiMesh
+var _puff_mesh: MultiMesh
+var _line_mesh: MultiMesh
+var _hole_mesh: MultiMesh
+var _hole := 0
+var _smoke_at := Vector3.ZERO
+var _smoke_wait := 0.0
+var _flashes: Array[OmniLight3D] = []
+var sfx: Sfx
+
+func _ready() -> void:
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.roughness = 0.9
+	_bit_mesh = _multi(cube, paint, BITS)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var soft := StandardMaterial3D.new()
+	soft.vertex_color_use_as_albedo = true
+	soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	soft.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	soft.billboard_keep_scale = true
+	soft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var blob := GradientTexture2D.new()
+	blob.width = 64
+	blob.height = 64
+	blob.fill = GradientTexture2D.FILL_RADIAL
+	blob.fill_from = Vector2(0.5, 0.5)
+	blob.fill_to = Vector2(1.0, 0.5)
+	blob.gradient = Gradient.new()
+	blob.gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
+	blob.gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	soft.albedo_texture = blob
+	_puff_mesh = _multi(quad, soft, PUFFS)
+	var streak := StandardMaterial3D.new()
+	streak.vertex_color_use_as_albedo = true
+	streak.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	streak.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	streak.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_line_mesh = _multi(cube, streak, LINES)
+	var mark := StandardMaterial3D.new()
+	mark.albedo_texture = blob
+	mark.albedo_color = Color(0.03, 0.03, 0.03, 0.9)
+	mark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mark.roughness = 1.0
+	_hole_mesh = _multi(quad, mark, HOLES)
+	for i in 4:
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.72, 0.4)
+		light.omni_range = 7.0
+		light.light_energy = 0.0
+		light.shadow_enabled = false
+		add_child(light)
+		_flashes.append(light)
+
+func _multi(mesh: Mesh, material: Material, count: int) -> MultiMesh:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	m.mesh = mesh
+	m.instance_count = count
+	for i in count:
+		m.set_instance_transform(i, GONE)
+		m.set_instance_color(i, Color.WHITE)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = m
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-120, -60, -120), Vector3(240, 120, 240))
+	add_child(node)
+	return m
+
+func _bit(at: Vector3, speed: Vector3, size: Vector3, color: Color, life: float, rings := false) -> void:
+	if _bits.size() < BITS:
+		_bits.append({ at = at, speed = speed, size = size, color = color, life = life, full = life, turn = Vector3(randf(), randf(), randf()) * TAU, rings = rings })
+
+func puff(at: Vector3, speed: Vector3, from: float, to: float, color: Color, life: float) -> void:
+	if _puffs.size() < PUFFS:
+		_puffs.append({ at = at, speed = speed, from = from, to = to, color = color, life = life, full = life })
+
+func tracer(from: Vector3, to: Vector3, color := Color(1.0, 0.8, 0.5, 0.7)) -> void:
+	if _lines.size() < LINES and from.distance_to(to) > 2.0:
+		_lines.append({ from = from, to = to, along = 0.0, color = color })
+
+func flash(at: Vector3, energy := 2.6) -> void:
+	var dimmest := _flashes[0]
+	for light in _flashes:
+		if light.light_energy < dimmest.light_energy:
+			dimmest = light
+	dimmest.global_position = at
+	dimmest.light_energy = energy
+
+func shell(at: Vector3, speed: Vector3) -> void:
+	_bit(at, speed, Vector3(0.011, 0.011, 0.034), Color(0.66, 0.48, 0.2), 1.6, true)
+
+func impact(at: Vector3, normal: Vector3, kind: String) -> void:
+	var dust: Color = { concrete = Color(0.56, 0.54, 0.5), metal = Color(0.45, 0.42, 0.38), wood = Color(0.42, 0.33, 0.23), dirt = Color(0.32, 0.27, 0.19) }.get(kind, Color(0.5, 0.5, 0.5))
+	for i in 7:
+		var d := (normal + Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * 0.7) * randf_range(1.2, 3.6)
+		var spark := kind == "metal" and i < 5
+		_bit(at, d * (1.8 if spark else 1.0), Vector3.ONE * randf_range(0.012, 0.035), Color(2.2, 1.4, 0.6) if spark else dust, randf_range(0.25, 0.7))
+	dust.a = 0.42
+	puff(at + normal * 0.08, normal * 0.9 + Vector3.UP * 0.25, 0.12, 0.75, dust, 0.7)
+	var up := Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT
+	var b := Basis.looking_at(-normal, up).scaled(Vector3.ONE * randf_range(0.055, 0.09))
+	_hole_mesh.set_instance_transform(_hole, Transform3D(b, at + normal * 0.012))
+	_hole = (_hole + 1) % HOLES
+	sfx.at("hit_" + (kind if kind in ["concrete", "metal", "wood", "dirt"] else "dirt"), at, -6.0, 2.5)
+
+func blood(at: Vector3, along: Vector3) -> void:
+	for i in 8:
+		_bit(at, (along + Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)) * 0.6) * randf_range(0.8, 2.6), Vector3.ONE * randf_range(0.015, 0.035), Color(0.24, 0.035, 0.03), randf_range(0.3, 0.7))
+	puff(at, along * 0.8, 0.12, 0.45, Color(0.27, 0.05, 0.04, 0.5), 0.35)
+
+func smoke_from(at: Vector3) -> void:
+	_smoke_at = at
+
+func clear() -> void:
+	for i in HOLES:
+		_hole_mesh.set_instance_transform(i, GONE)
+	_bits.clear()
+	_puffs.clear()
+	_lines.clear()
+
+func _process(dt: float) -> void:
+	for light in _flashes:
+		light.light_energy = maxf(0.0, light.light_energy - dt * 45.0)
+	_smoke_wait -= dt
+	if _smoke_wait < 0.0 and _smoke_at != Vector3.ZERO:
+		_smoke_wait = 0.16
+		puff(_smoke_at + Vector3(randf_range(-0.1, 0.1), 0.15, randf_range(-0.1, 0.1)), Vector3(0.5, 1.15, 0.12), 0.3, 2.6, Color(0.30, 0.48, 0.24, 0.42), 3.6)
+	for i in range(_bits.size() - 1, -1, -1):
+		var b := _bits[i]
+		b.life -= dt
+		if b.life <= 0.0:
+			_bits.remove_at(i)
+			continue
+		b.speed.y -= 9.8 * dt
+		b.at += b.speed * dt
+		if b.at.y < 0.07 and b.speed.y < 0.0:
+			if b.rings and b.speed.y < -1.0:
+				sfx.at("case", b.at, -14.0, 1.5)
+			b.at.y = 0.07
+			b.speed = Vector3(b.speed.x * 0.4, -b.speed.y * 0.3, b.speed.z * 0.4)
+		b.turn += Vector3(9, 5, 7) * dt * minf(1.0, b.speed.length())
+	for i in BITS:
+		if i < _bits.size():
+			var b := _bits[i]
+			_bit_mesh.set_instance_transform(i, Transform3D(Basis.from_euler(b.turn) * Basis.from_scale(b.size * minf(1.0, b.life / b.full * 2.5)), b.at))
+			_bit_mesh.set_instance_color(i, b.color)
+	_bit_mesh.visible_instance_count = _bits.size()
+	for i in range(_puffs.size() - 1, -1, -1):
+		var p := _puffs[i]
+		p.life -= dt
+		if p.life <= 0.0:
+			_puffs.remove_at(i)
+			continue
+		p.at += p.speed * dt
+		p.speed *= 1.0 - dt * 0.5
+	for i in _puffs.size():
+		var p := _puffs[i]
+		var t: float = 1.0 - p.life / p.full
+		_puff_mesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * lerpf(p.from, p.to, sqrt(t))), p.at))
+		var c: Color = p.color
+		c.a *= (1.0 - t) * minf(1.0, t * 12.0)
+		_puff_mesh.set_instance_color(i, c)
+	_puff_mesh.visible_instance_count = _puffs.size()
+	for i in range(_lines.size() - 1, -1, -1):
+		var l := _lines[i]
+		l.along += dt * 320.0
+		if l.along > l.from.distance_to(l.to):
+			_lines.remove_at(i)
+	for i in _lines.size():
+		var l := _lines[i]
+		var d: Vector3 = l.to - l.from
+		var full := d.length()
+		var a: float = minf(l.along + 5.0, full)
+		var from: Vector3 = l.from + d / full * float(l.along)
+		var to: Vector3 = l.from + d / full * a
+		var b := Basis.looking_at(d, Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.RIGHT)
+		_line_mesh.set_instance_transform(i, Transform3D(b * Basis.from_scale(Vector3(0.018, 0.018, from.distance_to(to))), (from + to) * 0.5))
+		_line_mesh.set_instance_color(i, l.color)
+	_line_mesh.visible_instance_count = _lines.size()
