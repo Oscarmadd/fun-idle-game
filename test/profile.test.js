@@ -114,7 +114,7 @@ test('buying and selling straight back never makes money', () => {
   p.level = 30;
   p.tasks.done = ['f2', 'f3'];
   for (const id of Object.keys(VENDORS)) for (const o of p.stockOf(id)) {
-    const cost = o.trade ? Object.entries(o.trade).reduce((s, [t, n]) => s + valueOf({ id: t, points: (ARMORS[t] ?? HELMETS[t])?.points }) * MARKUP * n, 0) : o.price;
+    const cost = o.trade ? Object.entries(o.trade).reduce((s, [t, n]) => s + valueOf({ id: t, points: (ARMORS[t] ?? HELMETS[t])?.points }) * MARKUP[ITEMS[t].rarity] * n, 0) : o.price;
     assert.ok(p.bestOffer(o.item).price < cost, `${id} ${o.item.id}: sells for ${p.bestOffer(o.item).price}, costs ${cost}`);
   }
 });

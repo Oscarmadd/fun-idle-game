@@ -293,7 +293,7 @@ export class Profile {
   stockOf(vendor) {
     return VENDORS[vendor].stock.map(([id, trust, count, { mods, trade } = {}]) => {
       const item = { id, mods: mods ?? (ITEMS[id].kind === 'gun' ? {} : undefined), points: (ARMORS[id] ?? HELMETS[id])?.points };
-      return { item, trust, trade, locked: !this.vendorOpen(vendor) || trust > this.trust(vendor), left: this.stock.left[`${vendor}.${id}`] ?? count, price: trade ? 0 : Math.round(valueOf(item) * MARKUP) };
+      return { item, trust, trade, locked: !this.vendorOpen(vendor) || trust > this.trust(vendor), left: this.stock.left[`${vendor}.${id}`] ?? count, price: trade ? 0 : Math.round(valueOf(item) * MARKUP[ITEMS[id].rarity]) };
     });
   }
 
