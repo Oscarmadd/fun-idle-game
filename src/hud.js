@@ -60,7 +60,7 @@ export class Hud {
     this.clip = h('i', { class: 'clip' });
     this.other = h('div', { class: 'other', hidden: true });
     this.feed = h('ol', { class: 'feed', 'aria-live': 'polite' });
-    this.tools = Object.fromEntries([['grenades', 'grenade', 'G', 'Grenades'], ['bandages', 'bandage', 'Q', 'Bandages'], ['medkits', 'heal', 'Q', 'Medkits'], ['bag', 'pack', 'Tab', 'Backpack'], ['map', 'map', 'M', 'Map']].map(([id, art, key, name]) => [id, { el: h('div', { class: `cmd ${id}`, title: name }, h('small', null, key), icon(art), h('b')) }]));
+    this.tools = Object.fromEntries([['grenades', 'grenade', 'G', 'Grenades'], ['bandages', 'bandage', 'X', 'Bandages'], ['medkits', 'heal', 'Q', 'Medkits'], ['bag', 'pack', 'Tab', 'Backpack'], ['map', 'map', 'M', 'Map']].map(([id, art, key, name]) => [id, { el: h('div', { class: `cmd ${id}`, title: name }, h('small', null, key), icon(art), h('b')) }]));
     this.tools.map.el.lastChild.textContent = 'Map';
     this.prompt = h('div', { class: 'prompt', hidden: true });
     this.drawer = h('div', { class: 'drawer', hidden: true });
@@ -125,6 +125,7 @@ export class Hud {
       if (e.type === 'place') this.say(`Reached the ${e.place.name}`, undefined, icon('place'));
       if (e.type === 'opened') this.open('pack', true);
       if (e.type === 'dry' && !raid.nextRounds) this.say(raid.kit.gun && raid.kit.second ? 'Out of rounds for this gun. Press 1 or 2 to switch.' : 'Out of rounds. Bodies usually have some.', '#d9694a');
+      if (e.type === 'unhurt') this.say('You aren’t hurt or bleeding.');
       if (e.type === 'without') this.say(`You aren’t carrying any ${e.what}.`, '#d9694a');
       if (e.type === 'locked') this.say('It’s locked, and you don’t have the key.', '#c0a65c');
       if (e.type === 'extracting') this.say('Stay here until your ride is ready.', '#8fa56b', icon('extract'));
@@ -164,6 +165,10 @@ export class Hud {
     this.gauges.armor.row.classList.toggle('none', !kit.armor);
     gauge('stamina', op.stamina, op.winded ? 'Winded' : '');
     this.bleeding.hidden = !(op.bleeding > 0);
+    const stops = raid.supply('bandage') ? 'X' : raid.supply('medkit') ? 'Q' : null;
+    set(this.bleeding, stops ? `Bleeding, press ${stops}` : 'Bleeding');
+    this.tools.bandages.el.classList.toggle('on', op.bleeding > 0 && stops === 'X');
+    this.tools.medkits.el.classList.toggle('on', op.bleeding > 0 && stops === 'Q');
     set(this.stance, op.crouch ? 'Crouching' : op.sprint ? 'Sprinting' : 'Standing');
 
     const key = op.bare ? 'none' : `${op.gun.uid}${JSON.stringify(op.gun.mods)}`;

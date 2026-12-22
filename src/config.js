@@ -94,6 +94,8 @@ export const SUPPLIES = { bandage: 4, medkit: 2, grenade: 2 };
 
 export const MEDICAL = {
   healAmount: 60,
+  /** What a bandage gives back, on top of stopping the bleeding. */
+  bandageAmount: 12,
   healTime: 3.6,
   bandageTime: 2.2,
   bleedDamage: 1.1,

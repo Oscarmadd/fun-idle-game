@@ -42,7 +42,8 @@ export class Bot {
       return;
     }
     if (op.action) return;
-    if ((op.bleeding > 0 || raid.health < 0.7) && raid.remedy && raid.treat()) return;
+    const remedy = ['bandage', 'medkit'].sort((a) => (a === 'bandage') === (op.bleeding > 0) ? -1 : 1).find((id) => raid.supply(id));
+    if ((op.bleeding > 0 || raid.health < 0.7) && remedy && raid.treat(remedy)) return;
     if (op.reload > 0) return;
     if (op.mag < op.stats.mag * 0.6 && raid.reload()) return;
     if (raid.looting) {

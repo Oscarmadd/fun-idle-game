@@ -1,12 +1,12 @@
 /** Keyboard and mouse during a raid. Holds what's down, and hands it to the raid each frame. */
 const HELD = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
 const ORDERS = {
-  KeyR: 'reload', KeyC: 'crouch', KeyE: 'use', KeyF: 'takeAll', KeyG: 'grenade', KeyQ: 'heal', Digit1: 'first', Digit2: 'second', KeyT: 'rounds', Tab: 'bag', KeyB: 'bag', KeyM: 'map', Escape: 'pause',
+  KeyR: 'reload', KeyC: 'crouch', KeyE: 'use', KeyF: 'takeAll', KeyG: 'grenade', KeyQ: 'medkit', KeyX: 'bandage', Digit1: 'first', Digit2: 'second', KeyT: 'rounds', Tab: 'bag', KeyB: 'bag', KeyM: 'map', Escape: 'pause',
 };
 /** Shown in the pause menu. */
 export const KEYS = [
   ['W A S D', 'Move'], ['Shift', 'Sprint'], ['C', 'Crouch or stand'], ['Mouse', 'Look and aim'], ['Left click', 'Fire'], ['Right click', 'Hold to aim'],
-  ['R', 'Reload, or turn an item you’re dragging'], ['T', 'Switch type of round'], ['1  2', 'Weapons'], ['G', 'Throw a grenade at the crosshair'], ['Q', 'Bandage or heal'],
+  ['R', 'Reload, or turn an item you’re dragging'], ['T', 'Switch type of round'], ['1  2', 'Weapons'], ['G', 'Throw a grenade at the crosshair'], ['Q', 'Use a medkit'], ['X', 'Use a bandage'],
   ['E', 'Search, open or close'], ['F', 'Take everything'], ['Tab', 'Backpack'], ['M', 'Map'], ['Wheel', 'Zoom'], ['Esc', 'Close a panel or pause'],
 ];
 

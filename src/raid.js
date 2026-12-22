@@ -378,21 +378,20 @@ export class Raid {
     return roundsOf(this, id);
   }
 
-  /** What pressing the heal key would use: a bandage for bleeding, or else a medkit. */
-  get remedy() {
-    if (this.op.bleeding > 0 && this.supply('bandage')) return 'bandage';
-    return this.health < 0.97 && this.supply('medkit') ? 'medkit' : null;
-  }
-
-  treat() {
-    if (this.result || this.op.action) return false;
-    if (!this.remedy) {
-      if (this.op.bleeding > 0 || this.health < 0.97) this.#emit('without', { what: this.op.bleeding > 0 ? 'bandages' : 'medkits' });
+  /** Starts using a bandage or a medkit. Either works on its own, for bleeding or for lost health. */
+  treat(id) {
+    const { op } = this;
+    if (this.result || op.action) return false;
+    const problem = !this.supply(id) ? 'without' : op.bleeding <= 0 && this.health >= 0.995 ? 'unhurt' : null;
+    if (problem) {
+      this.#emit(problem, { what: `${id}s` });
       return false;
     }
-    this.op.reload = 0;
-    this.op.searching = null;
-    this.#treat();
+    op.reload = 0;
+    op.searching = null;
+    op.action = id === 'bandage' ? 'bandage' : 'heal';
+    op.actionFor = op.actionTotal = (id === 'bandage' ? MEDICAL.bandageTime : MEDICAL.healTime) * this.effects.healSpeed;
+    this.#emit('heal', { x: op.x, y: op.y });
     return true;
   }
 
@@ -704,14 +703,6 @@ export class Raid {
 
   // ---- Wounds and treatment -------------------------------------------------
 
-  #treat() {
-    const { op } = this;
-    op.action = this.remedy === 'bandage' ? 'bandage' : 'heal';
-    op.actionTotal = (op.action === 'bandage' ? MEDICAL.bandageTime : MEDICAL.healTime) * this.effects.healSpeed;
-    op.actionFor = op.actionTotal;
-    this.#emit('heal', { x: op.x, y: op.y });
-  }
-
   #finishTreatment() {
     const { op, effects } = this;
     const used = op.action === 'bandage' ? 'bandage' : 'medkit';
@@ -721,18 +712,14 @@ export class Raid {
       op.action = null;
       return;
     }
-    if (op.action === 'bandage') {
-      op.bleeding = 0;
-    } else {
-      let left = MEDICAL.healAmount * this.effects.healAmount;
-      const parts = Object.keys(BODY).sort((a, b) => op.body[a] / BODY[a].hp - op.body[b] / BODY[b].hp);
-      parts.sort((a, b) => (b === 'chest' || b === 'head') - (a === 'chest' || a === 'head'));
-      for (const id of parts) {
-        const dose = Math.min(left, BODY[id].hp - op.body[id]);
-        op.body[id] += dose;
-        left -= dose;
-      }
-      if (op.bleeding < 1) op.bleeding = 0;
+    op.bleeding = 0;
+    let left = (used === 'bandage' ? MEDICAL.bandageAmount : MEDICAL.healAmount) * effects.healAmount;
+    const parts = Object.keys(BODY).sort((a, b) => op.body[a] / BODY[a].hp - op.body[b] / BODY[b].hp);
+    parts.sort((a, b) => (b === 'chest' || b === 'head') - (a === 'chest' || a === 'head'));
+    for (const id of parts) {
+      const dose = Math.min(left, BODY[id].hp - op.body[id]);
+      op.body[id] += dose;
+      left -= dose;
     }
     op.action = null;
     this.stats.treated += 1;

@@ -12,7 +12,7 @@ npm start
 
 Then open http://localhost:5173. There is nothing to install or build. It needs Node 20 or newer.
 
-You need a mouse and keyboard. WASD moves, the mouse aims, left click fires and right click takes careful aim. Shift sprints, C crouches, R reloads, E searches, Q heals, G throws a grenade, 1 and 2 switch weapons, T switches rounds, Tab opens the backpack and M the map. Esc pauses and lists all of this.
+You need a mouse and keyboard. WASD moves, the mouse aims, left click fires and right click takes careful aim. Shift sprints, C crouches, R reloads, E searches, Q uses a medkit, X uses a bandage, G throws a grenade, 1 and 2 switch weapons, T switches rounds, Tab opens the backpack and M the map. Esc pauses and lists all of this.
 
 Rounds are real: a reload uses what's in your pockets, backpack and pouch. Everyone who dies leaves their gun and some rounds for it. Bandages, medkits and grenades work the same way: you use what you carry.
 

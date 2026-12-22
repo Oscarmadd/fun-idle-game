@@ -383,7 +383,7 @@ h2 .mini + .mini { margin-left: 0; }
 .supplies .icon { color: #b7b29f; }
 .supplies b { font: 600 18px/1 var(--narrow); }
 .supplies .out { opacity: 0.45; }
-.bleeding { margin-left: auto; background: #7d2719; color: #ffe3d8; font: 600 14px/1 var(--narrow); padding: 5px 8px; animation: throb 1s infinite alternate; }
+.bleeding { white-space: nowrap; margin-left: auto; background: #7d2719; color: #ffe3d8; font: 600 14px/1 var(--narrow); padding: 5px 8px; animation: throb 1s infinite alternate; }
 @keyframes throb { to { background: #b8432b; } }
 .weapon { display: flex; gap: 14px; align-items: center; }
 .gun-art { width: 124px; height: 62px; display: grid; place-items: center; }

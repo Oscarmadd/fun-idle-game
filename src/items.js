@@ -53,8 +53,8 @@ export const ITEMS = {
   heavy_hp: { name: 'Heavy rifle hollow-points', kind: 'ammo', size: [1, 1], stack: 40, value: 1700, rarity: 'uncommon', about: 'Opens up on impact. Hates armor.', use: 'Loads the VK-308, Harrow and Longbow. Half as much damage again, but worse against armor.' },
   heavy_ap: { name: 'Heavy rifle AP rounds', kind: 'ammo', size: [1, 1], stack: 40, value: 6800, rarity: 'rare', about: 'Hardened tips, counted twice before they are sold.', use: 'Loads the VK-308, Harrow and Longbow. Goes through armor 2 classes heavier.' },
   // Used up in raids. A box holds up to `stack` uses, the same way rounds do.
-  bandage: { name: 'Bandages', kind: 'supply', size: [1, 1], stack: 4, value: 200, rarity: 'common', about: 'Four clean rolls in waxed paper.', use: 'Carry them in a raid and press Q to stop bleeding. Each one works once.' },
-  medkit: { name: 'Medkit', kind: 'supply', size: [1, 1], stack: 2, value: 450, rarity: 'common', about: 'Dressings, clamps and a needle, enough for two bad moments.', use: 'Carry it in a raid and press Q to heal. Works twice.' },
+  bandage: { name: 'Bandages', kind: 'supply', size: [1, 1], stack: 4, value: 200, rarity: 'common', about: 'Four clean rolls in waxed paper.', use: 'Carry them in a raid and press X. Each one stops bleeding and heals a little.' },
+  medkit: { name: 'Medkit', kind: 'supply', size: [1, 1], stack: 2, value: 450, rarity: 'common', about: 'Dressings, clamps and a needle, enough for two bad moments.', use: 'Carry it in a raid and press Q. Heals a lot and stops bleeding. Works twice.' },
   grenade: { name: 'Grenades', kind: 'supply', size: [1, 1], stack: 2, value: 800, rarity: 'uncommon', about: 'A pair, with the pins taped down for the walk.', use: 'Carry them in a raid and press G to throw one.' },
   // Keys
   key_farm: { name: 'Farm cellar key', kind: 'key', size: [1, 1], value: 14000, rarity: 'rare', about: 'The tag is worn, but you can still read it.', use: 'Opens the farm cellar. Your operator uses it when a raid goes there.' },
