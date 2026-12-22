@@ -13,6 +13,8 @@ export class Sound {
   #out = null;
   #noise = null;
   #beds = null;
+  /** Share of the full weather sound, from the pause menu. */
+  weather = 0.6;
   #volume = 0.7;
   #beat = 0;
   on = false;
@@ -20,12 +22,12 @@ export class Sound {
   enable(on) {
     this.on = on;
     if (on && !this.#ctx) this.#open();
-    if (this.#out) this.#out.gain.value = on ? this.#volume * 0.6 : 0;
+    if (this.#out) this.#out.gain.value = on ? this.#volume * 1.1 : 0;
   }
 
   set volume(v) {
     this.#volume = v;
-    if (this.#out) this.#out.gain.value = this.on ? v * 0.6 : 0;
+    if (this.#out) this.#out.gain.value = this.on ? v * 1.1 : 0;
   }
 
   #open() {
@@ -111,9 +113,9 @@ export class Sound {
           return this.#click(to, 520, 0.02, 0.12);
         }
         const wobble = 0.94 + Math.random() * 0.12;
-        this.#hiss(to, 0.025, { cutoff: bright, gain: 0.8 * (1 - far), type: 'highpass' });
-        this.#hiss(to, length, { cutoff: bright * wobble, slide: 260, gain: 0.85 });
-        this.#tone(to, body * wobble, length * 0.7, { slide: 38, gain: 0.55 * low, type: 'sine' });
+        this.#hiss(to, 0.025, { cutoff: bright, gain: 1.2 * (1 - far), type: 'highpass' });
+        this.#hiss(to, length, { cutoff: bright * wobble, slide: 260, gain: 1.4 });
+        this.#tone(to, body * wobble, length * 0.7, { slide: 38, gain: 0.95 * low, type: 'sine' });
         // The valley answering.
         this.#hiss(to, 0.5 + length * 2, { cutoff: 900, slide: 120, gain: 0.13 + far * 0.18, delay: 0.05 });
       },
@@ -161,29 +163,42 @@ export class Sound {
   ambience(scene, now = 0) {
     if (!this.#ctx) return;
     if (!this.#beds) {
-      const bed = (type, frequency, q) => {
+      // Brown noise: all low rumble, with none of the hiss that sounds like static.
+      const rate = this.#ctx.sampleRate;
+      const soft = this.#ctx.createBuffer(1, rate * 6, rate);
+      const data = soft.getChannelData(0);
+      const fade = rate / 2;
+      const raw = new Float32Array(data.length + fade);
+      for (let i = 1; i < raw.length; i++) raw[i] = (raw[i - 1] + 0.02 * (Math.random() * 2 - 1)) / 1.004;
+      // The end melts into the start, so the loop can't be heard.
+      for (let i = 0; i < data.length; i++) data[i] = 4 * (i < fade ? raw[i] * Math.sqrt(i / fade) + raw[data.length + i] * Math.sqrt(1 - i / fade) : raw[i]);
+      const bed = (low, high) => {
         const src = this.#ctx.createBufferSource();
-        const filter = this.#ctx.createBiquadFilter();
+        const top = this.#ctx.createBiquadFilter();
+        const bottom = this.#ctx.createBiquadFilter();
         const gain = this.#ctx.createGain();
-        src.buffer = this.#noise;
+        src.buffer = soft;
         src.loop = true;
-        filter.type = type;
-        filter.frequency.value = frequency;
-        filter.Q.value = q;
+        top.type = 'lowpass';
+        top.frequency.value = high;
+        bottom.type = 'highpass';
+        bottom.frequency.value = low;
         gain.gain.value = 0;
-        src.connect(filter).connect(gain).connect(this.#out);
-        src.start(0, Math.random());
-        return { filter, gain };
+        src.connect(top).connect(bottom).connect(gain).connect(this.#out);
+        src.start(0, Math.random() * 5);
+        return { top, gain };
       };
-      this.#beds = { wind: bed('bandpass', 260, 0.8), rain: bed('highpass', 2400, 0.3), roof: bed('lowpass', 700, 0.5) };
+      this.#beds = { wind: bed(70, 320), rain: bed(500, 2200), roof: bed(120, 700) };
     }
     const { wind, rain, roof } = this.#beds;
-    const ease = (param, value) => param.setTargetAtTime(value, this.#ctx.currentTime, 0.5);
-    const wet = scene?.rain ?? 0;
-    ease(wind.gain.gain, scene ? (0.05 + 0.03 * Math.sin(now * 0.23) + 0.02 * Math.sin(now * 0.71)) * (scene.inside ? 0.4 : 1) : 0);
-    ease(wind.filter.frequency, 260 + 90 * Math.sin(now * 0.17));
-    ease(rain.gain.gain, wet * (scene?.inside ? 0.012 : 0.06));
-    ease(roof.gain.gain, wet * (scene?.inside ? 0.16 : 0.03));
+    const ease = (param, value) => param.setTargetAtTime(value, this.#ctx.currentTime, 0.8);
+    const wet = (scene?.rain ?? 0) * this.weather;
+    // Slow gusts with near silence between them.
+    const gust = Math.max(0, Math.sin(now * 0.19) * 0.6 + Math.sin(now * 0.47 + 1) * 0.4);
+    ease(wind.gain.gain, scene ? (0.003 + 0.01 * gust) * this.weather * (scene.inside ? 0.3 : 1) : 0);
+    ease(wind.top.frequency, 260 + 160 * gust);
+    ease(rain.gain.gain, wet * (scene?.inside ? 0.006 : 0.028));
+    ease(roof.gain.gain, wet * (scene?.inside ? 0.014 : 0.002));
     if (!scene || scene.health > 0.35 || now < this.#beat || !this.on) return;
     this.#beat = now + 0.65 + scene.health;
     const to = this.#place({});

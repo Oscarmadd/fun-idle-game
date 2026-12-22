@@ -87,7 +87,7 @@ export const BODY = {
 };
 
 /** Share of a round's damage the operator takes, so one bad second doesn't end a five minute raid. */
-export const TOUGHNESS = 0.38;
+export const TOUGHNESS = 0.19;
 
 export const MEDICAL = {
   medkits: 2,
@@ -103,15 +103,15 @@ export const SPEED = { walk: 40, sneak: 23, run: 62 };
 
 /** `shake` multiplies the gun's spread, so higher is a worse shot. */
 export const ENEMIES = {
-  scav: { name: 'Scavenger', hp: 80, armor: 0, react: 1.3, shake: 8, guns: ['pm9', 'pm9', 'breaker', 'kestrel'], view: 190 },
-  deserter: { name: 'Deserter', hp: 100, armor: 2, react: 1.1, shake: 6.5, guns: ['kestrel', 'kr5', 'breaker'], view: 210 },
-  guard: { name: 'Checkpoint guard', hp: 105, armor: 3, react: 0.95, shake: 5.4, guns: ['kr5', 'kr5', 'vk308'], view: 230 },
-  rival: { name: 'Rival operator', hp: 110, armor: 3, react: 0.8, shake: 5, guns: ['kr5', 'kestrel', 'vk308', 'longbow'], view: 250 },
-  boss: { name: 'The Warden', hp: 230, armor: 4, react: 0.7, shake: 4.2, guns: ['vk308'], view: 240 },
-  butcher: { name: 'The Butcher', hp: 250, armor: 4, react: 0.9, shake: 6, guns: ['mauler'], view: 220, rush: 0.95 },
-  vesna: { name: 'Mother Vesna', hp: 190, armor: 3, react: 0.8, shake: 5, guns: ['breaker', 'kestrel'], view: 220, mends: 6 },
-  heron: { name: 'The Heron', hp: 150, armor: 3, react: 0.9, shake: 5, guns: ['longbow'], view: 460, rush: 0.05 },
-  crew: { name: 'Bodyguard', hp: 105, armor: 3, react: 1, shake: 6, guns: ['kr5', 'kestrel', 'breaker'], view: 220 },
+  scav: { name: 'Scavenger', hp: 80, armor: 0, react: 0.75, shake: 8, guns: ['pm9', 'pm9', 'breaker', 'kestrel'], view: 300 },
+  deserter: { name: 'Deserter', hp: 100, armor: 2, react: 0.65, shake: 6.5, guns: ['kestrel', 'kr5', 'breaker'], view: 330 },
+  guard: { name: 'Checkpoint guard', hp: 105, armor: 3, react: 0.55, shake: 5.4, guns: ['kr5', 'kr5', 'vk308'], view: 350 },
+  rival: { name: 'Rival operator', hp: 110, armor: 3, react: 0.5, shake: 5, guns: ['kr5', 'kestrel', 'vk308', 'longbow'], view: 380 },
+  boss: { name: 'The Warden', hp: 230, armor: 4, react: 0.45, shake: 4.2, guns: ['vk308'], view: 370 },
+  butcher: { name: 'The Butcher', hp: 250, armor: 4, react: 0.6, shake: 6, guns: ['mauler'], view: 330, rush: 0.95 },
+  vesna: { name: 'Mother Vesna', hp: 190, armor: 3, react: 0.5, shake: 5, guns: ['breaker', 'kestrel'], view: 330, mends: 6 },
+  heron: { name: 'The Heron', hp: 150, armor: 3, react: 0.7, shake: 5, guns: ['longbow'], view: 520, rush: 0.05 },
+  crew: { name: 'Bodyguard', hp: 105, armor: 3, react: 0.6, shake: 6, guns: ['kr5', 'kestrel', 'breaker'], view: 340 },
 };
 
 /** Who might be in charge of a place, how often they are home, who they bring and what only they carry. */

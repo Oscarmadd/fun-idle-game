@@ -476,6 +476,7 @@ body.raiding #toasts { bottom: 150px; }
 .keys dt { font: 600 16px/1.25 var(--narrow); color: var(--brass); }
 .keys dd { margin: 0; color: #bab5a2; }
 .volume { display: flex; gap: 12px; align-items: center; font: 500 17px/1 var(--narrow); }
+.volume { white-space: nowrap; }
 .volume input { accent-color: var(--rust); flex: 1; }
 
 /* Raid report */

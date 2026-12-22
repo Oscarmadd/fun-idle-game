@@ -602,7 +602,7 @@ export class Raid {
       for (let i = 0; i < BOSSES[id].crew; i++) this.#spawn('crew', somewhere, home);
     }
     const anywhere = () => ({ x: rng.range(8, MAP_W - 8) * TILE, y: rng.range(8, MAP_H - 8) * TILE });
-    for (let i = 0; i < 4; i++) this.#spawn('scav', anywhere, null);
+    for (let i = 0; i < 7; i++) this.#spawn(i < 5 ? 'scav' : 'deserter', anywhere, null);
     for (let i = rng.chance(0.4) ? 2 : 1; i > 0; i--) this.#spawn('rival', anywhere, null);
     this.enemies = this.enemies.filter((e) => dist(e, op) > 420);
   }
@@ -629,7 +629,7 @@ export class Raid {
     const d = dist(who, target);
     if (d > who.view || !this.map.sees(who.x, who.y, target.x, target.y)) return { sees: false, meter: Math.max(0, meter - dt * 0.5) };
     const off = Math.abs(wrap(bearing(who, target) - who.angle));
-    if (off > 1.05 && d > 70) return { sees: false, meter: Math.max(0, meter - dt * 0.3) };
+    if (off > 1.25 && d > 70) return { sees: false, meter: Math.max(0, meter - dt * 0.3) };
     let time = 0.2 + (d / who.view) ** 2 * 1.5;
     if (this.map.hides(target.x, target.y) && d > 45) time *= 2.4;
     if (Math.hypot(target.vx, target.vy) > 30) time *= 0.65;
@@ -764,7 +764,7 @@ export class Raid {
         e.react = e.type.react * rng.range(0.7, 1.3);
         e.tactic = null;
         this.#emit('alerted', { x: e.x, y: e.y });
-        for (const o of this.enemies) if (o !== e && !o.contact && !o.calm && dist(o, e) < 170) o.heard ??= { x: op.x, y: op.y };
+        for (const o of this.enemies) if (o !== e && !o.contact && !o.calm && dist(o, e) < 280) o.heard ??= { x: op.x, y: op.y };
       }
       e.contact = { x: op.x, y: op.y, age: 0, foe: op };
       e.heard = null;
@@ -781,7 +781,7 @@ export class Raid {
     if (e.reload <= 0 && e.mag < e.stats.mag * 0.6) this.#reload(e);
     if (e.heard) {
       if (!e.path.length) e.path = map.path(e.x, e.y, e.heard.x, e.heard.y) ?? [];
-      if (!e.path.length || this.#follow(e, SPEED.walk * 0.85, dt)) {
+      if (!e.path.length || this.#follow(e, SPEED.walk * 1.1, dt)) {
         e.heard = null;
         e.wander = 4;
       }
@@ -793,7 +793,8 @@ export class Raid {
     e.angle += Math.sin(this.time * 0.8 + e.maxHp + e.x) * dt * 0.8;
     if (e.wander > 0) return;
     e.wander = rng.range(4, 11);
-    const p = e.place ?? rng.pick(map.places);
+    // Some of the drifting ones head for whatever is going on near the player.
+    const p = e.place ?? (rng.chance(0.5) ? map.placeAt(op.x, op.y) : null) ?? rng.pick(map.places);
     const x = (p.x + rng.range(0, p.w)) * TILE;
     const y = (p.y + rng.range(0, p.h)) * TILE;
     if (map.fits(x, y, 6) && !map.vaultAt(x, y)) e.path = map.path(e.x, e.y, x, y) ?? [];
@@ -840,7 +841,8 @@ export class Raid {
     }
     const near = dist(f, contact);
     if (!f.tactic) {
-      if (f.visible && (near < 75 || map.behindLowCover(f, contact))) this.#take(f, 'stand');
+      // Shoots first, and looks for cover once a couple of bursts have gone out.
+      if (f.visible) this.#take(f, 'stand');
       else this.#seekCover(f);
     }
 
@@ -848,8 +850,9 @@ export class Raid {
       this.#stop(f);
       f.crouch = false;
       if (!f.visible) {
-        f.angle = turn(f.angle, bearing(f, contact), dt * 6);
-        if (contact.age > 0.9) this.#seekCover(f);
+        // Keeps shooting at where they just were.
+        if (contact.age < 1.1) this.#aimAndFire(f, { x: contact.x, y: contact.y, vx: 0, vy: 0 }, dt);
+        else this.#seekCover(f);
         return true;
       }
       this.#aimAndFire(f, f.target, dt);
@@ -860,6 +863,7 @@ export class Raid {
 
     if (f.tactic === 'toCover') {
       f.crouch = false;
+      if (f.visible) this.#aimAndFire(f, f.target, dt, 0.06);
       if (this.#follow(f, SPEED.run * 0.95, dt) || f.timer <= 0) this.#duck(f);
       return true;
     }
@@ -927,7 +931,7 @@ export class Raid {
   }
 
   #duck(f) {
-    this.#take(f, 'hide', this.rng.range(0.6, 1.5) + f.suppressed);
+    this.#take(f, 'hide', this.rng.range(0.4, 1.1) + f.suppressed * 0.6);
     if (f.cover && dist(f, f.cover.hide) > 6) {
       f.path = [f.cover.hide];
       this.#take(f, 'toCover', 1.2);
@@ -982,7 +986,8 @@ export class Raid {
     return null;
   }
 
-  #aimAndFire(f, target, dt) {
+  /** `loose` is extra spread, for shooting on the run. */
+  #aimAndFire(f, target, dt, loose = 0) {
     const { rng } = this;
     const gun = f.stats;
     const d = dist(f, target);
@@ -992,16 +997,16 @@ export class Raid {
     f.angle = turn(f.angle, bearing(f, at), dt * 7);
     if (f.reload > 0) return;
     if (f.mag <= 0) return this.#reload(f);
-    f.aim = Math.min(1, f.aim + (dt * (1 - f.suppressed * 0.6)) / (gun.aim * 1.25));
+    f.aim = Math.min(1, f.aim + (dt * (1 - f.suppressed * 0.6)) / (gun.aim * 0.9));
     if (Math.abs(wrap(bearing(f, at) - f.angle)) > 0.12 || f.shotIn > 0) return;
     if (f.burst <= 0) {
-      if (f.aim < (d > gun.range * 0.5 ? 0.97 : 0.6)) return;
+      if (f.aim < (d > gun.range * 0.5 ? 0.75 : 0.45)) return;
       f.burst = d < gun.range * 0.35 ? gun.burst * 2 : d > gun.range ? 1 : gun.burst;
       f.lead = rng.range(0.3, 1.2);
     }
     f.burst -= 1;
     f.mag -= 1;
-    this.#fire(f, { angle: f.angle, spread: gun.spread * f.shake * (2.1 - 1.5 * f.aim) + f.bloom + f.suppressed * 0.035, close: d, far: d > gun.range * 1.4 ? 0.8 : 1 });
+    this.#fire(f, { angle: f.angle, spread: gun.spread * f.shake * (2.9 - 1.9 * f.aim) + f.bloom + f.suppressed * 0.035 + loose, close: d, far: d > gun.range * 1.4 ? 0.8 : 1 });
     f.bloom = Math.min(0.12, f.bloom + gun.recoil);
     if (f.burst <= 0) {
       f.bursts += 1;

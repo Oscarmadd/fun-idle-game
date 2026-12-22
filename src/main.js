@@ -25,6 +25,7 @@ let paused = false;
 let slow = 0;
 let lastTick = 0;
 sound.volume = profile.settings.volume;
+sound.weather = profile.settings.weather;
 
 function toast(text, kind = '') {
   const el = h('p', { class: kind }, text);

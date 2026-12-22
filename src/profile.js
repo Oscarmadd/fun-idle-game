@@ -42,7 +42,7 @@ export class Profile {
       tasks: { done: [], progress: {} }, stock: { at: 0, left: {} }, market: makeMarket(), record: { raids: 0, survived: 0, kills: 0, streak: 0, best: 0, longest: 0, scavs: 0 },
       base: makeBase(now), scavAt: 0, claims: [], settings: {},
     }, saved);
-    this.settings = { plan: [], autoSell: true, sound: true, volume: 0.7, autoFuel: true, eat: false, stim: false, night: false, cover: 'none', ...this.settings };
+    this.settings = { plan: [], autoSell: true, sound: true, volume: 0.7, weather: 0.6, autoFuel: true, eat: false, stim: false, night: false, cover: 'none', ...this.settings };
     if (!this.next) this.#lookAhead();
     delete this.income;
     if (saved) reserveIds(Math.max(0, ...this.#everything().map((i) => i.uid)));

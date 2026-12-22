@@ -67,6 +67,7 @@ export class Hud {
     this.banner = h('div', { class: 'banner', hidden: true });
     const { settings } = profile;
     const volume = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: settings.volume, oninput: (e) => { settings.volume = Number(e.target.value); sound.volume = settings.volume; } });
+    const weather = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: settings.weather, oninput: (e) => { settings.weather = Number(e.target.value); sound.weather = settings.weather; } });
     this.sure = h('button', { type: 'button', class: 'btn', onclick: () => {
       if (this.sure.dataset.armed) return abandon();
       this.sure.dataset.armed = 'yes';
@@ -75,6 +76,7 @@ export class Hud {
     this.pauseMenu = h('div', { class: 'pause', hidden: true }, h('div', { class: 'pause-box' }, h('h2', null, 'Paused'),
       h('dl', { class: 'keys' }, KEYS.map(([key, what]) => h('div', null, h('dt', null, key), h('dd', null, what)))),
       h('label', { class: 'volume' }, 'Volume', volume),
+      h('label', { class: 'volume' }, 'Wind and rain', weather),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn main', onclick: resume }, 'Back to the raid'), this.sure)));
     root.replaceChildren(
       h('div', { class: 'hud-top' }, this.now), this.feed, this.prompt,
