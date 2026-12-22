@@ -1,11 +1,36 @@
-import { AMMO, BODY, BOSSES, COMMANDS, ENEMIES, RARITIES, ROUNDS, TILE } from './config.js';
+import { AMMO, ARMORS, BODY, BOSSES, COMMANDS, ENEMIES, RARITIES, ROUNDS, TILE } from './config.js';
 import { clock, h, money, plural } from './dom.js';
 import { ITEMS, valueOf } from './items.js';
 import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
 import { MAP_H, MAP_W } from './map.js';
 import { paintMap } from './terrain.js';
 
-const PARTS = { head: 'M50 4a12 13 0 1 0 .1 0z', chest: 'M30 33h40l3 32H27z', stomach: 'M28 67h44l-2 24H30z', arms: 'M27 34l-11 8-6 44 9 2 9-40zM73 34l11 8 6 44-9 2-9-40z', legs: 'M30 93h18l-2 62H32zM52 93h18l-2 62H54z' };
+const PARTS = {
+  head: 'M50 3c7.5 0 12 5 12 12.5 0 5-2 9-5 11.5v5h-14v-5c-3-2.5-5-6.5-5-11.5C38 8 42.5 3 50 3z',
+  chest: 'M41 34h18c4 2 9 3 12 5l-3 27H32l-3-27c3-2 8-3 12-5z',
+  stomach: 'M32.5 68h35l1 9-1.5 14h-34L31.5 77z',
+  arms: 'M26.5 41c-6 2-8.5 7-9.5 13l-4.5 33c-.5 4 0 9 2 10.5 2 1 4.5-1 5.5-5l8-31zM73.5 41c6 2 8.5 7 9.5 13l4.5 33c.5 4 0 9-2 10.5-2 1-4.5-1-5.5-5l-8-31z',
+  legs: 'M33 93h16l-1.5 34-1 29H35l-1-29zM51 93h16l-1 34-1 29H53.5l-1-29z',
+};
+/** Small line drawings for buttons and messages, on a 24 by 24 grid. */
+const ICONS = {
+  grenade: 'M9 9.5h6a5 5 0 0 1 2 4v2.5a5 5 0 0 1-10 0v-2.5a5 5 0 0 1 2-4zM10 9.5v-4h4v4M14 6h3l2 5M7.5 14h9',
+  heal: 'M4 8h16v11H4zM9 8V5h6v3M12 10.5v6M9 13.5h6',
+  hold: 'M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM10 9v6M14 9v6',
+  go: 'M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM10.5 8.5l4.5 3.5-4.5 3.5z',
+  extract: 'M13 4H5v16h8M10 12h10M16.5 8l4 4-4 4',
+  pack: 'M7 9a5 5 0 0 1 10 0v11H7zM10 5V3.5h4V5M9.5 14h5v6M7 12H5v6h2M17 12h2v6h-2',
+  map: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14',
+  kill: 'M12 5a7 7 0 1 0 .1 0zM12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5',
+  hurt: 'M12 3.5c3 4.5 5.5 7.5 5.5 11a5.5 5.5 0 0 1-11 0c0-3.5 2.5-6.5 5.5-11z',
+  place: 'M12 21c-4-5-6-8-6-11a6 6 0 0 1 12 0c0 3-2 6-6 11zM12 8a2 2 0 1 0 .1 0z',
+  bandage: 'M5 14.5L14.5 5l4.5 4.5L9.5 19zM10.5 12h.1M12 10.5h.1M12 13.5h.1M13.5 12h.1',
+};
+const icon = (name) => {
+  const el = h('i', { class: 'icon', 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>`;
+  return el;
+};
 const NAMES = [['grenade', 'Grenade', '1'], ['heal', 'Heal', '2'], ['hold', 'Hold', '3'], ['extract', 'Extract', '4']];
 
 /** What's drawn over a raid, and the panels that open during one. */
@@ -16,27 +41,43 @@ export class Hud {
   constructor(root, profile, { zoom, speed, sound, toast }) {
     Object.assign(this, { root, profile, zoom, speed, sound, toast });
     const body = h('div', { class: 'body' });
-    body.innerHTML = `<svg viewBox="0 0 100 160" role="img" aria-label="Injuries">${Object.entries(PARTS).map(([id, d]) => `<path data-part="${id}" d="${d}"/>`).join('')}</svg>`;
+    body.innerHTML = `<svg viewBox="8 0 84 160" role="img" aria-label="Injuries">${Object.entries(PARTS).map(([id, d]) => `<path data-part="${id}" d="${d}"/>`).join('')}</svg>`;
     this.parts = Object.fromEntries([...body.querySelectorAll('path')].map((p) => [p.dataset.part, p]));
     this.status = h('b');
     this.sub = h('span');
-    this.gun = h('b');
-    this.ammo = h('span', { class: 'ammo' });
-    this.meds = h('span', { class: 'meds' });
+    this.route = h('span', { class: 'route' });
+    this.now = h('div', { class: 'now' }, this.status, this.sub, this.route);
+    this.gauges = Object.fromEntries([['health', 'Health'], ['armor', 'Armor']].map(([id, name]) => [id, { row: null, bar: h('i'), text: h('b'), name }]));
+    for (const [id, g] of Object.entries(this.gauges)) g.row = h('div', { class: `gauge ${id}` }, h('span', null, g.name), h('em', null, g.bar), g.text);
+    this.counts = Object.fromEntries([['medkits', 'heal', 'Medkits'], ['bandages', 'bandage', 'Bandages']].map(([id, art, name]) => [id, { el: h('span', { title: name, 'aria-label': name }, icon(art), h('b')) }]));
+    this.bleeding = h('span', { class: 'bleeding', hidden: true }, 'Bleeding');
+    this.gunArt = h('div', { class: 'gun-art' });
+    this.gun = h('b', { class: 'gun-name' });
+    this.mag = h('b', { class: 'mag' });
+    this.ammo = h('span', { class: 'rounds' });
+    this.clip = h('i', { class: 'clip' });
     this.feed = h('ol', { class: 'feed', 'aria-live': 'polite' });
-    this.pack = h('small');
+    this.pack = h('b');
+    this.haul = h('small');
+    this.fill = h('i', { class: 'fill' });
     this.speedLabel = h('b');
-    this.buttons = Object.fromEntries(NAMES.map(([id, name, key]) => [id, h('button', { type: 'button', class: `cmd ${id}`, onclick: () => this.command(id) }, h('i'), h('b', null, name), h('small', null, key))]));
+    this.buttons = Object.fromEntries(NAMES.map(([id, name, key]) => [id, h('button', { type: 'button', class: `cmd ${id}`, onclick: () => this.command(id) }, h('i', { class: 'wait' }), icon(id), h('b', null, name), h('small', null, key))]));
     this.drawer = h('div', { class: 'drawer', hidden: true });
     this.banner = h('div', { class: 'banner', hidden: true });
     root.replaceChildren(
-      h('div', { class: 'hud-top' }, h('div', { class: 'now' }, this.status, this.sub),
+      h('div', { class: 'hud-top' }, this.now,
         h('div', { class: 'hud-tools' },
-          h('button', { type: 'button', class: 'tool', onclick: () => this.open('pack') }, 'Backpack ', this.pack), h('button', { type: 'button', class: 'tool', onclick: () => this.open('map') }, 'Map'),
-          h('button', { type: 'button', class: 'tool', 'aria-label': 'Raid speed', onclick: () => this.speed() }, this.speedLabel),
-          h('span', { class: 'zoom' }, h('button', { type: 'button', class: 'tool', 'aria-label': 'Zoom out', onclick: () => this.zoom(0.75) }, '−'), h('button', { type: 'button', class: 'tool', 'aria-label': 'Zoom in', onclick: () => this.zoom(1.33) }, '+')))),
+          h('button', { type: 'button', class: 'tool bag', 'aria-label': 'Backpack', onclick: () => this.open('pack') }, icon('pack'), h('span', null, this.pack, this.haul), this.fill),
+          h('button', { type: 'button', class: 'tool', onclick: () => this.open('map') }, icon('map'), 'Map'),
+          h('span', { class: 'zoom' },
+            h('button', { type: 'button', class: 'tool', 'aria-label': 'Raid speed', onclick: () => this.speed() }, this.speedLabel),
+            h('button', { type: 'button', class: 'tool', 'aria-label': 'Zoom out', onclick: () => this.zoom(0.75) }, '−'), h('button', { type: 'button', class: 'tool', 'aria-label': 'Zoom in', onclick: () => this.zoom(1.33) }, '+')))),
       this.feed,
-      h('div', { class: 'hud-low' }, h('div', { class: 'vitals' }, body, h('div', null, this.gun, this.ammo, this.meds)), h('div', { class: 'cmds' }, Object.values(this.buttons))),
+      h('div', { class: 'hud-low' },
+        h('div', { class: 'vitals' }, body,
+          h('div', { class: 'condition' }, Object.values(this.gauges).map((g) => g.row), h('div', { class: 'supplies' }, Object.values(this.counts).map((n) => n.el), this.bleeding)),
+          h('div', { class: 'weapon' }, this.gunArt, h('div', null, this.gun, h('div', { class: 'shots' }, this.mag, this.ammo), this.clip))),
+        h('div', { class: 'cmds' }, Object.values(this.buttons))),
       this.drawer, this.banner,
     );
     window.addEventListener('keydown', (e) => {
@@ -67,7 +108,7 @@ export class Hud {
   }
 
   say(content, tint, picture) {
-    const line = h('li', { style: tint ? { '--tint': tint } : {} }, picture, h('span', null, content));
+    const line = h('li', { style: tint ? { '--tint': tint } : {} }, picture, h('span', { class: 'said' }, content));
     this.feed.append(line);
     while (this.feed.children.length > 6) this.feed.firstChild.remove();
     setTimeout(() => line.classList.add('old'), 6000);
@@ -78,21 +119,24 @@ export class Hud {
     for (const e of events) {
       if (e.type === 'loot') {
         if (!e.found.length) this.say('Nothing left in there.');
+        const left = e.found.filter((f) => f.where === 'left');
+        if (left.length) this.say([h('b', null, `No room for ${plural(left.length, 'item')}`), h('small', null, left.map(({ item }) => ITEMS[item.id].name).join(', '))], '#7e7b6b', icon('pack'));
         for (const { item, where } of e.found) {
+          if (where === 'left') continue;
           const info = ITEMS[item.id];
           const need = purposes(this.profile, item.id).find((n) => n.now);
           const why = need ? need.short : { gun: 'Weapon', mod: 'Attachment for a gun', armor: 'Wear or sell', helmet: 'Wear or sell', pack: 'Wear or sell', material: 'Hideout material', medical: 'Hideout medical supply', food: 'Food for the hideout', valuable: 'Sell for money', trophy: 'Trophy', eyes: 'Night gear', key: 'Opens a locked room', ammo: 'Better rounds' }[info.kind];
-          const fate = { equipped: 'Put on. ', pouch: 'Safe in the pouch. ', left: 'No room, left behind. ', bag: '' }[where];
-          this.say([h('b', null, info.name), h('small', null, `${fate}${need ? 'For ' : ''}${why}, ${money(valueOf(item))}`)], RARITIES[info.rarity].color, itemPicture(item));
+          const fate = { equipped: 'Put on. ', pouch: 'Safe in the pouch. ', bag: '' }[where];
+          this.say([h('b', null, info.name), h('small', null, `${fate}${need ? 'For ' : ''}${why}`), h('em', null, money(valueOf(item)))], RARITIES[info.rarity].color, itemPicture(item));
         }
         if (this.panel === 'pack') this.show();
       }
-      if (e.type === 'kill') this.say(`${e.name} down at ${e.range} m${e.head ? ', headshot' : ''}`);
-      if (e.type === 'hurt') this.say(e.stopped ? `Armor stopped a round (${BODY[e.part].name.toLowerCase()})` : `Hit in the ${BODY[e.part].name.toLowerCase()}`, '#b5562d');
+      if (e.type === 'kill') this.say([h('b', null, `${e.name} down`), h('small', null, `${e.range} m${e.head ? ', headshot' : ''}`)], BOSSES[e.kind] ? '#e27a5c' : undefined, icon('kill'));
+      if (e.type === 'hurt') this.say(e.stopped ? `Armor stopped a round (${BODY[e.part].name.toLowerCase()})` : `Hit in the ${BODY[e.part].name.toLowerCase()}`, '#d9694a', icon(e.stopped ? 'hold' : 'hurt'));
       if (e.type === 'spotted' && BOSSES[e.kind]) this.say(`That’s ${ENEMIES[e.kind].name}. ${BOSSES[e.kind].style}`, '#e27a5c');
       if (e.type === 'unlock') this.say(`Unlocked a room at the ${e.place.name}. ${e.left ? `The key works ${e.left} more ${e.left === 1 ? 'time' : 'times'}.` : 'The key snapped in the lock.'}`, '#c0a65c');
-      if (e.type === 'place') this.say(`Reached the ${e.place.name}`);
-      if (e.type === 'leaving') this.say(`${e.reason}. Heading for an exit.`);
+      if (e.type === 'place') this.say(`Reached the ${e.place.name}`, undefined, icon('place'));
+      if (e.type === 'leaving') this.say(`${e.reason}. Heading for an exit.`, '#8fa56b', icon('extract'));
       if (e.type === 'legendary') this.#legendary(e.item);
     }
   }
@@ -102,6 +146,11 @@ export class Hud {
     this.banner.hidden = false;
     clearTimeout(this.bannerOff);
     this.bannerOff = setTimeout(() => { this.banner.hidden = true; }, 5200);
+  }
+
+  #swap(button, name) {
+    const path = button.querySelector('.icon path');
+    if (path.getAttribute('d') !== ICONS[name]) path.setAttribute('d', ICONS[name]);
   }
 
   get #rounds() {
@@ -118,23 +167,54 @@ export class Hud {
     const { op, kit } = raid;
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
     set(this.status, raid.status);
-    const left = raid.plan.map((p) => p.name).slice(0, 2).join(', then ');
-    set(this.sub, `${clock(raid.time)}  ${raid.night ? 'Night, ' : ''}${raid.night ? raid.weather.name.toLowerCase() : raid.weather.name}  ${raid.leaving ? 'Leaving' : left ? `Route: ${left}` : ''}`);
+    this.now.dataset.mood = op.contact ? 'fight' : op.action ? 'heal' : raid.leaving ? 'leave' : '';
+    set(this.sub, `${clock(raid.time)}   ${raid.night ? `Night, ${raid.weather.name.toLowerCase()}` : raid.weather.name}`);
+    const stops = raid.leaving ? [op.exit?.name ?? 'Nearest exit'] : raid.plan.slice(0, 3).map((p) => p.name);
+    if (this.stops !== stops.join()) {
+      this.stops = stops.join();
+      this.route.replaceChildren(...stops.map((name) => h('span', null, name)));
+    }
     for (const [id, el] of Object.entries(this.parts)) {
       const v = op.body[id] / BODY[id].hp;
-      el.style.fill = v <= 0 ? '#1c1613' : `color-mix(in oklab, #a5402a ${Math.round((1 - v) * 100)}%, #8b8f78)`;
+      el.style.fill = v <= 0 ? '#1c1613' : `color-mix(in oklab, #b8432b ${Math.round((1 - v) * 100)}%, #a3a68c)`;
+    }
+    const gauge = (id, part, text) => {
+      const g = this.gauges[id];
+      g.bar.style.setProperty('--v', Math.max(0, Math.min(1, part)));
+      g.row.classList.toggle('low', part < 0.4);
+      set(g.text, text);
+    };
+    gauge('health', raid.health, `${Math.ceil(raid.health * 100)}%`);
+    const plate = kit.armor && kit.armor.points / ARMORS[kit.armor.id].points;
+    gauge('armor', plate || 0, kit.armor ? `${Math.round(plate * 100)}%` : 'None');
+    this.gauges.armor.row.classList.toggle('none', !kit.armor);
+    for (const [id, n] of Object.entries(this.counts)) {
+      set(n.el.lastChild, String(op[id]));
+      n.el.classList.toggle('out', op[id] === 0);
+    }
+    this.bleeding.hidden = !(op.bleeding > 0);
+    if (this.shown !== op.gun) {
+      this.shown = op.gun;
+      this.gunArt.replaceChildren(itemPicture(op.gun));
     }
     set(this.gun, ITEMS[op.gun.id].name);
-    set(this.ammo, op.reload > 0 ? 'Reloading' : `${op.mag} of ${op.stats.mag} ${this.#rounds} rounds`);
-    set(this.meds, `${plural(op.medkits, 'medkit')}, ${plural(op.bandages, 'bandage')}${op.bleeding > 0 ? '. Bleeding!' : ''}`);
-    this.meds.classList.toggle('bad', op.bleeding > 0);
+    set(this.mag, op.reload > 0 ? 'Reloading' : String(op.mag));
+    this.mag.classList.toggle('busy', op.reload > 0);
+    set(this.ammo, op.reload > 0 ? '' : `/ ${op.stats.mag} ${this.#rounds}`);
+    this.clip.style.setProperty('--v', op.reload > 0 ? 1 - op.reload / op.stats.reload : op.mag / op.stats.mag);
+    this.clip.style.setProperty('--n', op.stats.mag);
+    this.clip.classList.toggle('low', op.reload <= 0 && op.mag <= op.stats.mag * 0.25);
     const used = kit.packGrid.items.reduce((s, i) => s + ITEMS[i.id].size[0] * ITEMS[i.id].size[1], 0);
-    set(this.pack, kit.pack ? `${used}/${kit.packGrid.w * kit.packGrid.h}` : 'none');
+    const room = kit.pack ? kit.packGrid.w * kit.packGrid.h : 0;
+    set(this.pack, money([...kit.packGrid.items, ...raid.pockets.items, ...kit.pouch.items].reduce((s, i) => s + valueOf(i), 0)));
+    set(this.haul, room ? `${used} of ${room} full` : 'Pockets only');
+    this.fill.style.setProperty('--v', room ? used / room : 0);
+    this.fill.classList.toggle('full', room > 0 && used >= room);
     for (const [id, el] of Object.entries(this.buttons)) {
       el.disabled = !raid.canUse(id);
       el.style.setProperty('--wait', raid.cooldowns[id] / COMMANDS[id].cooldown);
       if (id === 'grenade') set(el.querySelector('b'), `Grenade ×${raid.grenadesLeft}`);
-      if (id === 'hold') { set(el.querySelector('b'), raid.holding ? 'Move on' : 'Hold'); el.classList.toggle('on', raid.holding); }
+      if (id === 'hold') { set(el.querySelector('b'), raid.holding ? 'Move on' : 'Hold'); el.classList.toggle('on', raid.holding); this.#swap(el, raid.holding ? 'go' : 'hold'); }
       if (id === 'extract') set(el.querySelector('b'), raid.leaving ? 'Leaving' : 'Extract');
     }
     if (this.panel === 'map') this.#markMap();
