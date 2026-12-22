@@ -1,0 +1,13 @@
+{
+  "name": "fun-idle-game",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Neon Exfil: an idle extraction shooter you watch",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "balance": "node scripts/balance.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
