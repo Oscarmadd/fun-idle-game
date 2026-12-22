@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autoPut } from '../src/grid.js';
-import { ROOMS } from '../src/hideout.js';
+import { ARMORS, HELMETS } from '../src/config.js';
+import { CRAFTS } from '../src/crafts.js';
+import { ROOMS, missingFor, nextLevel } from '../src/hideout.js';
 import { ITEMS, makeItem, valueOf } from '../src/items.js';
 import { FLEA_LEVEL, goingRate } from '../src/market.js';
 import { Profile, WORN } from '../src/profile.js';
 import { Raid } from '../src/raid.js';
 import { TASKS } from '../src/tasks.js';
-import { VENDORS } from '../src/vendors.js';
+import { MARKUP, VENDORS } from '../src/vendors.js';
+import { collect, offer, sendCrew, startCraft } from '../src/workshop.js';
 
 const NOW = 1.7e12;
 const fresh = () => new Profile(null, NOW);
@@ -82,6 +85,14 @@ test('spare loot is sold but needed items are kept', () => {
   assert.ok(p.count('bolts') >= 1);
 });
 
+test('a crowded stash keeps the best gear and sells the rest', () => {
+  const p = fresh();
+  for (let i = 0; i < 30; i++) { const item = makeItem('cap2'); item.points = i / 2; autoPut(p.stash, item); }
+  p.sellJunk();
+  assert.equal(p.stash.items.filter((i) => i.id === 'cap2').length, 3);
+  assert.ok(inStash(p, 'longbow'));
+});
+
 test('buying costs money and runs out', () => {
   const p = fresh();
   p.money = 1e6;
@@ -95,7 +106,12 @@ test('buying costs money and runs out', () => {
 test('buying and selling straight back never makes money', () => {
   const p = fresh();
   p.skills.haggling = 1e6;
-  for (const id of Object.keys(VENDORS)) for (const o of p.stockOf(id)) assert.ok(p.bestOffer(o.item).price < o.price, o.item.id);
+  p.level = 30;
+  p.tasks.done = ['f2', 'f3'];
+  for (const id of Object.keys(VENDORS)) for (const o of p.stockOf(id)) {
+    const cost = o.trade ? Object.entries(o.trade).reduce((s, [t, n]) => s + valueOf({ id: t, points: (ARMORS[t] ?? HELMETS[t])?.points }) * MARKUP * n, 0) : o.price;
+    assert.ok(p.bestOffer(o.item).price < cost, `${id} ${o.item.id}: sells for ${p.bestOffer(o.item).price}, costs ${cost}`);
+  }
 });
 
 test('jobs move on, pay out and raise trust', () => {
@@ -143,7 +159,7 @@ test('fair offers sell to simulated players and silly ones don’t', () => {
   const silly = add(p, 'drive');
   assert.equal(p.fleaSell(fair.uid, goingRate(fair, NOW) * 0.9), null);
   assert.equal(p.fleaSell(silly.uid, valueOf(silly) * 9), null);
-  const sold = p.catchUp(NOW + 6 * 3600e3);
+  const { sold } = p.catchUp(NOW + 6 * 3600e3);
   assert.deepEqual(sold.map((s) => s.item.id), ['watch']);
   assert.deepEqual(p.market.mine.map((o) => o.item.id), ['drive']);
 });
@@ -167,4 +183,134 @@ test('ten raids in a row keep the stash tidy and every item unique', () => {
     assert.equal(new Set(uids).size, uids.length, `raid ${i}`);
     for (const item of p.stash.items) assert.ok(ITEMS[item.id] && item.x >= 0 && item.y < p.stash.h);
   }
+});
+
+const stock = (p, needs) => { for (const [id, n] of Object.entries(needs)) for (let i = 0; i < n; i++) add(p, id); };
+const MIN = 60e3;
+
+test('every station can be reached, and asks only for things that exist', () => {
+  const levels = {};
+  for (let pass = 0; pass < 40; pass++) for (const id in ROOMS) if (nextLevel(id, levels) && !missingFor(id, levels, 99).length) levels[id] = (levels[id] ?? 0) + 1;
+  for (const [id, room] of Object.entries(ROOMS)) {
+    assert.equal(levels[id], room.levels.length, id);
+    for (const l of room.levels) for (const need in l.needs) assert.ok(ITEMS[need], `${id} wants ${need}`);
+  }
+  for (const c of CRAFTS) for (const id of [c.gives, ...Object.keys(c.needs)]) assert.ok(ITEMS[id], id);
+  for (const t of TASKS) for (const id of [t.item, ...Object.keys(t.goal.items ?? {})].filter(Boolean)) assert.ok(ITEMS[id], `${t.id} ${id}`);
+});
+
+test('building waits for other stations and takes time', () => {
+  const p = fresh();
+  p.money = 1e6;
+  p.level = 20;
+  stock(p, ROOMS.vents.levels[0].needs);
+  assert.equal(p.upgrade('vents'), null);
+  assert.match(p.upgrade('vents'), /Generator level 1/);
+  p.rooms.generator = 1;
+  stock(p, ROOMS.vents.levels[1].needs);
+  assert.equal(p.upgrade('vents'), null);
+  assert.match(p.upgrade('vents'), /already/);
+  p.catchUp(NOW + 24 * MIN);
+  assert.equal(p.rooms.vents, 1);
+  assert.equal(p.catchUp(NOW + 26 * MIN).news.length, 1);
+  assert.equal(p.rooms.vents, 2);
+});
+
+test('crafting crawls without power and carries on while away', () => {
+  const p = fresh();
+  p.rooms = { workbench: 1 };
+  const recipe = CRAFTS.find((c) => c.gives === 'parts');
+  stock(p, { bolts: 4, tape: 2 });
+  assert.equal(startCraft(p, recipe.id), null);
+  assert.ok(startCraft(p, recipe.id), 'one at a time');
+  p.catchUp(NOW + recipe.minutes * MIN * 3.9);
+  assert.ok(collect(p, 'workbench'), 'not done yet');
+  p.catchUp(NOW + recipe.minutes * MIN * 4.1);
+  const had = p.count('parts');
+  assert.equal(collect(p, 'workbench'), null);
+  assert.equal(p.count('parts'), had + 1);
+  p.rooms.generator = 1;
+  p.base.fuel = 240;
+  startCraft(p, recipe.id);
+  p.catchUp(NOW + recipe.minutes * MIN * 5.2);
+  assert.equal(collect(p, 'workbench'), null);
+});
+
+test('the generator burns out, refills itself and stops the crypto farm', () => {
+  const p = fresh();
+  p.rooms = { generator: 1, crypto: 1 };
+  p.base.cards = 2;
+  p.base.fuel = 240;
+  p.settings.autoFuel = false;
+  p.catchUp(NOW + 48 * 60 * MIN);
+  assert.equal(p.base.fuel, 0);
+  assert.equal(p.base.farms.crypto.ready, 0, 'four hours is not enough for a coin');
+  add(p, 'fuel');
+  add(p, 'fuel');
+  p.settings.autoFuel = true;
+  p.catchUp(NOW + 100 * 60 * MIN);
+  assert.equal(p.count('fuel'), 0);
+  assert.equal(p.base.farms.crypto.ready, 2);
+});
+
+test('crews and the shrine bring back real items', () => {
+  const p = fresh();
+  p.rooms = { crew: 2, shrine: 1 };
+  p.money = 1e5;
+  assert.equal(sendCrew(p, 'crew.convoy'), null);
+  const gift = add(p, 'gold');
+  assert.equal(offer(p, [gift.uid]), null);
+  assert.ok(!p.find(gift.uid));
+  p.catchUp(NOW + 200 * MIN);
+  assert.ok(p.base.jobs.crew.items.length && p.base.jobs.shrine.items.length);
+  const again = new Profile(JSON.parse(JSON.stringify(p)), NOW + 200 * MIN);
+  assert.equal(collect(again, 'crew'), null);
+  assert.equal(again.base.jobs.crew, undefined);
+});
+
+test('a save from before the big hideout still loads', () => {
+  const old = JSON.parse(JSON.stringify(fresh()));
+  delete old.base;
+  delete old.scavAt;
+  old.income = { at: NOW };
+  old.rooms = { medbay: 3, workbench: 2, storage: 2, radio: 2, generator: 2 };
+  old.settings = { stance: 'bold', plan: [], autoSell: true, autoRaid: false, sound: false };
+  const p = new Profile(old, NOW);
+  assert.equal(p.settings.stance, 'bold');
+  assert.equal(p.settings.autoFuel, true);
+  assert.equal(p.stash.h, 26);
+  p.catchUp(NOW + 1e6);
+});
+
+test('some vendors only open up later, and trades take items', () => {
+  const p = fresh();
+  assert.ok(!p.vendorOpen('contractor'));
+  assert.ok(p.stockOf('contractor').every((o) => o.locked));
+  assert.ok(!p.openJobs.some((t) => t.vendor === 'contractor'));
+  p.level = 13;
+  p.tasks.done.push('f3');
+  assert.ok(p.vendorOpen('contractor'));
+  assert.ok(p.buy('contractor', 'kr5'), 'no tags yet');
+  for (let i = 0; i < 6; i++) add(p, 'tag');
+  assert.equal(p.buy('contractor', 'kr5'), null);
+  assert.equal(p.count('tag'), 0);
+});
+
+test('a scav run risks nothing and then needs a rest', () => {
+  const p = fresh();
+  p.settings.autoSell = false;
+  const { gun } = p.kit;
+  const skills = JSON.stringify(p.skills);
+  let kept = 0;
+  for (let i = 1; i <= 12; i++) {
+    const raid = new Raid(p.scavSetup(i));
+    while (!raid.result) raid.step(1 / 30);
+    const before = p.stash.items.length + p.money;
+    p.finishScav(raid.result, NOW);
+    if (raid.result.survived) { kept += 1; assert.ok(p.stash.items.length + p.money > before); }
+  }
+  assert.ok(kept > 0);
+  assert.equal(p.kit.gun, gun);
+  assert.equal(JSON.stringify(p.skills), skills);
+  assert.equal(Math.round(p.scavMinutes(NOW)), 20);
 });

@@ -334,6 +334,7 @@ export class GameMap {
       this.#loot('crate', [x + 18, y + 18], [x + 27, y + 10]);
       this.#loot('toolbox', [x + 27, y + 18]);
       this.#loot('medbox', [x + 10, y + 9]);
+      this.#loot('fridge', [x + 9, y + 3]);
     });
     this.#place('motel', 'Pinewood motel', 10, 12, 34, 24, 2, (x, y) => {
       this.#yard(x, y, 34, 24, concrete);
@@ -348,6 +349,8 @@ export class GameMap {
       this.#loot('guncase', [x + 23, y + 2]);
       this.#loot('safe', [x + 13, y + 21]);
       this.#loot('medbox', [x + 12, y + 16]);
+      this.#loot('fridge', [x + 2, y + 16]);
+      this.#loot('computer', [x + 9, y + 21]);
     });
     this.#place('fuel', 'Fuel stop', 66, 36, 21, 14, 2, (x, y) => {
       this.#yard(x, y, 21, 14, concrete);
@@ -360,6 +363,7 @@ export class GameMap {
       this.#loot('crate', [x + 10, y + 2], [x + 18, y + 2]);
       this.#loot('toolbox', [x + 18, y + 7]);
       this.#loot('drawers', [x + 10, y + 7]);
+      this.#loot('fridge', [x + 15, y + 2], [x + 14, y + 7]);
     });
     this.#place('warehouse', 'Freight warehouse', 50, 66, 38, 26, 3, (x, y) => {
       this.#yard(x, y, 38, 26, concrete);
@@ -378,6 +382,7 @@ export class GameMap {
       this.#loot('toolbox', [x + 35, y + 6]);
       this.#loot('guncase', [x + 35, y + 19]);
       this.#loot('gearbox', [x + 31, y + 19]);
+      this.#loot('computer', [x + 35, y + 9]);
     });
     this.#place('sawmill', 'Sawmill camp', 69, 6, 23, 17, 1, (x, y) => {
       this.#yard(x, y, 23, 17, dirt);
@@ -390,6 +395,7 @@ export class GameMap {
       this.#loot('toolbox', [x + 20, y + 3], [x + 9, y + 6]);
       this.#loot('crate', [x + 20, y + 8], [x + 6, y + 14]);
       this.#loot('medbox', [x + 13, y + 8]);
+      this.#loot('fridge', [x + 13, y + 3]);
     });
     this.#place('clinic', 'District clinic', 112, 60, 26, 21, 3, (x, y) => {
       this.#yard(x, y, 26, 21, concrete);
@@ -402,6 +408,8 @@ export class GameMap {
       this.#loot('medbox', [x + 4, y + 4], [x + 15, y + 14], [x + 21, y + 14], [x + 4, y + 14]);
       this.#loot('drawers', [x + 21, y + 4], [x + 11, y + 4]);
       this.#loot('safe', [x + 18, y + 4]);
+      this.#loot('computer', [x + 9, y + 7]);
+      this.#loot('fridge', [x + 19, y + 7]);
     });
     this.#place('checkpoint', 'Army checkpoint', 121, 38, 24, 11, 4, (x, y) => {
       this.#yard(x, y, 24, 11, concrete);
@@ -415,6 +423,7 @@ export class GameMap {
       this.#loot('gearbox', [x + 21, y + 7]);
       this.#loot('crate', [x + 14, y + 7]);
       this.#loot('safe', [x + 14, y + 2]);
+      this.#loot('computer', [x + 17, y + 2]);
     });
     this.#place('radio', 'Radio station', 117, 8, 23, 18, 3, (x, y) => {
       this.#yard(x, y, 23, 18, dirt);
@@ -427,6 +436,7 @@ export class GameMap {
       this.#loot('guncase', [x + 13, y + 13]);
       this.#loot('drawers', [x + 10, y + 6]);
       this.#loot('crate', [x + 4, y + 13]);
+      this.#loot('computer', [x + 13, y + 6], [x + 7, y + 13]);
     });
     // Wrecks and roadblocks break up the long sightlines on the road.
     for (const [kind, x, dy, w, h] of [['car', 20, -2, 4, 2], ['car', 46, 1, 4, 2], ['barrier', 56, -2, 3, 1], ['van', 91, 1, 4, 2], ['barrier', 97, -2, 3, 1], ['car', 112, -1, 4, 2], ['sandbags', 118, -2, 1, 4], ['car', 137, 1, 4, 2]]) {

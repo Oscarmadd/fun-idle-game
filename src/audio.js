@@ -57,7 +57,7 @@ export class Sound {
     const notes = (list, step, opts) => list.forEach((f, i) => this.#tone(f, 0.16, { ...opts, delay: i * step }));
     const sounds = {
       shot: () => {
-        const [cutoff, body, length] = { pm9: [4200, 210, 0.13], breaker: [2300, 110, 0.32], kestrel: [4800, 230, 0.1], kr5: [5200, 160, 0.17], vk308: [3900, 120, 0.26], longbow: [3000, 85, 0.5] }[data.gun];
+        const [cutoff, body, length] = { pm9: [4200, 210, 0.13], breaker: [2300, 110, 0.32], kestrel: [4800, 230, 0.1], kr5: [5200, 160, 0.17], vk308: [3900, 120, 0.26], longbow: [3000, 85, 0.5], harrow: [3300, 105, 0.36], mauler: [4000, 125, 0.2], wisp: [2200, 180, 0.09] }[data.gun];
         if (data.quiet) return this.#hiss(0.06, { cutoff: 1500, to: 500, gain: 0.18 * near });
         this.#hiss(length, { cutoff, to: 220, gain: 0.34 * near });
         return this.#tone(body, length * 0.5, { to: 45, gain: 0.2 * near, type: 'sawtooth' });

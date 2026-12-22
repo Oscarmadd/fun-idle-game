@@ -1,7 +1,9 @@
 /** Plays a new player's first raids back to back and prints how fast they get on. Usage: node scripts/career.mjs [raids] [careers] */
 import { Profile } from '../src/profile.js';
 import { ROOMS, nextLevel } from '../src/hideout.js';
-import { openTasks } from '../src/tasks.js';
+import { collect, recipesFor, startCraft, waiting } from '../src/workshop.js';
+import { ITEMS } from '../src/items.js';
+import { VENDORS } from '../src/vendors.js';
 import { Raid } from '../src/raid.js';
 
 const [raids = 40, careers = 3] = process.argv.slice(2).map(Number);
@@ -18,8 +20,12 @@ for (let c = 1; c <= careers; c++) {
     while (!raid.result) raid.step(1 / 30);
     clock += raid.time;
     p.finishRaid(raid.result);
-    for (const t of openTasks(p.tasks.done)) p.finishTask(t.id);
+    for (const t of p.openJobs) p.finishTask(t.id);
     for (const id in ROOMS) if (nextLevel(id, p.rooms)?.money < p.money * 0.6) p.upgrade(id);
+    // Buys missing materials while there is money to spare, as a player would.
+    for (const id of Object.keys(ITEMS)) for (const vendor in VENDORS) if (p.wants(id) > 0 && p.money > 40000 && p.stockOf(vendor).some((o) => o.item.id === id && !o.trade && !o.locked && o.left)) p.buy(vendor, id);
+    for (const id of waiting(p)) collect(p, id);
+    for (const id in p.rooms) for (const c of recipesFor(id)) startCraft(p, c.id);
     if (!flea && p.fleaOpen) flea = i;
     if (i % 10 === 0) marks += `\n  raid ${i} (${(clock / 3600).toFixed(1)}h): level ${p.level}, $${p.money}, survived ${p.record.survived}, jobs ${p.tasks.done.length}, rooms ${Object.values(p.rooms).reduce((a, b) => a + b, 0)}, stash ${p.stash.items.length} items`;
   }

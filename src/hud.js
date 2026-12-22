@@ -1,5 +1,5 @@
 import { BODY, COMMANDS, RARITIES, TILE } from './config.js';
-import { clock, h, money } from './dom.js';
+import { clock, h, money, plural } from './dom.js';
 import { ITEMS, valueOf } from './items.js';
 import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
 import { MAP_H, MAP_W } from './map.js';
@@ -56,7 +56,8 @@ export class Hud {
     this.drawer.hidden = true;
     this.banner.hidden = true;
     this.root.hidden = false;
-    this.say(`Raid started. Exits today: ${raid.exits.map((e) => e.name).join(' and ')}.`);
+    if (raid.scav) this.say('You look like one of them. Scavengers won’t shoot unless you do.', '#8fa56b');
+    this.say(`${raid.scav ? 'Scav run' : 'Raid'} started. Exits today: ${raid.exits.map((e) => e.name).join(' and ')}.`);
     this.update();
   }
 
@@ -80,7 +81,7 @@ export class Hud {
         for (const { item, where } of e.found) {
           const info = ITEMS[item.id];
           const need = purposes(this.profile, item.id).find((n) => n.now);
-          const why = need ? need.short : { gun: 'Weapon', mod: 'Attachment for a gun', armor: 'Wear or sell', helmet: 'Wear or sell', pack: 'Wear or sell', material: 'Hideout material', medical: 'Hideout medical supply', valuable: 'Sell for money', trophy: 'Trophy' }[info.kind];
+          const why = need ? need.short : { gun: 'Weapon', mod: 'Attachment for a gun', armor: 'Wear or sell', helmet: 'Wear or sell', pack: 'Wear or sell', material: 'Hideout material', medical: 'Hideout medical supply', food: 'Food for the hideout', valuable: 'Sell for money', trophy: 'Trophy' }[info.kind];
           const fate = { equipped: 'Put on. ', pouch: 'Safe in the pouch. ', left: 'No room, left behind. ', bag: '' }[where];
           this.say([h('b', null, info.name), h('small', null, `${fate}${need ? 'For ' : ''}${why}, ${money(valueOf(item))}`)], RARITIES[info.rarity].color, itemPicture(item));
         }
@@ -118,7 +119,7 @@ export class Hud {
     }
     set(this.gun, ITEMS[op.gun.id].name);
     set(this.ammo, op.reload > 0 ? 'Reloading' : `${op.mag} of ${op.stats.mag} rounds`);
-    set(this.meds, `${op.medkits} medkits, ${op.bandages} bandages${op.bleeding > 0 ? '. Bleeding!' : ''}`);
+    set(this.meds, `${plural(op.medkits, 'medkit')}, ${plural(op.bandages, 'bandage')}${op.bleeding > 0 ? '. Bleeding!' : ''}`);
     this.meds.classList.toggle('bad', op.bleeding > 0);
     const used = kit.packGrid.items.reduce((s, i) => s + ITEMS[i.id].size[0] * ITEMS[i.id].size[1], 0);
     set(this.pack, kit.pack ? `${used}/${kit.packGrid.w * kit.packGrid.h}` : 'none');
@@ -165,8 +166,8 @@ export class Hud {
         h('div', { class: 'wearing' }, ['gun', 'armor', 'helmet'].map((s) => kit[s] ? h('button', { type: 'button', class: this.selected === kit[s].uid ? 'on' : '', onclick: () => pick(kit[s]) }, itemPicture(kit[s]), h('small', null, ITEMS[kit[s].id].name)) : null)),
         h('h2', null, kit.pack ? ITEMS[kit.pack.id].name : 'No backpack', h('small', null, `Loot worth ${money(carried.reduce((s, i) => s + valueOf(i), 0))}`)),
         kit.pack && gridView(kit.packGrid, 'pack', options),
-        h('div', { class: 'two' }, h('div', null, h('h2', null, 'Pockets'), gridView(raid.pockets, 'pockets', options)), h('div', null, h('h2', null, 'Safe pouch'), gridView(kit.pouch, 'pouch', options)))),
-      item ? itemCard(profile, item, [loose && [inPouch ? 'To backpack' : 'To safe pouch', run(() => raid.shift(item.uid), 'There is no room for that.')], loose && ['Drop it', run(() => raid.drop(item.uid), 'It’s gone.')]], {})
+        h('div', { class: 'two' }, h('div', null, h('h2', null, 'Pockets'), gridView(raid.pockets, 'pockets', options)), kit.pouch.w > 0 && h('div', null, h('h2', null, 'Safe pouch'), gridView(kit.pouch, 'pouch', options)))),
+      item ? itemCard(profile, item, [loose && kit.pouch.w > 0 && [inPouch ? 'To backpack' : 'To safe pouch', run(() => raid.shift(item.uid), 'There is no room for that.')], loose && ['Drop it', run(() => raid.drop(item.uid), 'It’s gone.')]], {})
         : h('p', { class: 'note' }, 'The raid carries on while you look. Pick an item to see what it’s for. A gold corner means something needs it.'),
     ];
   }

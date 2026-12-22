@@ -1,6 +1,7 @@
-import { COMMANDS, MODS, MOD_SLOTS, RARITIES, STANCES, TILE } from './config.js';
+import { COMMANDS, MEDICAL, MODS, MOD_SLOTS, RARITIES, STANCES } from './config.js';
 import { clock, h, money, plural } from './dom.js';
-import { ROOMS, nextLevel } from './hideout.js';
+import { HideoutView } from './hideout-view.js';
+import { ROOMS } from './hideout.js';
 import { drawOperator, iconFor } from './icons.js';
 import { ITEMS, valueOf } from './items.js';
 import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
@@ -8,9 +9,10 @@ import { MAP_H, MAP_W } from './map.js';
 import { FLEA_LEVEL, goingRate, history } from './market.js';
 import { WORN, xpNeed } from './profile.js';
 import { SKILLS, SKILL_CAP, skillLevel } from './skills.js';
-import { TASKS, openTasks } from './tasks.js';
+import { TASKS } from './tasks.js';
 import { paintMap } from './terrain.js';
 import { VENDORS } from './vendors.js';
+import { waiting } from './workshop.js';
 
 const TABS = [['home', 'Main menu'], ['character', 'Character'], ['vendors', 'Vendors'], ['flea', 'Flea market'], ['jobs', 'Jobs'], ['hideout', 'Hideout'], ['skills', 'Skills']];
 const DANGER = ['', 'Low', 'Medium', 'High', 'Extreme'];
@@ -25,6 +27,7 @@ export class Menu {
 
   constructor(root, profile, map, { deploy, sound, toast }) {
     Object.assign(this, { root, profile, map, deploy, sound, toast });
+    this.hideout = new HideoutView(this);
     window.addEventListener('keydown', (e) => {
       if (this.root.hidden) return;
       if (e.key === 'Escape') this.selected ? this.pick(null) : this.go('home');
@@ -60,7 +63,7 @@ export class Menu {
     const { root } = this;
     if (root.hidden || this.drag) return;
     const kept = fresh ? [] : [...root.querySelectorAll('[data-scroll]')].map((el) => [el.dataset.scroll, el.scrollTop, el.scrollLeft]);
-    const screen = { home: () => this.#home(), character: () => this.#character(), vendors: () => this.#vendors(), flea: () => this.#flea(), jobs: () => this.#jobs(), hideout: () => this.#hideout(), skills: () => this.#skills(), deploy: () => this.#deploy() }[this.screen]();
+    const screen = { home: () => this.#home(), character: () => this.#character(), vendors: () => this.#vendors(), flea: () => this.#flea(), jobs: () => this.#jobs(), hideout: () => this.hideout.draw(), skills: () => this.#skills(), deploy: () => this.#deploy() }[this.screen]();
     root.replaceChildren(this.#bar(), h('main', { class: `screen ${this.screen}` }, screen));
     for (const [name, top, left] of kept) {
       const el = root.querySelector(`[data-scroll="${name}"]`);
@@ -70,7 +73,7 @@ export class Menu {
   }
 
   get #ready() {
-    return openTasks(this.profile.tasks.done).filter((t) => this.profile.taskState(t).ready).length;
+    return this.profile.openJobs.filter((t) => this.profile.taskState(t).ready).length;
   }
 
   #bar() {
@@ -81,6 +84,7 @@ export class Menu {
         'button', { type: 'button', class: this.screen === id ? 'on' : '', 'aria-current': this.screen === id ? 'page' : null, onclick: () => this.go(id) }, name,
         id === 'flea' && !p.fleaOpen && h('small', null, `lvl ${FLEA_LEVEL}`),
         id === 'jobs' && this.#ready > 0 && h('small', { class: 'hot' }, String(this.#ready)),
+        id === 'hideout' && waiting(p).length > 0 && h('small', { class: 'hot', title: 'Ready to collect' }, String(waiting(p).length)),
       ))),
       h('div', { class: 'purse' }, h('b', null, money(p.money)), h('span', { class: 'level', title: `${p.xp} of ${xpNeed(p.level)} experience` }, `Level ${p.level}`, h('i', { style: { '--v': p.xp / xpNeed(p.level) } }))),
     );
@@ -105,16 +109,23 @@ export class Menu {
         h('h1', null, 'Greyline'),
         h('p', { class: 'tag' }, 'Everything in the valley belongs to whoever walks out with it.'),
         entry('Enter raid', 'Plan a route and deploy', () => this.go('deploy'), 'go'),
+        this.#scavEntry(entry),
         entry('Character', `${p.stash.items.length} items in the stash`, () => this.go('character')),
         entry('Vendors', 'Buy, sell and earn trust', () => this.go('vendors')),
         entry('Flea market', p.fleaOpen ? `${p.market.listings.length} offers from other players` : `Opens at level ${FLEA_LEVEL}. You are level ${p.level}`, () => this.go('flea'), p.fleaOpen ? '' : 'locked'),
         entry('Jobs', this.#ready ? `${plural(this.#ready, 'job')} ready to hand in` : 'Work from the vendors', () => this.go('jobs')),
-        entry('Hideout', 'Build it up with what you find', () => this.go('hideout')),
+        entry('Hideout', waiting(p).length ? `${plural(waiting(p).length, 'station')} ready to collect from` : 'Build, craft and send out crews', () => this.go('hideout')),
         h('div', { class: 'switches' }, this.#switch('Sound', 'sound', (on) => this.sound.enable(on)), this.#switch('Raid again automatically', 'autoRaid'), this.#switch('Sell spare loot automatically', 'autoSell')),
       ),
       h('div', { class: 'home-figure' }, this.#operator('figure'),
         h('dl', { class: 'record' }, [['Raids', record.raids], ['Got out alive', record.raids ? `${Math.round((record.survived / record.raids) * 100)}%` : 'None yet'], ['Kills', record.kills], ['Longest shot', `${record.longest} m`], ['Best haul', money(record.best)], ['Trophies', `${p.trophies.length} of 4`]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b)))))),
     ];
+  }
+
+  /** Out as a scavenger: free, random gear, and a wait between goes. */
+  #scavEntry(entry) {
+    const minutes = Math.ceil(this.profile.scavMinutes());
+    return entry('Scav run', minutes ? `Ready in ${plural(minutes, 'minute')}` : 'Ready. Random gear, nothing of yours at risk', () => (minutes ? this.toast(`Your scav is resting for ${plural(minutes, 'more minute')}.`, 'bad') : this.deploy(true)), minutes ? 'locked' : 'scav');
   }
 
   #switch(label, key, then) {
@@ -269,18 +280,36 @@ export class Menu {
     const stock = p.stockOf(this.vendor);
     const buying = typeof this.selected === 'string' ? stock.find((o) => o.item.id === this.selected) : null;
     const minutes = Math.max(1, Math.ceil(30 - (Date.now() - p.stock.at) / 60e3));
-    const job = openTasks(p.tasks.done).find((t) => t.vendor === this.vendor);
+    const job = p.openJobs.find((t) => t.vendor === this.vendor);
     return [
-      h('section', { class: 'panel people' }, h('h2', null, 'Vendors'), Object.entries(VENDORS).map(([id, o]) => h('button', { type: 'button', class: `person ${id === this.vendor ? 'on' : ''}`, onclick: () => { this.vendor = id; this.pick(null); } }, h('b', null, o.name), h('span', null, o.job), h('span', { class: 'pips', 'aria-label': `Trust level ${p.trust(id)} of 3` }, [1, 2, 3].map((n) => h('i', { class: n <= p.trust(id) ? 'on' : '' })))))),
+      h('section', { class: 'panel people' }, h('h2', null, 'Vendors'), h('div', { class: 'scroll', 'data-scroll': 'people' }, Object.entries(VENDORS).map(([id, o]) => h('button', { type: 'button', class: `person ${id === this.vendor ? 'on' : ''} ${p.vendorOpen(id) ? '' : 'closed'}`, onclick: () => { this.vendor = id; this.pick(null); } }, h('b', null, o.name), h('span', null, p.vendorOpen(id) ? o.job : this.#opensText(id)), p.vendorOpen(id) && h('span', { class: 'pips', 'aria-label': `Trust level ${p.trust(id)} of 3` }, [1, 2, 3].map((n) => h('i', { class: n <= p.trust(id) ? 'on' : '' }))))))),
       h('section', { class: 'panel shop' },
         h('h2', null, v.name, h('small', null, `Trust ${trust} of 3. Restocks in ${plural(minutes, 'minute')}`)),
-        h('p', { class: 'note' }, v.about, ' ', trust < 3 && 'Finish jobs to raise trust and see more stock.'),
+        h('p', { class: 'note' }, v.about, ' ', h('b', null, `Pays best for ${this.#paysBest(this.vendor)}.`)),
+        !p.vendorOpen(this.vendor) && h('div', { class: 'lock' }, h('b', null, 'Won’t deal with you yet'), h('span', null, `${this.#opensText(this.vendor)}. You are level ${p.level}.`)),
         job && h('button', { type: 'button', class: 'job-line', onclick: () => this.go('jobs') }, h('b', null, `Job: ${job.name}`), h('span', null, this.#progressText(job))),
         h('div', { class: 'scroll wares', 'data-scroll': 'shop' }, stock.map((o) => h('button', { type: 'button', class: `ware ${o.locked ? 'locked' : ''} ${this.selected === o.item.id ? 'on' : ''}`, onclick: () => this.pick(o.item.id) },
-          itemPicture(o.item), h('b', null, ITEMS[o.item.id].name), h('span', { class: o.price > p.money ? 'price short' : 'price' }, o.locked ? `Trust ${o.trust}` : o.left ? money(o.price) : 'Sold out'), !o.locked && h('small', null, `${o.left} left`))))),
+          itemPicture(o.item), h('b', null, ITEMS[o.item.id].name), h('span', { class: `price ${o.trade ? 'trade' : ''} ${o.price > p.money || (o.trade && !p.hasAll(o.trade)) ? 'short' : ''}` }, o.locked ? `Trust ${o.trust}` : !o.left ? 'Sold out' : o.trade ? this.#tradeText(o.trade) : money(o.price)), !o.locked && h('small', null, `${o.left} left`))))),
       this.#stash('Your stash'),
-      buying ? h('aside', { class: 'detail' }, itemCard(p, buying.item, [[buying.locked ? `Needs trust level ${buying.trust}` : `Buy for ${money(buying.price)}`, () => this.act(() => p.buy(this.vendor, buying.item.id), `Bought: ${ITEMS[buying.item.id].name}`), 'main', buying.locked || !buying.left || buying.price > p.money]], { price: buying.price, onclose: () => this.pick(null) })) : this.#detail(),
+      buying ? h('aside', { class: 'detail' }, itemCard(p, buying.item, [[buying.locked ? (p.vendorOpen(this.vendor) ? `Needs trust level ${buying.trust}` : this.#opensText(this.vendor)) : buying.trade ? 'Trade' : `Buy for ${money(buying.price)}`, () => this.act(() => p.buy(this.vendor, buying.item.id), `${buying.trade ? 'Traded for' : 'Bought'}: ${ITEMS[buying.item.id].name}`), 'main', buying.locked || !buying.left || buying.price > p.money || (buying.trade && !p.hasAll(buying.trade))]], { price: buying.price, onclose: () => this.pick(null) }), buying.trade && h('div', { class: 'asking' }, h('h4', null, 'Wants in return'), this.needs(buying.trade))) : this.#detail(),
     ];
+  }
+
+  #opensText(id) {
+    const { level, job } = VENDORS[id].opens;
+    const task = TASKS.find((t) => t.id === job);
+    const parts = [this.profile.level < level && `level ${level}`, task && !this.profile.tasks.done.includes(job) && `the job “${task.name}”`].filter(Boolean);
+    return `Needs ${parts.join(' and ')}`;
+  }
+
+  #paysBest(id) {
+    const { buys } = VENDORS[id];
+    const top = Math.max(...Object.values(buys));
+    return Object.keys(buys).filter((k) => buys[k] === top).map((k) => ({ gun: 'weapons', mod: 'attachments', armor: 'armor', helmet: 'helmets', pack: 'bags', material: 'materials', medical: 'medical supplies', food: 'food', valuable: 'valuables', trophy: 'trophies' })[k]).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  }
+
+  #tradeText(trade) {
+    return Object.entries(trade).map(([id, n]) => h('span', { title: ITEMS[id].name }, `${n}×`, h('img', { src: iconFor({ id }), alt: ITEMS[id].name })));
   }
 
   // ---- Flea market -----------------------------------------------------------------------------
@@ -288,7 +317,7 @@ export class Menu {
   #flea() {
     const { profile: p, flea } = this;
     const now = Date.now();
-    const kinds = [['all', 'Everything'], ['gun', 'Weapons'], ['mod', 'Attachments'], ['gear', 'Gear'], ['material', 'Materials'], ['medical', 'Medical'], ['valuable', 'Valuables']];
+    const kinds = [['all', 'Everything'], ['gun', 'Weapons'], ['mod', 'Attachments'], ['gear', 'Gear'], ['material', 'Materials'], ['medical', 'Medical'], ['food', 'Food'], ['valuable', 'Valuables']];
     const matches = (l) => flea.kind === 'all' || ITEMS[l.item.id].kind === flea.kind || (flea.kind === 'gear' && ['armor', 'helmet', 'pack'].includes(ITEMS[l.item.id].kind)) || (flea.kind === 'valuable' && ITEMS[l.item.id].kind === 'trophy');
     const off = (l) => l.price / goingRate(l.item, now) - 1;
     const list = p.market.listings.filter(matches).sort({ price: (a, b) => a.price - b.price, deal: (a, b) => off(a) - off(b), time: (a, b) => a.until - b.until }[flea.sort]);
@@ -354,11 +383,15 @@ export class Menu {
     if (goal.type === 'kill') return goal.kind === 'boss' ? 'Take down The Warden at the army checkpoint' : `Take down ${goal.count} ${who ?? 'enemies'}${goal.range ? ` from ${goal.range} m or farther` : ''}`;
     if (goal.type === 'visit') return `Reach the ${place} and get out alive${goal.count > 1 ? `, ${goal.count} times` : ''}`;
     if (goal.type === 'search') return `Search ${goal.count} containers`;
+    if (goal.type === 'build') return `Get the ${ROOMS[goal.room].name.toLowerCase()} to level ${goal.count} in your hideout`;
+    if (goal.type === 'craft') return `Craft ${goal.count} things${goal.station ? ` at the ${ROOMS[goal.station].name.toLowerCase()}` : ''}`;
+    if (goal.type === 'scavrun') return `Come home from ${goal.count} scav runs`;
     if (goal.type === 'survive') return `Get out alive ${goal.count} times`;
     return 'Hand over items from your stash';
   }
 
-  #needs(needs) {
+  /** Little tiles showing how many of each item there are against how many are wanted. */
+  needs(needs) {
     return h('div', { class: 'needs' }, Object.entries(needs).map(([id, n]) => {
       const have = this.profile.count(id);
       return h('span', { class: have >= n ? 'ok' : '', title: ITEMS[id].name }, h('img', { src: iconFor({ id }), alt: '' }), h('b', null, `${Math.min(have, n)}/${n}`), h('small', null, ITEMS[id].name));
@@ -367,28 +400,17 @@ export class Menu {
 
   #jobs() {
     const { profile: p } = this;
-    return Object.entries(VENDORS).map(([id, v]) => {
+    return Object.entries(VENDORS).sort(([a], [b]) => p.vendorOpen(b) - p.vendorOpen(a)).map(([id, v]) => {
+      if (!p.vendorOpen(id)) return h('section', { class: 'panel job closed' }, h('h2', null, v.name, h('small', null, v.job)), h('p', { class: 'note' }, v.about), h('p', { class: 'goal' }, `${this.#opensText(id)}.`));
       const all = TASKS.filter((t) => t.vendor === id);
       const task = all.find((t) => !p.tasks.done.includes(t.id));
       const done = all.filter((t) => p.tasks.done.includes(t.id)).length;
       const state = task && p.taskState(task);
       return h('section', { class: `panel job ${state?.ready ? 'ready' : ''}` }, h('h2', null, v.name, h('small', null, `${v.job}. ${done} of ${all.length} done`)),
-        task ? [h('h3', null, task.name), h('p', { class: 'quote' }, `“${task.text}”`), h('p', { class: 'goal' }, this.#goalText(task)), task.goal.items ? this.#needs(task.goal.items) : h('div', { class: 'meter' }, h('i', { style: { '--v': state.have / state.need } }), h('b', null, `${state.have} of ${state.need}`)),
-          h('p', { class: 'reward' }, 'Reward: ', h('b', null, money(task.money)), `, ${task.xp} experience, trust`, task.item && [' and ', h('b', null, ITEMS[task.item].name)]),
+        task ? [h('h3', null, task.name), h('p', { class: 'quote' }, `“${task.text}”`), h('p', { class: 'goal' }, this.#goalText(task)), task.goal.items ? this.needs(task.goal.items) : h('div', { class: 'meter' }, h('i', { style: { '--v': state.have / state.need } }), h('b', null, `${state.have} of ${state.need}`)),
+          h('p', { class: 'reward' }, 'Reward: ', h('b', null, money(task.money * p.effects.jobPay)), `, ${task.xp} experience, trust`, task.item && [' and ', h('b', null, ITEMS[task.item].name)]),
           h('button', { type: 'button', class: 'btn main', disabled: !state.ready, onclick: () => this.act(() => p.finishTask(task.id), `Job done: ${task.name}`) }, state.ready ? 'Hand in' : 'Not finished yet')]
           : h('p', { class: 'note' }, 'No more work for now. You have their full trust.'));
-    });
-  }
-
-  #hideout() {
-    const { profile: p } = this;
-    return Object.entries(ROOMS).map(([id, room]) => {
-      const level = p.rooms[id] ?? 0;
-      const next = nextLevel(id, p.rooms);
-      const can = next && p.money >= next.money && p.hasAll(next.needs);
-      return h('section', { class: `panel room ${can ? 'ready' : ''}` }, h('h2', null, room.name, h('small', null, `Level ${level} of ${room.levels.length}`)), h('p', { class: 'note' }, room.about),
-        level > 0 && h('p', { class: 'goal' }, 'Now: ', h('b', null, room.levels[level - 1].gives)),
-        next ? [h('p', { class: 'goal' }, 'Next: ', h('b', null, next.gives)), this.#needs(next.needs), h('button', { type: 'button', class: 'btn main', disabled: !can, onclick: () => this.act(() => p.upgrade(id), `${room.name} is now level ${level + 1}`) }, `Build for ${money(next.money)}`)] : h('p', { class: 'note' }, 'Fully built.'));
     });
   }
 
@@ -406,7 +428,7 @@ export class Menu {
     const { profile: p, map } = this;
     const { settings, kit } = p;
     this.picture ??= paintMap(map, 8);
-    const goals = openTasks(p.tasks.done).filter((t) => t.goal.place).map((t) => t.goal.place);
+    const goals = p.openJobs.filter((t) => t.goal.place).map((t) => t.goal.place);
     const canvas = h('canvas', { class: 'valley', width: this.picture.width, height: this.picture.height, 'aria-hidden': 'true' });
     const c = canvas.getContext('2d');
     c.drawImage(this.picture, 0, 0);
@@ -436,10 +458,15 @@ export class Menu {
         h('h2', null, 'Taking in', h('button', { type: 'button', class: 'mini', onclick: () => this.go('character') }, 'Change')),
         h('div', { class: 'taking' }, WORN.map((s) => h('div', null, kit[s] ? itemPicture(kit[s]) : h('i', null, '–'), h('span', null, kit[s] ? ITEMS[kit[s].id].name : s === 'gun' ? 'Basic PM-9 pistol' : `No ${SLOT_NAMES[s].toLowerCase()}`)))),
         h('button', { type: 'button', class: 'mini wide', onclick: () => this.act(() => p.gearUp(), 'Filled empty slots and repaired your armor') }, 'Fill empty slots and repair for me'),
-        h('p', { class: 'note' }, `Two grenades (${COMMANDS.grenade.radius / TILE} m blast) and medical supplies are included. `, h('b', null, money(risk)), ' is lost if you die.'),
+        h('h2', null, 'Before you go'), this.#boost('ration', 'eat', 'Eat a hot ration', '25% more experience'), this.#boost('stims', 'stim', 'Take a stimulant', '20% less damage'),
+        h('p', { class: 'note' }, `${plural(COMMANDS.grenade.count + p.effects.grenades, 'grenade')}, ${plural(MEDICAL.medkits + p.effects.medkits, 'medkit')} and ${plural(MEDICAL.bandages + p.effects.bandages, 'bandage')} are included. `, h('b', null, money(risk)), ' is lost if you die.'),
         this.#switch('Raid again automatically', 'autoRaid'),
         h('button', { type: 'button', class: 'btn main deploy-go', onclick: () => this.deploy() }, 'Deploy')),
     ];
+  }
+
+  #boost(id, key, label, gives) {
+    return this.#switch(`${label}: ${gives} (${this.profile.count(id)} in stash)`, key);
   }
 
   // ---- After a raid ----------------------------------------------------------------------------------------
@@ -451,20 +478,21 @@ export class Menu {
     const best = r.items.slice(0, 14);
     const auto = h('span', { class: 'note' });
     const sheet = h('div', { class: `report ${r.survived ? 'lived' : 'died'}` }, h('div', { class: 'report-box' },
-      h('h2', null, r.survived ? 'Extracted' : 'Killed in action'),
-      h('p', { class: 'tag' }, r.survived ? `Out by the ${r.exit} after ${clock(r.time)}.` : r.killer.gun ? `${r.killer.name} got you with a ${ITEMS[r.killer.gun].name} after ${clock(r.time)}. Gear worth ${money(r.lostValue)} is gone.` : `You bled out after ${clock(r.time)}.`),
-      h('dl', { class: 'record' }, [['Kills', r.kills], ['Containers', r.stats.containers], ['Longest shot', `${r.stats.longest} m`], ['Experience', `+${r.xp}`], [r.survived ? 'Haul' : 'Saved in pouch', money(r.lootValue)]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b))))),
+      h('h2', null, r.scav ? (r.survived ? 'Your scav made it' : 'Your scav didn’t make it') : r.survived ? 'Extracted' : 'Killed in action'),
+      h('p', { class: 'tag' }, r.survived ? `Out by the ${r.exit} after ${clock(r.time)}.` : r.killer.gun ? `${r.killer.name} got you with a ${ITEMS[r.killer.gun].name} after ${clock(r.time)}. ${r.scav ? 'Nothing of yours was lost.' : `Gear worth ${money(r.lostValue)} is gone.`}` : `You bled out after ${clock(r.time)}.`),
+      h('dl', { class: 'record' }, [['Kills', r.kills], ['Containers', r.stats.containers], ['Longest shot', `${r.stats.longest} m`], ['Experience', `+${r.xp}`], [r.survived || r.scav ? 'Haul' : 'Saved in pouch', money(r.lootValue)]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b))))),
       r.levels > 0 && h('p', { class: 'gain' }, `Level ${p.level}${p.level >= FLEA_LEVEL && p.level - r.levels < FLEA_LEVEL ? '. The flea market is open!' : ''}`),
       Object.entries(r.skills).map(([id, n]) => h('p', { class: 'gain' }, `${SKILLS[id].name} ${n}: ${SKILLS[id].gives(n).toLowerCase()}`)),
       r.tasks.map((t) => h('p', { class: 'gain' }, `${t.name}: ${t.ready ? 'ready to hand in' : `${t.have} of ${t.need}`}`)),
-      best.length > 0 && h('h4', null, 'Brought home'),
+      r.recovered.length > 0 && h('p', { class: 'gain' }, `Your people brought back the ${r.recovered.map((i) => ITEMS[i.id].name).join(' and ')}.`),
+      best.length > 0 && h('h4', null, r.scav ? 'Handed over to you' : 'Brought home'),
       h('div', { class: 'haul' }, best.map((i) => {
         const needed = purposes(p, i.id).find((n) => n.now);
         return h('div', { style: { '--tint': RARITIES[ITEMS[i.id].rarity].color } }, itemPicture(i), h('b', null, ITEMS[i.id].name), h('small', null, needed ? `For ${needed.short}` : money(valueOf(i))));
       }), r.items.length > 14 && h('div', { class: 'more' }, `and ${r.items.length - 14} more`)),
       r.sold > 0 && h('p', { class: 'note' }, `Spare loot sold for ${money(r.sold)}.`),
       r.left > 0 && h('p', { class: 'note' }, `Your stash is full, so ${plural(r.left, 'item')} went straight to the vendors.`),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn main', onclick: () => { next.stop(); sheet.remove(); next.again(); } }, 'Raid again'), h('button', { type: 'button', class: 'btn', onclick: close }, 'Main menu'), auto)));
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn main', onclick: () => { next.stop(); sheet.remove(); next.again(); } }, r.scav ? 'Raid with your own gear' : 'Raid again'), h('button', { type: 'button', class: 'btn', onclick: close }, 'Main menu'), auto)));
     sheet.addEventListener('pointerdown', () => next.stop(), { once: true });
     document.body.append(sheet);
     next.onTick = (s) => { auto.textContent = s > 0 ? `Raiding again in ${s}` : ''; };

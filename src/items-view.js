@@ -1,10 +1,10 @@
 import { ARMORS, GUNS, HELMETS, MODS, MOD_SLOTS, PACKS, RARITIES } from './config.js';
+import { CRAFTS } from './crafts.js';
 import { h, money } from './dom.js';
 import { sizeOf } from './grid.js';
-import { ROOMS } from './hideout.js';
+import { ROOMS, missingFor } from './hideout.js';
 import { iconFor } from './icons.js';
 import { ITEMS, KIND_NAMES, gunStats, useOf, valueOf } from './items.js';
-import { openTasks } from './tasks.js';
 
 const full = (id) => ARMORS[id]?.points ?? HELMETS[id]?.points;
 
@@ -12,18 +12,22 @@ const full = (id) => ARMORS[id]?.points ?? HELMETS[id]?.points;
 export function purposes(profile, id) {
   const out = [];
   const have = profile.count(id);
-  for (const task of openTasks(profile.tasks.done)) {
+  for (const task of profile.openJobs) {
     const n = task.goal.items?.[id];
     if (n) out.push({ now: have < n, short: `Job: ${task.name}`, text: `Job “${task.name}” needs ${n}. You have ${have} in the stash.` });
   }
+  const { planned } = profile;
   for (const [roomId, room] of Object.entries(ROOMS)) {
+    const ready = !missingFor(roomId, planned, profile.level).length;
     room.levels.forEach((level, i) => {
-      const built = profile.rooms[roomId] ?? 0;
+      const built = planned[roomId] ?? 0;
       const n = level.needs[id];
-      if (n && i >= built) out.push({ now: i === built && have < n, short: `${room.name} level ${i + 1}`, text: `${room.name} level ${i + 1} needs ${n}${i === built ? `. You have ${have} in the stash.` : ', later on.'}` });
+      if (n && i >= built) out.push({ now: ready && i === built && have < n, short: `${room.name} level ${i + 1}`, text: `${room.name} level ${i + 1} needs ${n}${ready && i === built ? `. You have ${have} in the stash.` : ', later on.'}` });
     });
   }
-  return out;
+  for (const c of CRAFTS) if (c.needs[id] && (planned[c.station] ?? 0) >= c.level) out.push({ now: false, short: `Craft ${c.name}`, text: `${ROOMS[c.station].name} recipe: ${c.name}.` });
+  // Nearest needs first, and only as many as anyone will read.
+  return out.sort((a, b) => b.now - a.now).slice(0, 6);
 }
 
 export function itemPicture(item, extra = {}) {
@@ -93,7 +97,7 @@ export function itemCard(profile, item, actions = [], { price, onclose } = {}) {
     h('p', { class: 'about' }, info.about),
     h('h4', null, 'What it’s for'),
     h('ul', { class: 'uses' }, h('li', null, useOf(item.id)), needs.map((n) => h('li', { class: n.now ? 'now' : '' }, n.text)),
-      ['material', 'medical'].includes(info.kind) && !needs.length && h('li', null, 'Nothing needs this any more, so it is safe to sell.')),
+      ['material', 'medical', 'food'].includes(info.kind) && !needs.length && h('li', null, 'Nothing needs this any more, so it is safe to sell.')),
     GUNS[item.id] && gunBars(item),
     GUNS[item.id] && h('p', { class: 'mods' }, MOD_SLOTS.map((slot) => h('span', null, `${slot}: `, h('b', null, item.mods?.[slot] ? ITEMS[item.mods[slot]].name : 'empty')))),
     armor && h('p', { class: 'mods' }, h('span', null, 'protection: ', h('b', null, `class ${armor.class}`)), h('span', null, 'condition: ', h('b', null, `${Math.round(item.points)} of ${armor.points}`))),

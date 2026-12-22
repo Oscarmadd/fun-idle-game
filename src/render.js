@@ -11,7 +11,7 @@ const LOOKS = {
   rival: { coat: '#2f3233', vest: '#20221f', head: '#26282a', pack: '#3a3a35' },
   boss: { coat: '#6e6047', vest: '#3a2a22', head: '#4d1f18', pack: null },
 };
-const GUN_LENGTH = { pm9: 6, breaker: 15, kestrel: 11, kr5: 14, vk308: 17, longbow: 20 };
+const GUN_LENGTH = { pm9: 6, breaker: 15, kestrel: 11, kr5: 14, vk308: 17, longbow: 20, harrow: 19, mauler: 18, wisp: 14 };
 const smooth = (a, b, k) => a + (b - a) * k;
 
 export class Renderer {
@@ -373,7 +373,7 @@ export class Renderer {
     c.rotate(low);
     c.fillStyle = '#191a18';
     c.fillRect(0, -0.9, len, 1.5);
-    c.fillStyle = gun === 'kr5' ? '#6f6247' : gun === 'vk308' || gun === 'breaker' ? '#5a3f28' : gun === 'longbow' ? '#474d35' : '#2b2c2a';
+    c.fillStyle = gun === 'kr5' ? '#6f6247' : ['vk308', 'breaker', 'harrow'].includes(gun) ? '#5a3f28' : gun === 'longbow' ? '#474d35' : '#2b2c2a';
     c.fillRect(-1, -1.4, len * 0.55, 2.6);
     if (f.gun?.mods?.sight) { c.fillStyle = '#0f100f'; c.fillRect(2, -1.9, f.gun.mods.sight === 'dot' ? 2 : 5, 1.6); }
     c.restore();
@@ -566,10 +566,10 @@ export class Renderer {
       }
       const metres = Math.round(Math.hypot(e.x - op.x, e.y - op.y) / TILE);
       font(12);
-      c.fillStyle = e === op.target ? '#e0b48e' : 'rgba(214,208,189,.75)';
+      c.fillStyle = e.calm ? '#a8c47a' : e === op.target ? '#e0b48e' : 'rgba(214,208,189,.75)';
       c.shadowColor = '#000';
       c.shadowBlur = 4 * dpr;
-      c.fillText(`${e.type.name}  ${metres} m`, x, top - 8 * dpr);
+      c.fillText(`${e.type.name}${e.calm ? ' (friendly)' : ''}  ${metres} m`, x, top - 8 * dpr);
       c.shadowBlur = 0;
       if (e === op.target) {
         const r = (9 * cam.zoom + 8 * (1 - op.aim)) * dpr;

@@ -6,7 +6,6 @@ import { Menu } from './menu.js';
 import { Profile } from './profile.js';
 import { Raid, theValley } from './raid.js';
 import { Renderer } from './render.js';
-import { openTasks } from './tasks.js';
 
 const STEP = 1 / 60;
 const SPEEDS = [1, 2, 4];
@@ -45,16 +44,17 @@ const hud = new Hud($('hud'), profile, {
 });
 hud.setSpeed(speed);
 
-function deploy() {
+function deploy(asScav = false) {
   wait = null;
-  raid = new Raid(profile.raidSetup((Math.random() * 2 ** 32) >>> 0));
+  const seed = (Math.random() * 2 ** 32) >>> 0;
+  raid = new Raid(asScav ? profile.scavSetup(seed) : profile.raidSetup(seed));
   renderer.reset();
   menu.root.hidden = true;
   hud.start(raid);
 }
 
 function finish() {
-  const report = profile.finishRaid(raid.result);
+  const report = raid.scav ? profile.finishScav(raid.result) : profile.finishRaid(raid.result);
   profile.save();
   raid = null;
   hud.root.hidden = true;
@@ -100,7 +100,9 @@ function frame(now) {
   frame.last = now;
   if (now - lastTick > 4000) {
     lastTick = now;
-    for (const s of profile.catchUp()) toast(`${s.buyer} bought your ${ITEMS[s.item.id].name} for ${money(s.price)}`);
+    const { sold, news } = profile.catchUp();
+    for (const line of news.slice(-3)) toast(line);
+    for (const s of sold) toast(`${s.buyer} bought your ${ITEMS[s.item.id].name} for ${money(s.price)}`);
     if (!raid) {
       profile.save();
       // Redrawing would snatch focus from a box being typed in.
@@ -176,7 +178,7 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 window.addEventListener('pointerdown', () => { if (profile.settings.sound) sound.enable(true); }, { once: true });
 window.addEventListener('resize', () => renderer.resize());
 
-if (new URLSearchParams(location.search).has('debug')) window.game = { profile, menu, hud, renderer, openTasks, get raid() { return raid; }, set speed(v) { speed = v; } };
+if (new URLSearchParams(location.search).has('debug')) window.game = { profile, menu, hud, renderer, get raid() { return raid; }, set speed(v) { speed = v; } };
 
 menu.render();
 document.fonts?.ready.then(() => menu.render());

@@ -372,7 +372,7 @@ function prop(c, { kind, x: tx, y: ty, w: tw, h: th, variant: v }) {
 function container(c, { type, tx, ty }) {
   const x = tx * TILE;
   const y = ty * TILE;
-  const looks = { crate: '#64593c', toolbox: '#73311f', medbox: '#8b897b', drawers: '#5b452f', guncase: '#2d302c', gearbox: '#4b5442', safe: '#3f4448' };
+  const looks = { crate: '#64593c', toolbox: '#73311f', medbox: '#8b897b', drawers: '#5b452f', guncase: '#2d302c', gearbox: '#4b5442', safe: '#3f4448', fridge: '#a5a59a', computer: '#35393a' };
   slab(c, x + 1, y + 2, 14, 12, looks[type], 1.5);
   if (type === 'crate') { paint(c, x + 1, y + 7, 14, 1.4, 'rgba(0,0,0,.4)'); paint(c, x + 5, y + 4, 6, 2, 'rgba(210,200,160,.4)'); }
   if (type === 'medbox') { paint(c, x + 6.8, y + 4.5, 2.4, 7, '#87281c'); paint(c, x + 4.5, y + 6.8, 7, 2.4, '#87281c'); }
@@ -380,6 +380,8 @@ function container(c, { type, tx, ty }) {
   if (type === 'drawers') { paint(c, x + 1, y + 7.4, 14, 1, 'rgba(0,0,0,.5)'); paint(c, x + 7, y + 4.4, 2, 1.4, '#a5925c'); paint(c, x + 7, y + 10, 2, 1.4, '#a5925c'); }
   if (type === 'guncase') { paint(c, x + 3, y + 4, 10, 1, '#565a52'); paint(c, x + 4, y + 11, 2, 2, '#a5925c'); paint(c, x + 10, y + 11, 2, 2, '#a5925c'); }
   if (type === 'gearbox') paint(c, x + 3, y + 5, 10, 6, 'rgba(0,0,0,.25)', 1);
+  if (type === 'fridge') { paint(c, x + 1, y + 6, 14, 1, 'rgba(0,0,0,.5)'); paint(c, x + 12, y + 8, 1.4, 4, '#4a4b46'); }
+  if (type === 'computer') { paint(c, x + 3, y + 4, 10, 5, '#16211f'); paint(c, x + 4, y + 5, 5, 1, '#58806b'); paint(c, x + 3, y + 11, 10, 2, '#6d6f68'); }
   if (type === 'safe') { paint(c, x + 5, y + 5, 6, 6, '#23272a', 3); paint(c, x + 7, y + 7, 2, 2, '#a5925c', 1); }
 }
 

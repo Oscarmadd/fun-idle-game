@@ -9,7 +9,7 @@ import { makeRng } from './rng.js';
 export const FLEA_LEVEL = 15;
 export const FEE = 0.06;
 export const MAX_OFFERS = 6;
-const LISTINGS = 42;
+const LISTINGS = 70;
 const HOUR = 3600e3;
 
 const FIRST = ['Mosin', 'Rat', 'Grim', 'Salty', 'Duct', 'Cold', 'Lucky', 'Half', 'Rusty', 'Old', 'Silent', 'Wet', 'Bush', 'Tin', 'Gravel', 'Quiet', 'Border', 'Night', 'Loot', 'Broken'];

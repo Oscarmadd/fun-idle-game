@@ -1,15 +1,22 @@
-import { ARMORS, HELMETS, MODS, PACKS, POUCH } from './config.js';
-import { autoPut, makeGrid, remove, tidy } from './grid.js';
-import { ROOMS, effects as roomEffects, nextLevel, wanted } from './hideout.js';
+import { ARMORS, HELMETS, MODS, PACKS, POUCHES } from './config.js';
+import { CRAFTS } from './crafts.js';
+import { autoPut, makeGrid, remove, tidy, usedSquares } from './grid.js';
+import { ROOMS, effects as roomEffects, missingFor, nextLevel, wanted } from './hideout.js';
 import { ITEMS, gunStats, makeItem, reserveIds, valueOf } from './items.js';
 import { FEE, FLEA_LEVEL, MAX_OFFERS, makeMarket, moveMarket } from './market.js';
+import { scavKit } from './scav.js';
 import { SKILLS, skillGains, skillLevel } from './skills.js';
 import { TASKS, openTasks, raidProgress } from './tasks.js';
-import { FIXER_PAYS, MARKUP, PAYS, RESTOCK_MINUTES, VENDORS, trustFrom } from './vendors.js';
+import { MARKUP, RESTOCK_MINUTES, VENDORS, trustFrom } from './vendors.js';
+import { makeBase, powered, runHideout } from './workshop.js';
 
 const KEY = 'greyline-save-1';
 const STASH_W = 10;
 const STASH_ROWS = 16;
+/** Minutes between scav runs. */
+export const SCAV_WAIT = 20;
+/** Of each kind of gear, how many of the best are kept when the stash gets full. */
+const SPARE_GEAR = 3;
 export const WORN = ['gun', 'armor', 'helmet', 'pack'];
 
 export const xpNeed = (level) => 500 + (level - 1) * 280;
@@ -19,10 +26,12 @@ export class Profile {
   constructor(saved, now = Date.now()) {
     Object.assign(this, {
       money: 25000, xp: 0, level: 1, rooms: {}, skills: {}, luck: { misses: 0, found: 0 }, trophies: [],
-      stash: makeGrid({ w: STASH_W, h: STASH_ROWS }), kit: { gun: null, armor: null, helmet: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pouch: makeGrid(POUCH) },
-      tasks: { done: [], progress: {} }, stock: { at: 0, left: {} }, market: makeMarket(), record: { raids: 0, survived: 0, kills: 0, streak: 0, best: 0, longest: 0 },
-      income: { at: now }, settings: { stance: 'careful', plan: [], autoSell: true, autoRaid: false, sound: false },
+      stash: makeGrid({ w: STASH_W, h: STASH_ROWS }), kit: { gun: null, armor: null, helmet: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pouch: makeGrid(POUCHES[0]) },
+      tasks: { done: [], progress: {} }, stock: { at: 0, left: {} }, market: makeMarket(), record: { raids: 0, survived: 0, kills: 0, streak: 0, best: 0, longest: 0, scavs: 0 },
+      base: makeBase(now), scavAt: 0, settings: {},
     }, saved);
+    this.settings = { stance: 'careful', plan: [], autoSell: true, autoRaid: false, sound: false, autoFuel: true, eat: false, stim: false, ...this.settings };
+    delete this.income;
     if (saved) reserveIds(Math.max(0, ...this.#everything().map((i) => i.uid)));
     else this.#firstKit();
     this.#growStash();
@@ -46,7 +55,7 @@ export class Profile {
   }
 
   #everything() {
-    return [...this.stash.items, ...WORN.map((s) => this.kit[s]).filter(Boolean), ...this.kit.packGrid.items, ...this.kit.pouch.items, ...this.market.listings.map((l) => l.item), ...this.market.mine.map((l) => l.item)];
+    return [...this.stash.items, ...WORN.map((s) => this.kit[s]).filter(Boolean), ...this.kit.packGrid.items, ...this.kit.pouch.items, ...this.market.listings.map((l) => l.item), ...this.market.mine.map((l) => l.item), ...Object.values(this.base.jobs).flatMap((j) => j.items ?? [])];
   }
 
   #firstKit() {
@@ -58,24 +67,23 @@ export class Profile {
   }
 
   #growStash() {
-    this.stash.h = STASH_ROWS + roomEffects(this.rooms).rows;
+    const { rows, pouch } = roomEffects(this.rooms);
+    this.stash.h = STASH_ROWS + rows;
+    Object.assign(this.kit.pouch, POUCHES[pouch]);
   }
 
   /** Hideout and skill effects together. */
   get effects() {
-    const out = { pace: 1, searchSpeed: 1, damage: 1, haggle: 1, ...roomEffects(this.rooms) };
+    const out = { haggle: 1, ...roomEffects(this.rooms, powered(this)) };
     for (const [id, skill] of Object.entries(SKILLS)) {
       for (const [key, value] of Object.entries(skill.effect(skillLevel(this.skills[id] ?? 0).level))) out[key] *= value;
     }
     return out;
   }
 
-  /** Runs whatever happened while the game was closed. Returns flea market sales. */
+  /** Runs whatever happened while the game was closed. Returns flea market sales and hideout news. */
   catchUp(now = Date.now()) {
-    const hours = Math.min(12, Math.max(0, now - this.income.at) / 3600e3);
-    const { income } = this.effects;
-    if (income && hours * income >= 1) this.money += Math.floor(hours * income);
-    if (!income || hours * income >= 1) this.income.at = now;
+    const news = runHideout(this, now);
     if (now - this.stock.at > RESTOCK_MINUTES * 60e3) this.stock = { at: now, left: {} };
     const sold = moveMarket(this.market, now);
     for (const s of sold) {
@@ -83,7 +91,7 @@ export class Profile {
       this.market.log.unshift({ id: s.item.id, price: s.price, buyer: s.buyer, at: now });
     }
     this.market.log.length = Math.min(this.market.log.length, 12);
-    return sold;
+    return { sold, news };
   }
 
   // ---- Moving gear around ---------------------------------------------------
@@ -212,17 +220,44 @@ export class Profile {
 
   // ---- What things are wanted for ---------------------------------------------
 
+  /** Jobs that vendors are offering now, one each. */
+  get openJobs() {
+    return openTasks(this.tasks.done).filter((t) => this.vendorOpen(t.vendor));
+  }
+
+  #jobNeeds(id) {
+    return this.openJobs.reduce((n, t) => n + (t.goal.items?.[id] ?? 0), 0);
+  }
+
+  /** Station levels as they will be once the current building work is done. */
+  get planned() {
+    const out = { ...this.rooms };
+    for (const id in this.base.builds) out[id] = (out[id] ?? 0) + 1;
+    return out;
+  }
+
   /** How many more of an item the hideout and open jobs want than the player has. */
   wants(id) {
-    const jobs = openTasks(this.tasks.done).reduce((n, t) => n + (t.goal.items?.[id] ?? 0), 0);
-    return Math.max(0, wanted(id, this.rooms) + jobs - this.count(id));
+    return Math.max(0, wanted(id, this.planned, this.level) + this.#jobNeeds(id) - this.count(id));
+  }
+
+  /** How many of an item are worth holding on to, looking a little further ahead than `wants`. */
+  #keep(id) {
+    const { kind } = ITEMS[id];
+    const soon = Object.keys(ROOMS).reduce((n, room) => {
+      const next = nextLevel(room, this.planned);
+      return n + (next && next.rank <= this.level + 3 ? next.needs[id] ?? 0 : 0);
+    }, 0);
+    const craft = Math.max(0, ...CRAFTS.filter((c) => c.needs[id] && (this.rooms[c.station] ?? 0) >= c.level).map((c) => c.needs[id]));
+    const spare = { gpu: 12, fuel: 3, ration: 4, stims: 4, moonshine: 2, tag: 6, coin: 1 }[id] ?? (kind === 'valuable' ? 0 : 1);
+    return soon + this.#jobNeeds(id) + craft + spare;
   }
 
   count(id) {
     return this.stash.items.filter((i) => i.id === id).length;
   }
 
-  #spend(needs) {
+  spend(needs) {
     for (const [id, n] of Object.entries(needs)) for (let i = 0; i < n; i++) remove(this.stash, this.stash.items.find((o) => o.id === id));
   }
 
@@ -230,16 +265,33 @@ export class Profile {
     return Object.entries(needs).every(([id, n]) => this.count(id) >= n);
   }
 
+  /** Starts building the next level of a station. Small jobs finish on the spot. */
   upgrade(room) {
+    if (this.base.builds[room]) return 'It is already being built.';
     const level = nextLevel(room, this.rooms);
     if (!level) return `${ROOMS[room].name} is finished.`;
+    const missing = missingFor(room, this.rooms, this.level);
+    if (missing.length) return `Needs ${missing.join(' and ')} first.`;
     if (this.money < level.money) return 'You can’t afford that yet.';
     if (!this.hasAll(level.needs)) return 'You are missing materials.';
     this.money -= level.money;
-    this.#spend(level.needs);
-    this.rooms[room] = (this.rooms[room] ?? 0) + 1;
-    this.#growStash();
+    this.spend(level.needs);
+    if (level.minutes) this.base.builds[room] = { left: level.minutes, total: level.minutes };
+    else this.finishBuild(room);
     return null;
+  }
+
+  finishBuild(room) {
+    this.rooms[room] = (this.rooms[room] ?? 0) + 1;
+    // A new generator comes with something in the tank.
+    if (room === 'generator' && this.rooms.generator === 1) this.base.fuel = 120;
+    this.upkeep(20);
+    this.#growStash();
+  }
+
+  /** Building and crafting teach the hideout skill. */
+  upkeep(minutes) {
+    this.skills.upkeep = (this.skills.upkeep ?? 0) + 8 + Math.min(60, minutes * 0.5);
   }
 
   // ---- Vendors ------------------------------------------------------------------
@@ -248,10 +300,16 @@ export class Profile {
     return Math.min(3, trustFrom(TASKS.filter((t) => t.vendor === vendor && this.tasks.done.includes(t.id)).length));
   }
 
+  /** Some vendors only deal with people who have made a name for themselves. */
+  vendorOpen(vendor) {
+    const { level = 1, job } = VENDORS[vendor].opens ?? {};
+    return this.level >= level && (!job || this.tasks.done.includes(job));
+  }
+
   stockOf(vendor) {
-    return VENDORS[vendor].stock.map(([id, trust, count, mods]) => {
+    return VENDORS[vendor].stock.map(([id, trust, count, { mods, trade } = {}]) => {
       const item = { id, mods: mods ?? (ITEMS[id].kind === 'gun' ? {} : undefined), points: (ARMORS[id] ?? HELMETS[id])?.points };
-      return { item, trust, locked: trust > this.trust(vendor), left: this.stock.left[`${vendor}.${id}`] ?? count, price: Math.round(valueOf(item) * MARKUP) };
+      return { item, trust, trade, locked: !this.vendorOpen(vendor) || trust > this.trust(vendor), left: this.stock.left[`${vendor}.${id}`] ?? count, price: trade ? 0 : Math.round(valueOf(item) * MARKUP) };
     });
   }
 
@@ -260,8 +318,10 @@ export class Profile {
     if (offer.locked) return `Needs trust level ${offer.trust}.`;
     if (offer.left <= 0) return 'Sold out until the next restock.';
     if (offer.price > this.money) return 'You can’t afford that.';
+    if (offer.trade && !this.hasAll(offer.trade)) return 'You don’t have what they want for it.';
     if (!autoPut(this.stash, makeItem(id, offer.item.mods))) return 'The stash is full.';
     this.money -= offer.price;
+    if (offer.trade) this.spend(offer.trade);
     this.stock.left[`${vendor}.${id}`] = offer.left - 1;
     return null;
   }
@@ -269,9 +329,8 @@ export class Profile {
   /** The best vendor offer for an item, as `{ vendor, price }`. */
   bestOffer(item) {
     const { kind } = ITEMS[item.id];
-    const vendor = Object.keys(VENDORS).find((id) => id !== 'fixer' && VENDORS[id].buys.includes(kind)) ?? 'fixer';
-    const rate = vendor === 'fixer' && !['valuable', 'trophy'].includes(kind) ? FIXER_PAYS : PAYS;
-    return { vendor, price: Math.round(valueOf(item) * Math.min(0.9, rate * this.effects.haggle)) };
+    const vendor = Object.keys(VENDORS).filter((id) => VENDORS[id].buys[kind] && this.vendorOpen(id)).reduce((a, b) => (VENDORS[b].buys[kind] > VENDORS[a].buys[kind] ? b : a));
+    return { vendor, price: Math.round(valueOf(item) * Math.min(0.9, VENDORS[vendor].buys[kind] * this.effects.haggle)) };
   }
 
   sell(uid) {
@@ -288,19 +347,22 @@ export class Profile {
     return null;
   }
 
-  /** Things from the stash that nothing needs: valuables and spare materials. */
+  /** Things from the stash that nothing needs. Spare gear only counts once the stash is getting full. */
   get junk() {
-    const spare = {};
-    return this.stash.items.filter((i) => {
-      const { kind } = ITEMS[i.id];
-      if (kind === 'valuable' || kind === 'material' || kind === 'medical') {
-        const jobs = openTasks(this.tasks.done).reduce((n, t) => n + (t.goal.items?.[i.id] ?? 0), 0);
-        // Keep a couple of materials back for later levels too.
-        const keep = wanted(i.id, this.rooms) + jobs + (kind === 'valuable' ? 0 : 1);
-        spare[i.id] = (spare[i.id] ?? 0) + 1;
-        return spare[i.id] > keep;
-      }
-      return false;
+    const seen = {};
+    const keep = {};
+    const crowded = usedSquares(this.stash) > this.stash.w * this.stash.h * 0.7;
+    const best = {};
+    if (crowded) for (const item of [...this.stash.items].sort((a, b) => valueOf(b) - valueOf(a))) (best[ITEMS[item.id].kind] ??= []).push(item);
+    return this.stash.items.filter((item) => {
+      const { id } = item;
+      const { kind } = ITEMS[id];
+      if (crowded && WORN.includes(kind)) return best[kind].indexOf(item) >= SPARE_GEAR;
+      if (crowded && kind === 'mod') return best.mod.filter((o) => o.id === id).indexOf(item) >= 2;
+      if (!['valuable', 'material', 'medical', 'food'].includes(ITEMS[id].kind)) return false;
+      keep[id] ??= this.#keep(id);
+      seen[id] = (seen[id] ?? 0) + 1;
+      return seen[id] > keep[id];
     });
   }
 
@@ -316,6 +378,10 @@ export class Profile {
   // ---- Jobs ------------------------------------------------------------------------
 
   taskState(task) {
+    if (task.goal.type === 'build') {
+      const have = Math.min(task.goal.count, this.rooms[task.goal.room] ?? 0);
+      return { have, need: task.goal.count, ready: have >= task.goal.count };
+    }
     if (task.goal.type === 'bring') {
       const parts = Object.entries(task.goal.items).map(([id, n]) => [Math.min(n, this.count(id)), n]);
       const have = parts.reduce((s, [a]) => s + a, 0);
@@ -326,19 +392,24 @@ export class Profile {
     return { have, need: task.goal.count, ready: have >= task.goal.count };
   }
 
+  /** Moves jobs that count things done outside a raid. */
+  countJob(type, what) {
+    for (const { id, goal } of this.openJobs) if (goal.type === type && (!goal.station || goal.station === what)) this.tasks.progress[id] = (this.tasks.progress[id] ?? 0) + 1;
+  }
+
   finishTask(id) {
     const task = TASKS.find((t) => t.id === id);
     if (this.tasks.done.includes(id) || !this.taskState(task).ready) return 'That job isn’t finished yet.';
-    if (task.goal.items) this.#spend(task.goal.items);
+    if (task.goal.items) this.spend(task.goal.items);
     if (task.item && !autoPut(this.stash, makeItem(task.item, task.item === 'longbow' ? { sight: 'scope8' } : {}))) this.money += ITEMS[task.item].value;
     this.tasks.done.push(id);
-    this.money += task.money;
+    this.money += Math.round(task.money * this.effects.jobPay);
     this.addXp(task.xp);
     return null;
   }
 
   addXp(amount) {
-    this.xp += Math.round(amount);
+    this.xp += Math.round(amount * this.effects.xpGain);
     const from = this.level;
     while (this.xp >= xpNeed(this.level)) this.xp -= xpNeed(this.level++);
     return this.level - from;
@@ -361,7 +432,9 @@ export class Profile {
     return null;
   }
 
-  fleaFee = (price) => Math.round(price * FEE);
+  fleaFee(price) {
+    return Math.round(price * FEE * this.effects.fee);
+  }
 
   fleaSell(uid, price) {
     const found = this.find(uid);
@@ -396,10 +469,10 @@ export class Profile {
         this.equip(spare.uid);
         continue;
       }
-      const vendor = slot === 'gun' ? 'gunsmith' : 'quartermaster';
-      const offers = this.stockOf(vendor).filter((o) => ITEMS[o.item.id].kind === slot && !o.locked && o.left > 0 && o.price < this.money * (slot === 'gun' ? 0.6 : 0.3));
+      const offers = Object.keys(VENDORS).flatMap((vendor) => this.stockOf(vendor).map((o) => ({ ...o, vendor })))
+        .filter((o) => ITEMS[o.item.id].kind === slot && !o.locked && !o.trade && o.left > 0 && o.price < this.money * (slot === 'gun' ? 0.6 : 0.3));
       const best = offers.sort((a, b) => b.price - a.price)[0];
-      if (best && !this.buy(vendor, best.item.id)) this.equip(this.stash.items[this.stash.items.length - 1].uid);
+      if (best && !this.buy(best.vendor, best.item.id)) this.equip(this.stash.items[this.stash.items.length - 1].uid);
     }
     for (const slot of ['armor', 'helmet']) {
       const item = this.kit[slot];
@@ -409,25 +482,69 @@ export class Profile {
 
   /** Everything `new Raid()` needs. The kit is handed over, and comes back in `finishRaid`. */
   raidSetup(seed) {
-    return { seed, kit: this.kit, stance: this.settings.stance, plan: this.settings.plan, luck: this.luck, effects: this.effects, wants: (id) => this.wants(id) };
+    const { effects } = this;
+    const use = (id, on) => on && this.count(id) > 0 && (this.spend({ [id]: 1 }), true);
+    this.base.boost = { fed: use('ration', this.settings.eat), stim: use('stims', this.settings.stim) };
+    if (this.base.boost.stim) effects.damage *= 0.8;
+    return { seed, kit: this.kit, stance: this.settings.stance, plan: this.settings.plan, luck: this.luck, effects, wants: (id) => this.wants(id) };
+  }
+
+  scavMinutes(now = Date.now()) {
+    return Math.max(0, (this.scavAt - now) / 60e3);
+  }
+
+  /** A stranger with whatever they had on them. Nothing of the player's is at risk. */
+  scavSetup(seed) {
+    return { seed, scav: true, kit: scavKit(seed), stance: this.settings.stance, luck: this.luck, effects: { medkits: -1, bandages: -1, grenades: -1 }, wants: (id) => this.wants(id) };
+  }
+
+  /** Banks a scav run. They hand over everything if they make it out. */
+  finishScav(result, now = Date.now()) {
+    const { survived, stats, kit, pockets } = result;
+    const items = survived ? [...WORN.map((s) => kit[s]).filter(Boolean), ...kit.packGrid.items, ...pockets.items] : [];
+    const report = { ...result, scav: true, kills: stats.killList.length, items, levels: 0, skills: {}, tasks: [], recovered: [], lootValue: items.reduce((s, i) => s + valueOf(i), 0) };
+    report.xp = Math.round((stats.searched * 12 + stats.places.length * 40 + report.kills * 30 + (survived ? 150 : 0)) * this.effects.xpGain);
+    report.levels = this.addXp(report.xp / this.effects.xpGain);
+    this.scavAt = now + SCAV_WAIT * this.effects.scavWait * 60e3;
+    this.record.scavs += 1;
+    if (survived) this.countJob('scavrun');
+    this.#bringHome(items, report);
+    return report;
+  }
+
+  /** Loot goes home, dearest first, and anything that won't fit is sold on the spot. */
+  #bringHome(items, report) {
+    report.left = 0;
+    for (const item of items.sort((a, b) => valueOf(b) - valueOf(a))) {
+      if (ITEMS[item.id].kind === 'trophy' && !this.trophies.includes(item.id)) this.trophies.push(item.id);
+      remove(this.kit.packGrid, item);
+      remove(this.kit.pouch, item);
+      if (autoPut(this.stash, item)) continue;
+      this.money += this.bestOffer(item).price;
+      report.left += 1;
+    }
+    report.sold = this.settings.autoSell ? this.sellJunk() : 0;
   }
 
   /** Banks a finished raid. Returns what to show on the report. */
   finishRaid(result) {
     const { survived, stats, kit, pockets } = result;
+    const fx = this.effects;
     const kills = stats.killList.length;
     const pack = kit.packGrid.items;
     const brought = survived ? [...pack, ...pockets.items, ...kit.pouch.items] : [...kit.pouch.items];
-    const report = { ...result, kills, items: brought, xp: 0, levels: 0, skills: {}, tasks: [], left: 0, sold: 0 };
-    report.xp = Math.round((stats.killList.reduce((s, k) => s + { scav: 40, deserter: 65, guard: 95, rival: 130, boss: 500 }[k.kind], 0) + stats.searched * 18 + stats.places.length * 60 + (survived ? 300 : 0)) * (survived ? 1 : 0.6));
+    const report = { ...result, kills, items: brought, xp: 0, levels: 0, skills: {}, tasks: [], recovered: [] };
+    report.xp = Math.round((stats.killList.reduce((s, k) => s + { scav: 40, deserter: 65, guard: 95, rival: 130, boss: 500 }[k.kind], 0) + stats.searched * 18 + stats.places.length * 60 + (survived ? 300 : 0)) * (survived ? 1 : 0.6) * (this.base.boost.fed ? 1.25 : 1));
+    this.base.boost = {};
     report.levels = this.addXp(report.xp);
+    report.xp = Math.round(report.xp * fx.xpGain);
     for (const [id, gain] of Object.entries(skillGains(result))) {
       const before = skillLevel(this.skills[id] ?? 0).level;
-      this.skills[id] = (this.skills[id] ?? 0) + gain;
+      this.skills[id] = (this.skills[id] ?? 0) + gain * fx.skillGain;
       const after = skillLevel(this.skills[id]).level;
       if (after > before) report.skills[id] = after;
     }
-    for (const task of openTasks(this.tasks.done)) {
+    for (const task of this.openJobs) {
       const gain = raidProgress(task, result);
       if (!gain) continue;
       this.tasks.progress[task.id] = (this.tasks.progress[task.id] ?? 0) + gain;
@@ -436,18 +553,11 @@ export class Profile {
     if (survived) {
       this.kit = kit;
     } else {
+      // Friends of the hideout sometimes get to the body first.
+      report.recovered = WORN.map((s) => kit[s]).filter((item) => item && Math.random() < fx.recover);
       this.kit = { gun: null, armor: null, helmet: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pouch: kit.pouch };
     }
-    // Loot goes home, dearest first, and anything that won't fit is sold on the spot.
-    for (const item of brought.sort((a, b) => valueOf(b) - valueOf(a))) {
-      if (ITEMS[item.id].kind === 'trophy' && !this.trophies.includes(item.id)) this.trophies.push(item.id);
-      remove(this.kit.packGrid, item);
-      remove(this.kit.pouch, item);
-      if (autoPut(this.stash, item)) continue;
-      this.money += this.bestOffer(item).price;
-      report.left += 1;
-    }
-    if (this.settings.autoSell) report.sold = this.sellJunk();
+    this.#bringHome([...brought, ...report.recovered], report);
     const { record } = this;
     record.raids += 1;
     record.survived += survived ? 1 : 0;

@@ -11,6 +11,9 @@ export const GUNS = {
   breaker: { damage: 17, pen: 1, rate: 1.1, mag: 6, reload: 3, spread: 0.085, pellets: 8, range: 90, aim: 0.5, recoil: 0.05, burst: 1, noise: 380 },
   kestrel: { damage: 27, pen: 1, rate: 12, mag: 30, reload: 2.1, spread: 0.045, pellets: 1, range: 150, aim: 0.45, recoil: 0.008, burst: 5, noise: 300 },
   kr5: { damage: 40, pen: 3, rate: 10, mag: 30, reload: 2.4, spread: 0.03, pellets: 1, range: 230, aim: 0.65, recoil: 0.011, burst: 3, noise: 420 },
+  harrow: { damage: 56, pen: 3, rate: 3, mag: 10, reload: 2.6, spread: 0.012, pellets: 1, range: 380, aim: 0.95, recoil: 0.018, burst: 1, noise: 450 },
+  mauler: { damage: 42, pen: 3, rate: 11, mag: 75, reload: 5.2, spread: 0.036, pellets: 1, range: 240, aim: 1.05, recoil: 0.006, burst: 8, noise: 500 },
+  wisp: { damage: 34, pen: 3, rate: 14, mag: 30, reload: 2, spread: 0.036, pellets: 1, range: 170, aim: 0.4, recoil: 0.007, burst: 5, noise: 120 },
   vk308: { damage: 60, pen: 4, rate: 6, mag: 20, reload: 2.7, spread: 0.023, pellets: 1, range: 300, aim: 0.85, recoil: 0.02, burst: 2, noise: 480 },
   longbow: { damage: 125, pen: 5, rate: 0.65, mag: 5, reload: 3.4, spread: 0.004, pellets: 1, range: 560, aim: 1.35, recoil: 0.03, burst: 1, noise: 560 },
 };
@@ -32,18 +35,22 @@ export const ARMORS = {
   vest2: { class: 2, points: 40, slow: 1 },
   plate3: { class: 3, points: 60, slow: 0.96 },
   heavy4: { class: 4, points: 80, slow: 0.9 },
+  fort5: { class: 5, points: 105, slow: 0.84 },
 };
 export const HELMETS = {
   cap2: { class: 2, points: 18 },
   helm3: { class: 3, points: 30 },
+  helm4: { class: 4, points: 40 },
 };
 export const PACKS = {
   sling: { w: 4, h: 3 },
   field: { w: 5, h: 5 },
   hauler: { w: 6, h: 7 },
+  trek: { w: 7, h: 8 },
 };
 export const POCKETS = { w: 4, h: 1 };
-export const POUCH = { w: 2, h: 2 };
+/** The safe pouch, as security gets better. */
+export const POUCHES = [{ w: 2, h: 2 }, { w: 3, h: 2 }, { w: 3, h: 3 }];
 
 /** Losing the head or chest is fatal. Bad legs slow you down, bad arms spoil your aim. */
 export const BODY = {
@@ -55,7 +62,7 @@ export const BODY = {
 };
 
 /** Share of a round's damage the operator takes, so one bad second doesn't end a five minute raid. */
-export const TOUGHNESS = 0.42;
+export const TOUGHNESS = 0.29;
 
 export const MEDICAL = {
   medkits: 2,

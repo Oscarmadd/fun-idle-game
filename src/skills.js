@@ -7,6 +7,7 @@ export const SKILLS = {
   quickhands: { name: 'Quick hands', from: 'searching', gives: (n) => `Searches ${n * 3}% faster`, effect: (n) => ({ searchSpeed: 1 - n * 0.03 }) },
   toughness: { name: 'Toughness', from: 'getting hurt', gives: (n) => `Takes ${n * 1.5}% less damage`, effect: (n) => ({ damage: 1 - n * 0.015 }) },
   haggling: { name: 'Haggling', from: 'selling things', gives: (n) => `Vendors pay ${n * 1.5}% more`, effect: (n) => ({ haggle: 1 + n * 0.015 }) },
+  upkeep: { name: 'Hideout upkeep', from: 'building and crafting', gives: (n) => `Crafts ${n * 1.5}% faster, fuel lasts ${n}% longer`, effect: (n) => ({ craftSpeed: 1 - n * 0.015, burn: 1 / (1 + n * 0.01) }) },
 };
 export const SKILL_CAP = 20;
 

@@ -24,12 +24,14 @@ export const theValley = () => (valley ??= new GameMap());
  * the pouch may be null. Whatever is still in it at the end is in `result`.
  */
 export class Raid {
-  constructor({ seed, kit = {}, stance = 'standard', plan = [], luck = { misses: 0, found: 0 }, effects = {}, wants = () => 0 }) {
+  constructor({ seed, kit = {}, stance = 'standard', plan = [], luck = { misses: 0, found: 0 }, effects = {}, wants = () => 0, scav = false }) {
+    /** On a scav run the valley's scavengers take the operator for one of their own. */
+    this.scav = scav;
     this.rng = makeRng(seed);
     this.map = theValley();
     this.luck = luck;
     this.stance = STANCES[stance];
-    this.effects = { medkits: 0, healSpeed: 1, spread: 1, spotting: 1, pace: 1, searchSpeed: 1, damage: 1, ...effects };
+    this.effects = { medkits: 0, bandages: 0, grenades: 0, reload: 1, healAmount: 1, healSpeed: 1, spread: 1, spotting: 1, pace: 1, searchSpeed: 1, damage: 1, ...effects };
     this.wants = wants;
     this.time = 0;
     this.events = [];
@@ -40,7 +42,7 @@ export class Raid {
     this.opened = new Set();
     this.unreachable = new Set();
     this.cooldowns = { grenade: 0, heal: 0, hold: 0, extract: 0 };
-    this.grenadesLeft = COMMANDS.grenade.count;
+    this.grenadesLeft = COMMANDS.grenade.count + this.effects.grenades;
     this.kit = { gun: null, armor: null, helmet: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pouch: makeGrid({ w: 2, h: 2 }), ...kit };
     this.pockets = makeGrid({ w: 4, h: 1 });
     this.stats = { killList: [], containers: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, damage: 0 };
@@ -53,7 +55,7 @@ export class Raid {
     this.op = this.#makeFighter({ ...spawn, view: 215 }, this.kit.gun ?? makeItem('pm9'));
     Object.assign(this.op, {
       body: Object.fromEntries(Object.entries(BODY).map(([id, part]) => [id, part.hp])),
-      bleeding: 0, medkits: MEDICAL.medkits + this.effects.medkits, bandages: MEDICAL.bandages, action: null, actionFor: 0, actionTotal: 1,
+      bleeding: 0, medkits: MEDICAL.medkits + this.effects.medkits, bandages: MEDICAL.bandages + this.effects.bandages, action: null, actionFor: 0, actionTotal: 1,
       search: 0, searchTotal: 1, extract: 0, scan: 1.5, scanFrom: 0, nextScan: 12, job: 'Getting bearings', sinceHurt: 99, shake: 1,
     });
     this.op.angle = spawn.side === 'west' ? 0 : Math.PI;
@@ -67,7 +69,7 @@ export class Raid {
   canUse(name) {
     if (this.result || this.cooldowns[name] > 0) return false;
     if (name === 'heal') return !this.op.action && ((this.op.bleeding > 0 && this.op.bandages > 0) || (this.op.medkits > 0 && this.health < 0.97));
-    if (name === 'grenade') return this.grenadesLeft > 0 && this.spotted.some((e) => dist(e, this.op) < 260);
+    if (name === 'grenade') return this.grenadesLeft > 0 && this.threats.some((e) => dist(e, this.op) < 260);
     if (name === 'extract') return !this.leaving;
     return true;
   }
@@ -78,7 +80,7 @@ export class Raid {
     this.cooldowns[name] = COMMANDS[name].cooldown;
     if (name === 'heal') this.#treat();
     if (name === 'grenade') {
-      const seen = this.spotted.filter((e) => dist(e, op) < 260);
+      const seen = this.threats.filter((e) => dist(e, op) < 260);
       const near = (e) => seen.filter((o) => dist(o, e) < COMMANDS.grenade.radius).length;
       const at = seen.reduce((a, b) => (near(b) > near(a) ? b : a));
       this.grenadesLeft -= 1;
@@ -132,6 +134,11 @@ export class Raid {
     return this.enemies.filter((e) => e.hp > 0 && e.spotted);
   }
 
+  /** Everyone in sight who would shoot the operator. */
+  get threats() {
+    return this.spotted.filter((e) => !e.calm);
+  }
+
   get status() {
     const { op } = this;
     if (op.action === 'heal') return 'Using a medkit';
@@ -178,6 +185,7 @@ export class Raid {
     op.gun = this.kit.gun ?? makeItem('pm9');
     op.stats = gunStats(op.gun);
     op.stats.spread *= this.effects.spread;
+    op.stats.reload *= this.effects.reload;
     op.view = op.stats.view;
     op.mag = op.stats.mag;
   }
@@ -218,7 +226,7 @@ export class Raid {
       const id = rng.pick(type.guns);
       const gun = makeItem(id, id === 'longbow' ? { sight: 'scope8' } : randomMods(rng, kind === 'scav' ? 0.08 : 0.35));
       const e = this.#makeFighter({ ...at, view: Math.max(type.view, id === 'longbow' ? 380 : 0) }, gun);
-      Object.assign(e, { kind, type, place, hp: type.hp, maxHp: type.hp, shake: type.shake, angle: rng.range(0, 6.28), seen: 0, spotted: false, lost: 0, notice: 0, wander: rng.range(0, 4), shotBy: 0 });
+      Object.assign(e, { kind, type, place, hp: type.hp, maxHp: type.hp, shake: type.shake, angle: rng.range(0, 6.28), seen: 0, spotted: false, lost: 0, notice: 0, wander: rng.range(0, 4), calm: this.scav && kind === 'scav' });
       this.enemies.push(e);
       return;
     }
@@ -243,6 +251,7 @@ export class Raid {
 
   /** Rounds landing close tell someone roughly where the shooter is, even if they can't see them. */
   #realise(who, b) {
+    if (who.calm) return;
     if (who.contact) return;
     const error = dist(who, b.owner) * 0.12;
     who.contact = { x: b.x0 + this.rng.range(-error, error), y: b.y0 + this.rng.range(-error, error), age: 0, foe: b.owner };
@@ -259,7 +268,7 @@ export class Raid {
     }
     for (const e of this.enemies) {
       const d = dist(e, at);
-      if (d > radius || e.contact) continue;
+      if (d > radius || e.contact || e.calm) continue;
       const error = d * 0.18;
       e.heard = { x: at.x + this.rng.range(-error, error), y: at.y + this.rng.range(-error, error) };
       e.path = [];
@@ -286,13 +295,13 @@ export class Raid {
       e.inView = sees;
       if (meter >= 1 && !e.spotted) {
         e.spotted = true;
-        if (!e.known) this.stats.spotted += 1;
+        if (!e.known && !e.calm) this.stats.spotted += 1;
         e.known = true;
-        if (before < 1) this.#emit('spotted', { x: e.x, y: e.y, kind: e.kind });
+        if (before < 1 && !e.calm) this.#emit('spotted', { x: e.x, y: e.y, kind: e.kind });
       }
       e.lost = sees ? 0 : e.lost + dt;
       if (e.lost > 1.4) e.spotted = false;
-      if (e.spotted && sees && (!closest || dist(op, e) < dist(op, closest))) closest = e;
+      if (e.spotted && sees && !e.calm && (!closest || dist(op, e) < dist(op, closest))) closest = e;
     }
     op.target = closest;
     op.visible = !!closest;
@@ -543,7 +552,7 @@ export class Raid {
     if (op.action === 'bandage') {
       op.bleeding = 0;
     } else {
-      let left = MEDICAL.healAmount;
+      let left = MEDICAL.healAmount * this.effects.healAmount;
       const parts = Object.keys(BODY).sort((a, b) => op.body[a] / BODY[a].hp - op.body[b] / BODY[b].hp);
       parts.sort((a, b) => (b === 'chest' || b === 'head') - (a === 'chest' || a === 'head'));
       for (const id of parts) {
@@ -609,7 +618,7 @@ export class Raid {
     this.#cool(e, dt);
     const d = dist(e, op);
     if (d > 760 && !e.contact && !e.heard) return;
-    const { sees, meter } = this.#watch(e, op, e.notice, dt);
+    const { sees, meter } = e.calm ? { sees: false, meter: 0 } : this.#watch(e, op, e.notice, dt);
     e.notice = meter;
     e.visible = sees && meter >= 1;
     if (e.visible) {
@@ -617,7 +626,7 @@ export class Raid {
         e.react = e.type.react * rng.range(0.7, 1.3);
         e.tactic = null;
         this.#emit('alerted', { x: e.x, y: e.y });
-        for (const o of this.enemies) if (o !== e && !o.contact && dist(o, e) < 170) o.heard ??= { x: op.x, y: op.y };
+        for (const o of this.enemies) if (o !== e && !o.contact && !o.calm && dist(o, e) < 170) o.heard ??= { x: op.x, y: op.y };
       }
       e.contact = { x: op.x, y: op.y, age: 0, foe: op };
       e.heard = null;
@@ -659,6 +668,8 @@ export class Raid {
     let damage = b.damage * (head ? 2.8 : 1);
     if (!head && e.type.armor) damage = this.#throughArmor(gear, { x: { class: e.type.armor, points: 60 } }, b.pen, damage);
     e.hp -= damage;
+    // Shooting one of them turns everybody nearby.
+    if (e.calm) for (const o of this.enemies) if (dist(o, e) < 260) o.calm = false;
     e.flash = 0.1;
     e.suppressed = Math.min(1, e.suppressed + 0.5);
     e.notice = Math.max(e.notice, 0.75);

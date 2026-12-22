@@ -5,6 +5,9 @@
  *   visit:  reach the place and get out alive
  *   search: containers opened
  *   bring:  hand over items from the stash
+ *   build:  get a hideout station (`room`) to level `count`
+ *   craft:  collect finished crafts, at one `station` or anywhere
+ *   scavrun: come home from scav runs
  */
 export const TASKS = [
   { id: 'g1', vendor: 'gunsmith', name: 'Prove yourself', text: 'Every scavenger you drop is one less on my doorstep.', goal: { type: 'kill', kind: 'scav', count: 5 }, money: 6000, xp: 500 },
@@ -23,6 +26,38 @@ export const TASKS = [
   { id: 'f2', vendor: 'fixer', name: 'Dead air', text: 'Someone keeps broadcasting from the radio station. Have a look.', goal: { type: 'visit', place: 'radio', count: 1 }, money: 14000, xp: 1000 },
   { id: 'f3', vendor: 'fixer', name: 'Professional courtesy', text: 'Other people are working my valley. That is rude.', goal: { type: 'kill', kind: 'rival', count: 5 }, money: 26000, xp: 1700, item: 'gold' },
   { id: 'f4', vendor: 'fixer', name: 'The Warden', text: 'He runs the checkpoint when he feels like it. Make him stop.', goal: { type: 'kill', kind: 'boss', count: 1 }, money: 60000, xp: 4000, item: 'longbow' },
+  { id: 'g5', vendor: 'gunsmith', name: 'House brand', text: 'Make something yourself. You will complain about my prices less.', goal: { type: 'craft', station: 'workbench', count: 6 }, money: 38000, xp: 2400, item: 'harrow' },
+  { id: 'g6', vendor: 'gunsmith', name: 'Ghost work', text: 'Fifteen men, far away, and I would like none of them to know my name.', goal: { type: 'kill', range: 25, count: 15 }, money: 60000, xp: 3600, item: 'wisp' },
+  { id: 'm5', vendor: 'medic', name: 'Second opinion', text: 'I need a proper ward. Yours will do.', goal: { type: 'build', room: 'medbay', count: 2 }, money: 24000, xp: 1800 },
+  { id: 'm6', vendor: 'medic', name: 'Pharmacy', text: 'Mix me something strong enough to work and weak enough to survive.', goal: { type: 'bring', items: { reagent: 4, stims: 1 } }, money: 56000, xp: 3200, item: 'helm4' },
+  { id: 'q5', vendor: 'quartermaster', name: 'Proper shelving', text: 'I have seen how you store things. I have not slept since.', goal: { type: 'build', room: 'storage', count: 3 }, money: 45000, xp: 2600 },
+  { id: 'q6', vendor: 'quartermaster', name: 'Inventory of the dead', text: 'Nine tags. Nine letters I have to write.', goal: { type: 'bring', items: { tag: 9 } }, money: 65000, xp: 3400, item: 'fort5' },
+  { id: 'f5', vendor: 'fixer', name: 'Dirty hands', text: 'Go out dressed like nobody. Come back rich.', goal: { type: 'scavrun', count: 5 }, money: 40000, xp: 2600 },
+  { id: 'f6', vendor: 'fixer', name: 'Warden’s funeral', text: 'He has brothers. Send them after him.', goal: { type: 'kill', kind: 'boss', count: 3 }, money: 120000, xp: 7000, item: 'dossier' },
+  { id: 'e1', vendor: 'electrician', name: 'Let there be light', text: 'You are living in the dark. It is embarrassing for both of us.', goal: { type: 'build', room: 'generator', count: 1 }, money: 6000, xp: 500 },
+  { id: 'e2', vendor: 'electrician', name: 'Copper thief', text: 'Strip the walls. Nobody is using them.', goal: { type: 'bring', items: { wires: 4, fuse: 2 } }, money: 11000, xp: 800, item: 'battery' },
+  { id: 'e3', vendor: 'electrician', name: 'Mast work', text: 'Look at the station’s mast for me. Do not lick anything.', goal: { type: 'visit', place: 'radio', count: 2 }, money: 20000, xp: 1400, item: 'motor' },
+  { id: 'e4', vendor: 'electrician', name: 'Moving parts', text: 'Motors, gauges and a clean supply. I am building something loud.', goal: { type: 'bring', items: { motor: 2, gauge: 2, psu: 1 } }, money: 42000, xp: 2400, item: 'gpu' },
+  { id: 'o1', vendor: 'outfitter', name: 'Bolt of cloth', text: 'I can make armor out of anything except nothing.', goal: { type: 'bring', items: { cloth: 4, tape: 2 } }, money: 8000, xp: 700, item: 'field' },
+  { id: 'o2', vendor: 'outfitter', name: 'Alterations', text: 'Use a needle. It is like a gun, but useful.', goal: { type: 'craft', station: 'washroom', count: 4 }, money: 16000, xp: 1200, item: 'plate3' },
+  { id: 'o3', vendor: 'outfitter', name: 'Field test', text: 'Get shot at in my work and come home to tell me about it.', goal: { type: 'survive', count: 8 }, money: 30000, xp: 1900, item: 'heavy4' },
+  { id: 'o4', vendor: 'outfitter', name: 'Collector’s pieces', text: 'The checkpoint men wear hand-stitched plates. Bring me fewer of the men.', goal: { type: 'kill', kind: 'guard', count: 15 }, money: 52000, xp: 3000, item: 'trek' },
+  { id: 'h1', vendor: 'hunter', name: 'Quiet morning', text: 'Shoot something from far enough away that it is polite.', goal: { type: 'kill', range: 15, count: 5 }, money: 12000, xp: 1000, item: 'harrow' },
+  { id: 'h2', vendor: 'hunter', name: 'Winter stores', text: 'Snow is coming. It always is.', goal: { type: 'bring', items: { stew: 5, sugar: 2, fuel: 1 } }, money: 18000, xp: 1300 },
+  { id: 'h3', vendor: 'hunter', name: 'Walk with wolves', text: 'Go out among the scavengers. Learn what they are afraid of.', goal: { type: 'scavrun', count: 3 }, money: 28000, xp: 1800, item: 'scope8' },
+  { id: 'h4', vendor: 'hunter', name: 'Over the ridge', text: 'Thirty-five metres. Then we can talk like equals.', goal: { type: 'kill', range: 35, count: 5 }, money: 55000, xp: 3200, item: 'trek' },
+  { id: 's1', vendor: 'smuggler', name: 'Small and shiny', text: 'Two watches. I am never on time.', goal: { type: 'bring', items: { watch: 2 } }, money: 22000, xp: 1300 },
+  { id: 's2', vendor: 'smuggler', name: 'Unmarked cargo', text: 'The warehouse has a crate with my handwriting on it.', goal: { type: 'visit', place: 'warehouse', count: 3 }, money: 28000, xp: 1700, item: 'suppressor' },
+  { id: 's3', vendor: 'smuggler', name: 'Export quality', text: 'The boat crew are thirsty and the boat crew are armed.', goal: { type: 'bring', items: { moonshine: 3 } }, money: 60000, xp: 2800, item: 'wisp' },
+  { id: 's4', vendor: 'smuggler', name: 'Rival firm', text: 'Somebody is undercutting me. Undercut them back.', goal: { type: 'kill', kind: 'rival', count: 12 }, money: 85000, xp: 4200, item: 'gold' },
+  { id: 'c1', vendor: 'contractor', name: 'Observation', text: 'We only observe. Observe five fewer rivals for me.', goal: { type: 'kill', kind: 'rival', count: 5 }, money: 35000, xp: 2200, item: 'tag' },
+  { id: 'c2', vendor: 'contractor', name: 'Paper trail', text: 'I need the drives before my replacement finds them.', goal: { type: 'bring', items: { drive: 3, usb: 2 } }, money: 60000, xp: 3000, item: 'stims' },
+  { id: 'c3', vendor: 'contractor', name: 'Listening post', text: 'Your bunker is well placed. Make it useful.', goal: { type: 'build', room: 'intel', count: 2 }, money: 80000, xp: 3800, item: 'vk308' },
+  { id: 'c4', vendor: 'contractor', name: 'Regime change', text: 'The Warden is bad for the report I am writing.', goal: { type: 'kill', kind: 'boss', count: 2 }, money: 130000, xp: 6000, item: 'mauler' },
+  { id: 'x1', vendor: 'operator', name: 'Proof of life', text: 'You found the frequency. Now show me you can last.', goal: { type: 'survive', count: 12 }, money: 70000, xp: 4000 },
+  { id: 'x2', vendor: 'operator', name: 'Static', text: 'Two dossiers. Do not open them. I will know.', goal: { type: 'bring', items: { dossier: 2 } }, money: 90000, xp: 4500, item: 'gpu' },
+  { id: 'x3', vendor: 'operator', name: 'Clean power', text: 'I need a relay that never goes dark. Put it on your roof.', goal: { type: 'build', room: 'solar', count: 1 }, money: 160000, xp: 7000, item: 'fort5' },
+  { id: 'x4', vendor: 'operator', name: 'The last signal', text: 'Everyone at the checkpoint. Then switch off your radio.', goal: { type: 'kill', kind: 'guard', count: 40 }, money: 250000, xp: 12000, item: 'cell' },
 ];
 
 /** The job each vendor is offering right now. */
