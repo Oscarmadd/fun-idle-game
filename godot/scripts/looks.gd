@@ -7,6 +7,7 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float grime = 1.0;
 uniform float rough = 0.92;
+uniform float rim = 0.0;
 varying vec3 world;
 varying vec3 face;
 void vertex() {
@@ -19,8 +20,11 @@ void fragment() {
 	float big = texture(noise, uv * 0.11).r;
 	float small = texture(noise, uv * 0.9 + 0.37).r;
 	float streak = a.y > 0.6 ? big : texture(noise, vec2(uv.x * 0.7, uv.y * 0.06)).r;
-	float dirt = mix(1.0, (0.66 + big * 0.24 + small * 0.46) * (0.84 + streak * 0.3), grime);
+	float fine = texture(noise, uv * 3.7 + 0.11).r;
+	float dirt = mix(1.0, (0.76 + big * 0.14 + small * 0.2 + fine * 0.16) * (0.9 + streak * 0.2), grime);
 	float low = mix(1.0, smoothstep(-0.5, 1.6, world.y) * 0.4 + 0.62, grime * step(a.y, 0.6));
+	// A light edge keeps people from melting into the background.
+	EMISSION = COLOR.rgb * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	ALBEDO = pow(COLOR.rgb, vec3(1.9)) * 1.25 * dirt * low;
 	ROUGHNESS = rough;
 	SPECULAR = 0.25;
@@ -46,8 +50,8 @@ shader_type sky;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 void sky() {
 	float h = max(EYEDIR.y, 0.0);
-	vec3 low = vec3(0.60, 0.585, 0.54);
-	vec3 high = vec3(0.30, 0.34, 0.375);
+	vec3 low = vec3(0.64, 0.64, 0.61);
+	vec3 high = vec3(0.36, 0.42, 0.47);
 	vec3 c = mix(low, high, pow(h, 0.45));
 	vec2 uv = EYEDIR.xz / (h + 0.22);
 	float n = texture(noise, uv * 0.13 + TIME * 0.0012).r * 0.6 + texture(noise, uv * 0.37 - TIME * 0.0018).r * 0.4;
@@ -80,14 +84,15 @@ static func from_code(code: String) -> ShaderMaterial:
 	m.shader = s
 	return m
 
-static func grunge(grime := 1.0, rough := 0.92) -> ShaderMaterial:
+static func grunge(grime := 1.0, rough := 0.92, rim := 0.0) -> ShaderMaterial:
 	setup()
-	var key := "%s/%s" % [grime, rough]
+	var key := "%s/%s/%s" % [grime, rough, rim]
 	if not _made.has(key):
 		var m := from_code(GRUNGE)
 		m.set_shader_parameter("noise", noise)
 		m.set_shader_parameter("grime", grime)
 		m.set_shader_parameter("rough", rough)
+		m.set_shader_parameter("rim", rim)
 		_made[key] = m
 	return _made[key]
 

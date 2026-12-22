@@ -2,8 +2,8 @@ class_name Hud
 extends Control
 ## What you see over the raid: health, rounds, where you were hit from, and the frame counter.
 
-const INK := Color(0.85, 0.83, 0.75)
-const DIM := Color(0.85, 0.83, 0.75, 0.5)
+const INK := Color(0.95, 0.94, 0.88)
+const DIM := Color(0.95, 0.94, 0.88, 0.7)
 const BAD := Color(0.75, 0.24, 0.17)
 const GOOD := Color(0.56, 0.68, 0.42)
 
@@ -59,7 +59,7 @@ func _process(dt: float) -> void:
 func _text(at: Vector2, text: String, height := 18, color := INK, align := 0) -> void:
 	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
 	var x := at.x - wide * align * 0.5
-	draw_string(_font, Vector2(x + 1, at.y + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, Color(0, 0, 0, color.a * 0.75))
+	draw_string_outline(_font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 5, Color(0, 0, 0, color.a * 0.7))
 	draw_string(_font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, color)
 
 func _bar(at: Vector2, wide: float, tall: float, full: float, color: Color) -> void:
@@ -69,7 +69,7 @@ func _bar(at: Vector2, wide: float, tall: float, full: float, color: Color) -> v
 func _draw() -> void:
 	var area := size
 	var mid := area * 0.5
-	draw_texture_rect(_vignette, Rect2(Vector2.ZERO, area), false, Color(0, 0, 0, 0.5))
+	draw_texture_rect(_vignette, Rect2(Vector2.ZERO, area), false, Color(0, 0, 0, 0.22))
 	# Frames
 	var m: Meter = game.meter
 	var fps := m.now
@@ -83,6 +83,9 @@ func _draw() -> void:
 	var red := clampf(_red * 0.5 + maxf(0.0, hurt - 0.5) * 0.9, 0.0, 0.85)
 	if red > 0.01:
 		draw_texture_rect(_vignette, Rect2(Vector2.ZERO, area), false, Color(0.45, 0.04, 0.02, red))
+	if game.dying > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, area), Color(0, 0, 0, smoothstep(1.2, 0.0, game.dying) * 0.75))
+		return
 	# Crosshair, which opens up with your real spread
 	var open := 1.0 - smoothstep(0.1, 0.6, p.aim)
 	if open > 0.0 and not p.running and p.reloading <= 0.0 and p.healing <= 0.0:

@@ -30,6 +30,9 @@ var near_body: Enemy = null
 var kills := 0
 var shots_taken := 0
 var clock := 0.0
+## Counts down while the player falls, before the results come up.
+var dying := 0.0
+var killer := ""
 ## Tests set this so nothing grabs the mouse or saves settings.
 var quiet := false
 
@@ -50,7 +53,9 @@ func _ready() -> void:
 	player.game = self
 	add_child(player)
 	player.hurt.connect(hud.wound)
-	player.died.connect(func(by: String) -> void: _end(false, by))
+	player.died.connect(func(by: String) -> void:
+		killer = by
+		dying = 1.9)
 	_scene.position = Vector3(-20.5, 1.9, 13.2)
 	_scene.fov = 62
 	add_child(_scene)
@@ -64,7 +69,9 @@ func _ready() -> void:
 	layer.add_child(screens)
 	screens.play.connect(start)
 	screens.resume.connect(resume)
-	screens.quit.connect(func() -> void: get_tree().quit())
+	screens.quit.connect(func() -> void:
+		_record("quit")
+		get_tree().quit())
 	screens.changed.connect(func() -> void:
 		_apply()
 		_save())
@@ -90,7 +97,7 @@ func _keys() -> void:
 func _light() -> void:
 	_sun.basis = Basis.looking_at(-Vector3(-0.62, 0.62, 0.5))
 	_sun.light_color = Color(1.0, 0.9, 0.74)
-	_sun.light_energy = 1.35
+	_sun.light_energy = 1.6
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_max_distance = 60.0
@@ -110,14 +117,14 @@ func _light() -> void:
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.60, 0.66, 0.72)
-	e.ambient_light_energy = 0.62
+	e.ambient_light_energy = 0.92
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.565, 0.56, 0.53)
-	e.fog_density = 0.0085
+	e.fog_light_color = Color(0.6, 0.61, 0.59)
+	e.fog_density = 0.0042
 	e.fog_sky_affect = 0.0
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.25
+	e.tonemap_exposure = 1.3
 	_air.environment = e
 	add_child(_air)
 
@@ -166,13 +173,14 @@ func _people() -> void:
 		enemies.append(e)
 
 func start() -> void:
-	_people()
 	fx.clear()
+	_people()
 	hud.reset()
 	kills = 0
 	shots_taken = 0
 	clock = 0.0
 	leaving = 0.0
+	dying = 0.0
 	near_body = null
 	player.reset(World.START, World.START_YAW)
 	player.camera.make_current()
@@ -194,7 +202,9 @@ func _pause() -> void:
 	screens.open("PAUSED", "%d of %d hostiles left" % [alive(), enemies.size()], CONTROLS, "Resume", true)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and running and not quiet:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_record("closed")
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and running and dying <= 0.0 and not quiet:
 		_pause()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -202,7 +212,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		settings.window = 1 - int(settings.window)
 		_apply()
 		_save()
-	elif event.is_action_pressed("pause") and running:
+	elif event.is_action_pressed("pause") and running and dying <= 0.0:
 		_pause()
 
 func alive() -> int:
@@ -223,7 +233,7 @@ func call_help(from: Enemy, where: Vector3) -> void:
 			e.hear(where, true)
 
 func player_shot(from: Vector3, along: Vector3, muzzle: Vector3) -> void:
-	sfx.near("shot", -5.0)
+	sfx.near("shot%d" % (randi() % 3), -5.0, 0.03)
 	fx.flash(muzzle, 2.2)
 	var q := PhysicsRayQueryParameters3D.create(from, from + along * 180.0, 1 | 8)
 	q.collide_with_areas = true
@@ -245,7 +255,7 @@ func player_shot(from: Vector3, along: Vector3, muzzle: Vector3) -> void:
 func enemy_shot(who: Enemy, from: Vector3, along: Vector3, muzzle: Vector3) -> void:
 	shots_taken += 1
 	var far := from.distance_to(player.eye())
-	sfx.at("shot" if far < 24.0 else "shot_far", muzzle, 2.0, 9.0)
+	sfx.at("shot%d" % (randi() % 3) if far < 24.0 else "shot_far", muzzle, 2.0, 9.0)
 	fx.flash(muzzle, 2.4)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + along * 150.0, 1 | 2))
 	var end: Vector3 = hit.position if hit else from + along * 110.0
@@ -268,6 +278,13 @@ func _process(dt: float) -> void:
 	meter.tick(running)
 	if not running:
 		return
+	if dying > 0.0:
+		near_body = null
+		leaving = 0.0
+		dying -= dt
+		if dying <= 0.0:
+			_end(false, killer)
+		return
 	clock += dt
 	_search(dt)
 	var out := Vector2(player.global_position.x - World.EXIT.x, player.global_position.z - World.EXIT.z).length()
@@ -282,6 +299,7 @@ func _process(dt: float) -> void:
 
 func _search(dt: float) -> void:
 	near_body = null
+	player.searching = false
 	var best := 2.0
 	for e in enemies:
 		var d := e.global_position.distance_to(player.global_position)
@@ -298,6 +316,7 @@ func _search(dt: float) -> void:
 		return
 	if near_body.searched == 0.0:
 		sfx.near("search", -8.0)
+	player.searching = true
 	near_body.searched += dt
 	if near_body.searched >= 1.2:
 		near_body.looted = true
@@ -315,21 +334,29 @@ func _end(won: bool, by := "") -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	sfx.near("win" if won else "lose", -8.0, 0.0)
 	var accuracy := roundi(100.0 * player.hits / player.shots) if player.shots > 0 else 0
+	var ran := _record("left" if won else "died")
+	screens.open("YOU GOT OUT" if won else "YOU DIED", "" if won else "Killed by a %s" % by.to_lower(),
+		"Time  %d:%02d\nHostiles down  %d of %d\nAccuracy  %d%%\n\nHow it ran\n%s" % [int(clock) / 60, int(clock) % 60, kills, enemies.size(), accuracy, ran], "Go again")
+
+## Writes down how the raid ran, once, and returns it in words.
+func _record(how: String) -> String:
+	if meter.frames.size() < 300:
+		return "Too short to measure"
 	var graphics: String = ["Low", "Medium", "High"][settings.quality]
 	var screen := DisplayServer.window_get_size()
 	var card := RenderingServer.get_video_adapter_name()
 	var speed := "Average %d FPS, lowest 1%% %d FPS" % [roundi(meter.average()), roundi(Meter.worst(meter.frames))]
 	var detail := "%s graphics, %d%% sharpness, %d x %d\n%s" % [graphics, roundi(settings.scale * 100), screen.x, screen.y, card]
-	_log("%s | %s | %s | limit %s | %ds | %s" % [Time.get_datetime_string_from_system(), speed, detail.replace("\n", " | "), settings.limit, roundi(clock), "left" if won else "died"])
-	screens.open("YOU GOT OUT" if won else "YOU DIED", "" if won else "Killed by a %s" % by.to_lower(),
-		"Time  %d:%02d\nHostiles down  %d of %d\nAccuracy  %d%%\n\nHow it ran\n%s\n%s" % [int(clock) / 60, int(clock) % 60, kills, enemies.size(), accuracy, speed, detail], "Go again")
+	_log("%s | %s | %s | limit %s | %ds | %s" % [Time.get_datetime_string_from_system(), speed, detail.replace("\n", " | "), settings.limit, roundi(clock), how])
+	meter.frames.clear()
+	return speed + "\n" + detail
 
-## Keeps each run's frame rate in a text file beside the project, so they can be compared later.
+## Keeps each run's frame rate in a text file beside the project, or beside the exe, so they can be compared later.
 func _log(line: String) -> void:
 	print(line)
-	if quiet or not OS.has_feature("editor"):
+	if quiet:
 		return
-	var path := "res://perf_log.txt"
+	var path := "res://perf_log.txt" if OS.has_feature("editor") else OS.get_executable_path().get_base_dir().path_join("perf_log.txt")
 	var file := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
 	if file:
 		file.seek_end()

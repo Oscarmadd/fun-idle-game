@@ -54,9 +54,14 @@ var _low := 0.0
 var _raise := 0.0
 var _pitch := 0.0
 var _kick := 0.0
-var _fall := 0.0
-var _fall_turn := Vector3.RIGHT
-var _fall_way := Vector3.ZERO
+## Knocked back by a hit, springing upright again.
+var _jolt := Vector3.ZERO
+var _body: Ragdoll
+var _body_from := PackedVector3Array()
+var _mag_part: Node3D
+## Where they are drawn: smoothed between physics steps.
+var _at := Vector3.ZERO
+var _was := Vector3.ZERO
 
 func setup(from: Node, post: Dictionary) -> void:
 	game = from
@@ -66,6 +71,8 @@ func setup(from: Node, post: Dictionary) -> void:
 	route = post.route
 	loot = randi_range(14, 26)
 	position = route[0]
+	_at = position
+	_was = position
 	_facing = randf() * TAU
 	_wait = randf_range(1.0, 5.0)
 
@@ -134,6 +141,7 @@ func _build() -> void:
 	_torso.add_child(_head)
 	_gun = Models.carbine(tough)
 	add_child(_gun)
+	_mag_part = _gun.get_node("Mag")
 	_flash = MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * 0.36
@@ -259,8 +267,11 @@ func hit(part: String, damage: float, along: Vector3) -> bool:
 	hp -= damage * (Tune.HEAD if part == "head" else (Tune.LEGS if part == "legs" else 1.0))
 	_hurt = 1.0
 	_settled = 0.0
+	var push := along * global_basis
+	var hard := 0.5 if part == "body" else 0.35
+	_jolt += Vector3(push.z * hard, randf_range(-0.35, 0.35), -push.x * hard)
 	if hp <= 0.0:
-		_die(along)
+		_die(along, part)
 		return true
 	notice = 1.0
 	_last_seen = game.player.global_position
@@ -272,16 +283,43 @@ func hit(part: String, damage: float, along: Vector3) -> bool:
 	_plan = minf(_plan, 0.15)
 	return false
 
-func _die(along: Vector3) -> void:
+func _die(along: Vector3, part: String) -> void:
 	state = DEAD
 	collision_layer = 0
 	_collider.disabled = true
 	for a in _boxes:
 		a.collision_layer = 0
 	_flash.visible = false
-	_fall_way = Vector3(along.x, 0, along.z).normalized()
-	var side := _fall_way.cross(Vector3.UP)
-	_fall_turn = -side
+	var points := PackedVector3Array()
+	points.resize(13)
+	for side in 2:
+		points[Ragdoll.HIP_L + side] = _limbs[side * 2].global_position
+		points[Ragdoll.KNEE_L + side] = _limbs[side * 2 + 1].global_position
+		points[Ragdoll.FOOT_L + side] = _limbs[side * 2 + 1].global_transform * Vector3(0, -SHIN, 0)
+		points[Ragdoll.SHOULDER_L + side] = _limbs[4 + side * 2].global_position
+		points[Ragdoll.ELBOW_L + side] = _limbs[5 + side * 2].global_position
+		points[Ragdoll.HAND_L + side] = _limbs[5 + side * 2].global_transform * Vector3(0, -ARM, 0)
+	points[Ragdoll.HEAD] = _head.global_transform * Vector3(0, 0.12, 0)
+	_body = Ragdoll.new(points, velocity, 1.0 if part == "head" else randf_range(0.0, 0.5))
+	_body_from = points
+	var flat := Vector3(along.x, along.y * 0.3, along.z).normalized()
+	var spin := randf_range(-1.0, 1.0)
+	if part == "head":
+		_body.push(Ragdoll.HEAD, flat * 4.4)
+		_body.push(Ragdoll.SHOULDER_L, flat * 2.0)
+		_body.push(Ragdoll.SHOULDER_R, flat * 1.6)
+	elif part == "legs":
+		_body.push(Ragdoll.KNEE_L, flat * 3.0)
+		_body.push(Ragdoll.KNEE_R, flat * 3.0)
+	else:
+		_body.push(Ragdoll.SHOULDER_L, flat * (3.2 + spin))
+		_body.push(Ragdoll.SHOULDER_R, flat * (3.2 - spin))
+		_body.push(Ragdoll.HEAD, flat * 2.6)
+		_body.push(Ragdoll.HIP_L, flat * 0.8)
+		_body.push(Ragdoll.HIP_R, flat * 0.8)
+	_mag_part.visible = true
+	_mag_part.position = Vector3.ZERO
+	game.fx.drop(_gun, velocity + flat * 0.8 + Vector3(randf_range(-0.6, 0.6), 0.7, randf_range(-0.6, 0.6)))
 	game.sfx.at("fall", global_position, -4.0, 3.0)
 	game.enemy_died(self)
 
@@ -448,7 +486,13 @@ var _flash_time := 0.0
 
 func _physics_process(dt: float) -> void:
 	if state == DEAD:
+		if not _body.done:
+			_body_from = _body.points.duplicate()
+			_body.step(_space)
+			# Keep the searchable spot under the body.
+			global_position = Vector3(_body.points[0].x, 0, _body.points[0].z)
 		return
+	_was = global_position
 	_hurt = maxf(0.0, _hurt - dt * 1.6)
 	velocity = Vector3.ZERO
 	if game.running:
@@ -464,12 +508,17 @@ func _physics_process(dt: float) -> void:
 			game.sfx.at(ground % (randi() % 3), global_position, -5.0 if _speed > 2.0 else -11.0, 2.5)
 
 func _process(dt: float) -> void:
-	if state == DEAD and _fall >= 1.0:
+	var part_way := Engine.get_physics_interpolation_fraction()
+	if state == DEAD:
+		if not _body.done:
+			_flop(part_way)
 		return
+	_at = _was.lerp(global_position, part_way)
+	_jolt = _jolt.lerp(Vector3.ZERO, minf(1.0, dt * 6.0))
 	_flash_time -= dt
-	_flash.visible = _flash_time > 0.0 and state != DEAD
+	_flash.visible = _flash_time > 0.0
 	_kick = maxf(0.0, _kick - dt * 10.0)
-	rotation.y = lerp_angle(rotation.y, _facing, minf(1.0, dt * 9.0)) if state != DEAD else rotation.y
+	rotation.y = lerp_angle(rotation.y, _facing, minf(1.0, dt * 9.0))
 	_low = lerpf(_low, 1.0 if _duck else 0.0, minf(1.0, dt * 7.0))
 	_raise = lerpf(_raise, 1.0 if state == FIGHT else (0.55 if state == SEARCH else 0.0), minf(1.0, dt * 6.0))
 	var goal := 0.0
@@ -477,31 +526,46 @@ func _process(dt: float) -> void:
 		var to: Vector3 = game.player.chest() - eyes()
 		goal = atan2(to.y, Vector2(to.x, to.z).length())
 	_pitch = lerpf(_pitch, goal, minf(1.0, dt * 8.0))
-	if state == DEAD:
-		_fall = minf(1.0, _fall + dt * 1.55)
 	_pose()
 
+## Blends through [time, value] stops, easing in and out of each.
+static func keys(t: float, stops: Array) -> Variant:
+	if t <= stops[0][0]:
+		return stops[0][1]
+	for i in range(1, stops.size()):
+		if t < stops[i][0]:
+			return lerp(stops[i - 1][1], stops[i][1], smoothstep(stops[i - 1][0], stops[i][0], t))
+	return stops[-1][1]
+
 func _pose() -> void:
-	var down := _fall * _fall
-	var going := minf(1.0, velocity.length() / 1.3) if state != DEAD else 0.0
+	var going := minf(1.0, velocity.length() / 1.3)
 	var fast := clampf(velocity.length() / 3.3, 0.0, 1.0)
 	var bounce := absf(sin(_stride)) * 0.03 * going
-	var hip := lerpf(0.93, 0.56, _low) - 0.02 * going + bounce
-	hip = lerpf(hip, 0.15, down)
+	var breath := sin(Time.get_ticks_msec() * 0.0017 + get_index()) * 0.006
+	var hip := lerpf(0.93, 0.56, _low) - 0.02 * going + bounce - _jolt.length() * 0.09
 	var b := global_basis
-	var lean := Basis.from_euler(Vector3(-0.1 - 0.18 * _low - 0.12 * fast + 0.1 * _hurt, 0.3 * _raise, sin(_stride) * 0.03 * going))
-	var fallen := Basis(_fall_turn, -down * 1.45)
-	_hips.global_transform = Transform3D(fallen * b * lean, global_position + Vector3.UP * hip + _fall_way * down * 0.3)
-	_head.rotation = Vector3(_pitch * 0.6 + 0.1 * _low, -0.3 * _raise, 0) + Vector3(0.5, 0.6, 0.2) * down
+	var lean := Basis.from_euler(Vector3(-0.1 - 0.18 * _low - 0.12 * fast, 0.3 * _raise, sin(_stride) * 0.03 * going) + _jolt)
+	_hips.global_transform = Transform3D(b * lean, _at + Vector3.UP * hip)
+	_head.rotation = Vector3(_pitch * 0.6 + 0.1 * _low, -0.3 * _raise, 0) - _jolt * 0.7
 	# The gun: across the chest, or up at the shoulder.
-	var rest := Transform3D(Basis.from_euler(Vector3(-0.55, 0.95, 0.1)), Vector3(0.1, 0.27, -0.24))
-	var up := Transform3D(Basis.from_euler(Vector3(_pitch, 0, 0)), Vector3(0.09, lerpf(0.62, 0.56, _low), -0.34 + _kick * 0.03))
+	var rest := Transform3D(Basis.from_euler(Vector3(-0.55, 0.95, 0.1)), Vector3(0.1, 0.27 + breath, -0.24))
+	var up := Transform3D(Basis.from_euler(Vector3(_pitch + _jolt.x * 0.6, _jolt.y * 0.5, 0)), Vector3(0.09, lerpf(0.62, 0.56, _low) + breath, -0.34 + _kick * 0.03))
 	var hold := rest.interpolate_with(up, _raise)
-	var body := Transform3D(fallen * b, _hips.global_position)
-	var gun := body * hold
-	if down > 0.0:
-		var ground := Transform3D(b * Basis.from_euler(Vector3(0, 0.7, PI / 2)), global_position + _fall_way * 0.2 + b.x * 0.75 + Vector3.UP * 0.07)
-		gun = gun.interpolate_with(ground, down)
+	var left := Vector3(-0.02, -0.02, -0.27)
+	# Out of rounds: tip the gun, swap the magazine and get it back up.
+	var swapping := _mag == 0 and _busy > 0.0
+	_mag_part.visible = true
+	if swapping:
+		var t := 2.6 - _busy
+		var tip: float = keys(t, [[0.0, 0.0], [0.35, 1.0], [2.1, 1.0], [2.5, 0.0]])
+		hold = hold * Transform3D(Basis.from_euler(Vector3(0.35, 0.2, -0.6) * tip), Vector3(0, -0.12, 0.05) * tip)
+		var on_mag := Vector3(-0.01, -0.13, -0.13)
+		left = keys(t, [[0.1, left], [0.45, on_mag], [0.6, on_mag], [0.95, Vector3(-0.2, -0.45, 0.2)], [1.25, Vector3(-0.2, -0.45, 0.2)], [1.65, on_mag + Vector3(0, -0.08, 0)], [1.8, on_mag], [2.0, on_mag], [2.4, left]])
+		_mag_part.visible = t < 1.0 or t > 1.25
+		_mag_part.position = left - on_mag if t > 0.6 and t < 1.8 else Vector3.ZERO
+	else:
+		_mag_part.position = Vector3.ZERO
+	var gun := Transform3D(b, _hips.global_position) * hold
 	_gun.global_transform = gun
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
@@ -510,13 +574,32 @@ func _pose() -> void:
 		var foot := b * Vector3(s * (0.12 + 0.05 * _low), 0.09, 0.0)
 		foot += b * Vector3(0, maxf(0.0, cos(swing)) * 0.17, sin(swing) * -0.36 - (0.1 * s * _low)) * going
 		foot += b * Vector3(0, 0, s * 0.1 * (1.0 - going))
-		if down > 0.0:
-			foot += (_fall_way * -0.35 + b.x * s * 0.14) * down
-		Models.reach(_limbs[side * 2], _limbs[side * 2 + 1], THIGH, SHIN, root, global_position + foot, -b.z + Vector3.UP * down * 0.6 + b.x * s * 0.25)
+		Models.reach(_limbs[side * 2], _limbs[side * 2 + 1], THIGH, SHIN, root, _at + foot, -b.z + b.x * s * 0.25)
 		var shoulder := _torso.global_transform * Vector3(s * 0.235, 0.45, 0)
-		var grip := gun * (Vector3(-0.02, -0.02, -0.27) if side == 0 else Vector3(0.0, -0.08, 0.04))
-		if down > 0.0:
-			var limp := _torso.global_transform * Vector3(s * 0.62, 0.55 - 0.3 * side, 0.02)
-			limp.y = maxf(0.08, limp.y)
-			grip = grip.lerp(limp, minf(1.0, down * 2.0))
+		var grip := gun * (left if side == 0 else Vector3(0.0, -0.08, 0.04))
 		Models.reach(_limbs[4 + side * 2], _limbs[5 + side * 2], ARM, ARM, shoulder, grip, b * Vector3(s * 0.7, -1.0, 0.25))
+
+## Draws the falling body from its points.
+func _flop(part_way: float) -> void:
+	var p := PackedVector3Array()
+	for i in _body.points.size():
+		p.append(_body_from[i].lerp(_body.points[i], part_way))
+	var hips := (p[Ragdoll.HIP_L] + p[Ragdoll.HIP_R]) * 0.5
+	var neck := (p[Ragdoll.SHOULDER_L] + p[Ragdoll.SHOULDER_R]) * 0.5
+	var y := (neck - hips).normalized()
+	var x := p[Ragdoll.SHOULDER_R] - p[Ragdoll.SHOULDER_L] + p[Ragdoll.HIP_R] - p[Ragdoll.HIP_L]
+	x = (x - y * x.dot(y)).normalized()
+	var b := Basis(x, y, x.cross(y))
+	_hips.global_transform = Transform3D(b, hips + y * 0.05)
+	var throat := _hips.global_transform * Vector3(0, 0.56, 0)
+	var top := (p[Ragdoll.HEAD] - throat).normalized()
+	var side_on := (x - top * x.dot(top)).normalized()
+	_head.global_transform = Transform3D(Basis(side_on, top, side_on.cross(top)), throat)
+	for side in 2:
+		_bone(_limbs[side * 2], p[Ragdoll.HIP_L + side], p[Ragdoll.KNEE_L + side], -b.z)
+		_bone(_limbs[side * 2 + 1], p[Ragdoll.KNEE_L + side], p[Ragdoll.FOOT_L + side], -b.z)
+		_bone(_limbs[4 + side * 2], p[Ragdoll.SHOULDER_L + side], p[Ragdoll.ELBOW_L + side], -b.z)
+		_bone(_limbs[5 + side * 2], p[Ragdoll.ELBOW_L + side], p[Ragdoll.HAND_L + side], -b.z)
+
+func _bone(limb: Node3D, from: Vector3, to: Vector3, front: Vector3) -> void:
+	limb.global_transform = Transform3D(Models.hang(to - from, front), from)

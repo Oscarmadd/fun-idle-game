@@ -61,21 +61,58 @@ def click(pitch, length=0.02, gain=1.0):
     return gain * (ring * fade(t, length) + noise(length * 6, pitch, 9000) * fade(t, length * 0.4) * 0.8)
 
 
-def shot(name, crack, body, tail, total):
+def loud(s):
+    """Loudness the way an ear hears it, over the busiest 50 ms."""
+    f = np.fft.rfftfreq(len(s), 1 / RATE)
+    a = (12194**2 * f**4) / ((f**2 + 20.6**2) * np.sqrt((f**2 + 107.7**2) * (f**2 + 737.9**2)) * (f**2 + 12194**2))
+    x = np.fft.irfft(np.fft.rfft(s) * a, len(s)) ** 2
+    n = int(RATE * 0.05)
+    return np.sqrt(np.convolve(x, np.ones(n) / n, "valid").max())
+
+
+def old_shot(total=1.1):
+    """The first version, kept only so the new one can be matched to its loudness."""
     t = span(total)
-    s = noise(total, 900, 15000) * fade(t, 0.012) * crack
-    s += noise(total, 60, 3800, 0.5) * fade(t, 0.055) * 1.5 * body
-    s += tone(t, 170, 48, 0.03) * fade(t, 0.07) * 1.25 * body
-    s += noise(total, 80, 1500, 0.6) * fade(t, 0.32, 0.02) * tail
-    for d, g in ((0.11, 0.35), (0.23, 0.22), (0.41, 0.12)):
+    s = noise(total, 900, 15000) * fade(t, 0.012) * 1.1
+    s += noise(total, 60, 3800, 0.5) * fade(t, 0.055) * 1.5 + tone(t, 170, 48, 0.03) * fade(t, 0.07) * 1.25
+    s = np.tanh(s * 1.7)
+    return s / np.abs(s).max() * 0.9
+
+
+def punch(name, pitch):
+    """Punch comes from contrast: a hard snap, a short dip, then a low thump that drops fast, with little hiss."""
+    total = 0.75
+    t = span(total)
+    snap = noise(total, 1600, 9000) * fade(t, 0.0035, 0.0001) * 1.5
+    knock = noise(total, 220, 1500, 0.3) * fade(t, 0.02, 0.0004) * 1.35
+    thump = tone(t, 210 * pitch, 52 * pitch, 0.022) * fade(t, 0.085, 0.001) * 1.7
+    chest = tone(t, 105 * pitch, 60 * pitch, 0.04) * np.exp(-(((t - 0.045) / 0.035) ** 2)) * 0.7
+    s = np.tanh((snap + knock + thump + chest) * 1.5)
+    # The rifle itself: bolt back, bolt home.
+    s += mix(total, (0.028, click(1150 * pitch, 0.008, 0.1)), (0.062, click(760 * pitch, 0.012, 0.13)))
+    # A dull, short answer from the buildings.
+    s += noise(total, 90, 850, 0.6) * fade(t, 0.13, 0.03) * 0.13
+    s *= loud(OLD) / loud(s) * 0.92
+    s = np.where(np.abs(s) > 0.8, np.sign(s) * (0.8 + 0.18 * np.tanh((np.abs(s) - 0.8) / 0.18)), s)
+    print(f"{name}: loudness {loud(s) / loud(OLD):.2f} of before, peak {np.abs(s).max():.2f}")
+    save(name, s, np.abs(s).max())
+
+
+def far_shot():
+    total = 1.4
+    t = span(total)
+    s = noise(total, 200, 2200, 0.4) * fade(t, 0.03, 0.001) + tone(t, 130, 50, 0.03) * fade(t, 0.1) * 1.2
+    for d, g in ((0.12, 0.4), (0.27, 0.26), (0.48, 0.14)):
         i = int(d * RATE)
-        s[i:] += noise(total, 100, 1100, 0.5)[: len(s) - i] * fade(t, 0.12, 0.01)[: len(s) - i] * g * tail
-    save(name, np.tanh(s * 1.7))
+        s[i:] += noise(total, 90, 900, 0.5)[: len(s) - i] * fade(t, 0.16, 0.02)[: len(s) - i] * g
+    save("shot_far", np.tanh(s * 1.4), 0.75)
 
 
 OUT.mkdir(exist_ok=True)
-shot("shot", 1.1, 1.0, 0.4, 1.1)
-shot("shot_far", 0.25, 0.7, 0.9, 1.5)
+OLD = old_shot()
+for i, pitch in enumerate((1.0, 0.96, 1.05)):
+    punch(f"shot{i}", pitch)
+far_shot()
 
 save("dry", click(1500, 0.012), 0.5)
 save("mag_out", mix(0.35, (0, click(900, 0.02)), (0.05, noise(0.12, 500, 5000) * 0.3 * np.hanning(int(0.12 * RATE))), (0.17, click(520, 0.03, 0.7))), 0.6)

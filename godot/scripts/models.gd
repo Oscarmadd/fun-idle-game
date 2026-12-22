@@ -1,13 +1,13 @@
 class_name Models
 ## Guns and people, built from the same flat shapes as the world.
 
-const METAL := Color(0.115, 0.12, 0.125)
-const METAL_LIGHT := Color(0.2, 0.205, 0.21)
+const METAL := Color(0.2, 0.205, 0.215)
+const METAL_LIGHT := Color(0.3, 0.31, 0.32)
 const GRIP := Color(0.33, 0.295, 0.235)
 
 static var _cache := {}
 
-static func _part(key: String, make: Callable, rough := 0.9) -> MeshInstance3D:
+static func _part(key: String, make: Callable, rough := 0.9, rim := 0.0) -> MeshInstance3D:
 	if not _cache.has(key):
 		var b := Blocks.new()
 		b.single = true
@@ -15,7 +15,7 @@ static func _part(key: String, make: Callable, rough := 0.9) -> MeshInstance3D:
 		_cache[key] = b.mesh()
 	var node := MeshInstance3D.new()
 	node.mesh = _cache[key]
-	node.material_override = Looks.grunge(0.0, rough)
+	node.material_override = Looks.grunge(0.0, rough, rim)
 	return node
 
 static func _v(x: float, y: float, z: float) -> Vector3:
@@ -95,10 +95,10 @@ static func limb(key: String, length: float, thick: float, color: Color, extra :
 		b.box(_v(0, -length / 2, 0), _v(thick, length + thick * 0.35, thick * 1.08), color)
 		if extra.is_valid():
 			extra.call(b)
-	)
+	, 0.9, 0.3)
 
 static func part(key: String, make: Callable) -> MeshInstance3D:
-	return _part(key, make)
+	return _part(key, make, 0.9, 0.3)
 
 ## Points a node's -Y axis along `along`, with its front roughly toward `front`.
 static func hang(along: Vector3, front: Vector3) -> Basis:

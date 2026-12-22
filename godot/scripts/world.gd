@@ -26,9 +26,7 @@ const PINE := Color(0.135, 0.19, 0.125)
 const POSTS := [
 	{ kind = "scavenger", route = [Vector3(-9, 0, -8.5), Vector3(-7.8, 0, -11), Vector3(-9, 0, -8.5), Vector3(-13.5, 0, -9.5)] },
 	{ kind = "scavenger", route = [Vector3(2, 0, 9), Vector3(-15, 0, 9), Vector3(-15, 0, -0.5), Vector3(2, 0, -0.5)] },
-	{ kind = "scavenger", route = [Vector3(27, 0, 18), Vector3(14, 0, 14.4)] },
 	{ kind = "deserter", route = [Vector3(18.8, 0, -8), Vector3(20, 0, -1), Vector3(13, 0, -2)] },
-	{ kind = "scavenger", route = [Vector3(4, 0, -25), Vector3(-14, 0, -25)] },
 	{ kind = "deserter", route = [Vector3(29, 0, -20), Vector3(33, 0, -29), Vector3(20, 0, -29)] },
 ]
 

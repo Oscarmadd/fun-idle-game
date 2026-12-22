@@ -3,7 +3,7 @@ class_name Tune
 
 # The gun, with the KR-5 numbers from the top-down game.
 const GUN := {
-	damage = 40.0, rate = 10.0, mag = 30, reload = 2.4, spare = 90,
+	damage = 40.0, rate = 10.0, mag = 30, reload = 2.1, reload_empty = 2.7, spare = 90,
 	hip_spread = 2.1, aim_spread = 0.1, move_spread = 1.6,
 	kick_up = 0.62, kick_side = 0.3, aim_time = 0.22,
 }
@@ -25,7 +25,7 @@ const ENEMIES := {
 }
 const SIGHT := 60.0
 ## The most people who come after you at once. The rest get ready and hold.
-const HUNTERS := 3
+const HUNTERS := 2
 const HEAR_HELP := 20.0
 
 const EXTRACT_TIME := 7.0

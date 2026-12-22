@@ -20,6 +20,7 @@ var _smoke_at := Vector3.ZERO
 var _smoke_wait := 0.0
 var _flashes: Array[OmniLight3D] = []
 var sfx: Sfx
+var _things: Array[Dictionary] = []
 
 func _ready() -> void:
 	var cube := BoxMesh.new()
@@ -128,10 +129,50 @@ func blood(at: Vector3, along: Vector3) -> void:
 		_bit(at, (along + Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)) * 0.6) * randf_range(0.8, 2.6), Vector3.ONE * randf_range(0.015, 0.035), Color(0.24, 0.035, 0.03), randf_range(0.3, 0.7))
 	puff(at, along * 0.8, 0.12, 0.45, Color(0.27, 0.05, 0.04, 0.5), 0.35)
 
+## Takes a gun or magazine and lets it tumble to the ground, where it ends up on its side.
+func drop(node: Node3D, speed: Vector3) -> void:
+	node.reparent(self)
+	_things.append({ node = node, speed = speed, spin = Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4)), rest = 0.0 })
+
+func _tumble(dt: float) -> void:
+	for t in _things:
+		var node: Node3D = t.node
+		if t.rest > 0.6:
+			continue
+		if node.global_position.y > 0.1 or t.speed.y > 0.0:
+			t.speed.y -= 9.8 * dt
+			var way: Vector3 = t.speed * dt
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(node.global_position, node.global_position + way * 2.0, 1))
+			if hit and hit.normal.y < 0.7:
+				t.speed = t.speed.bounce(hit.normal) * 0.3
+			else:
+				node.global_position += way
+			var spin: Vector3 = t.spin * dt
+			if spin.length() > 0.0001:
+				node.global_basis = (Basis(spin.normalized(), spin.length()) * node.global_basis).orthonormalized()
+			if node.global_position.y <= 0.1:
+				node.global_position.y = 0.1
+				if t.speed.y < -1.4:
+					sfx.at("hit_metal", node.global_position, -20.0, 2.0)
+					t.speed = Vector3(t.speed.x * 0.4, -t.speed.y * 0.18, t.speed.z * 0.4)
+				else:
+					t.speed = Vector3.ZERO
+		else:
+			t.rest += dt
+			var b := node.global_basis
+			var x := Vector3.UP if b.x.y >= 0.0 else Vector3.DOWN
+			var z := Vector3(b.z.x, 0, b.z.z)
+			z = z.normalized() if z.length() > 0.05 else Vector3.BACK
+			node.global_basis = b.orthonormalized().slerp(Basis(x, z.cross(x), z), minf(1.0, dt * 12.0))
+			node.global_position.y = lerpf(node.global_position.y, 0.085, minf(1.0, dt * 10.0))
+
 func smoke_from(at: Vector3) -> void:
 	_smoke_at = at
 
 func clear() -> void:
+	for t in _things:
+		t.node.queue_free()
+	_things.clear()
 	for i in HOLES:
 		_hole_mesh.set_instance_transform(i, GONE)
 	_bits.clear()
@@ -141,6 +182,7 @@ func clear() -> void:
 func _process(dt: float) -> void:
 	for light in _flashes:
 		light.light_energy = maxf(0.0, light.light_energy - dt * 45.0)
+	_tumble(dt)
 	_smoke_wait -= dt
 	if _smoke_wait < 0.0 and _smoke_at != Vector3.ZERO:
 		_smoke_wait = 0.16
