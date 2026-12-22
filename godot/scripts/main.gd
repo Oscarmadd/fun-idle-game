@@ -20,7 +20,10 @@ In the bag, drag things to move them, press R to turn them, and double-click to 
 Your gun sways, and shots go where the barrel points. Stand still, crouch, or fit a grip and a stock to steady it."
 
 var settings := { quality = 1, scale = 1.0, sensitivity = 1.0, fov = 75.0, volume = 0.8, limit = 0, window = 0 }
-var world: World = Valley.new()
+## Every map there is, in the order the menu lists them.
+const MAPS := { valley = preload("res://scripts/valley.gd"), docks = preload("res://scripts/docks.gd") }
+var world: World
+var map := ""
 var player := Player.new()
 var fx := Fx.new()
 var sfx := Sfx.new()
@@ -41,8 +44,7 @@ var doors: Array[Door] = []
 var exits: Array[Dictionary] = []
 ## The named place you are in, or nothing.
 var here := {}
-var _covered := false
-var _roof_wait := 0.0
+
 ## What is close enough to search, and what is being searched.
 var near: Node3D = null
 var searching: Node3D = null
@@ -77,8 +79,7 @@ func _ready() -> void:
 		profile.first()
 	else:
 		profile = Profile.load_or_new()
-	add_child(world)
-	world.build()
+	load_map(profile.settings.map)
 	_light()
 	fx.sfx = sfx
 	add_child(sfx)
@@ -89,10 +90,9 @@ func _ready() -> void:
 	player.died.connect(func(by: String) -> void:
 		killer = by
 		dying = 1.9)
-	_scene.position = Vector3(-20.5, 1.9, 13.2)
 	_scene.fov = 62
 	add_child(_scene)
-	_scene.look_at(Vector3(-4, 2.3, -1))
+	_look_over()
 	_scene.make_current()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -196,6 +196,7 @@ func _weather() -> void:
 	_paint.set_shader_parameter("night", 1.0 if night else 0.0)
 	_paint.set_shader_parameter("gloom", maxf(gloom, 0.75 if raid.weather == "fog" else 0.0))
 	fx.rain(sky.rain / 200.0)
+	fx.shelter(world.covered(), world.half)
 	sfx.rain(sky.rain / 200.0)
 
 ## What the night gear does to the view: green tubes, or heat.
@@ -281,7 +282,7 @@ func _people(from: Vector3) -> void:
 	for i in mini(walkers.size(), trails.size()):
 		posts.append({ kind = walkers[i], route = _from_anywhere(trails[i]) })
 	for post in posts:
-		if post.route[0].distance_to(from) < Tune.QUIET_START:
+		if post.route[0].distance_to(from) < world.quiet:
 			continue
 		var e := Enemy.new()
 		e.setup(self, post)
@@ -310,9 +311,34 @@ func _place(b: Box) -> void:
 	add_child(b)
 	boxes.append(b)
 
+## Swaps the ground under the game for another map.
+func load_map(id: String) -> void:
+	if id == map or not MAPS.has(id):
+		return
+	for b: Node in boxes + doors + enemies:
+		b.queue_free()
+	boxes.clear()
+	doors.clear()
+	enemies.clear()
+	exits = []
+	if world != null:
+		world.queue_free()
+	map = id
+	world = MAPS[id].new()
+	add_child(world)
+	world.build()
+	_warmed = false
+	if _scene.is_inside_tree():
+		_look_over()
+
+func _look_over() -> void:
+	_scene.position = world.view[0]
+	_scene.look_at(world.view[1])
+
 func start(setup := {}) -> void:
 	raid = setup if not setup.is_empty() else profile.raid_setup()
-	raid.merge({ weather = "clear", bosses = [], night = false, scav = false })
+	raid.merge({ weather = "clear", bosses = [], night = false, scav = false, map = profile.settings.map })
+	load_map(raid.map)
 	menu.visible = false
 	fx.clear()
 	for b in _bombs:
@@ -635,12 +661,6 @@ func _process(dt: float) -> void:
 		return
 	_search(dt)
 	_look_around()
-	_roof_wait -= dt
-	if _roof_wait < 0.0:
-		_roof_wait = 0.25
-		var up := PhysicsRayQueryParameters3D.create(player.eye(), player.eye() + Vector3.UP * 12.0, 1)
-		_covered = not get_world_3d().direct_space_state.intersect_ray(up).is_empty()
-	fx.shelter(_covered, dt)
 	if exits.any(func(e: Dictionary) -> bool: return Vector2(player.global_position.x - e.at.x, player.global_position.z - e.at.z).length() < World.EXIT_SIZE):
 		if floori(leaving) != floori(leaving + dt) or leaving == 0.0:
 			sfx.near("tick", -12.0, 0.0)

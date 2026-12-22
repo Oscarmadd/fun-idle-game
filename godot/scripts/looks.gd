@@ -50,7 +50,8 @@ void fragment() {
 const RAIN := "
 shader_type spatial;
 render_mode unshaded, cull_disabled, world_vertex_coords, shadows_disabled;
-uniform float dry = 0.6;
+uniform sampler2D roofs : filter_nearest;
+uniform vec2 half_map = vec2(100.0);
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 local = VERTEX - root;
@@ -60,7 +61,8 @@ void vertex() {
 	vec3 to = p - CAMERA_POSITION_WORLD;
 	vec3 side = normalize(vec3(to.z, 0.0, -to.x));
 	VERTEX = p + side * local.x + vec3(0.09, 1.0, 0.0) * local.y;
-	if (length(to.xz) < dry || p.y < 0.0) { VERTEX = vec3(0.0, -90.0, 0.0); }
+	bool under = textureLod(roofs, p.xz / half_map * 0.5 + 0.5, 0.0).r > 0.5;
+	if (length(to.xz) < 0.6 || under || p.y < 0.0) { VERTEX = vec3(0.0, -90.0, 0.0); }
 }
 void fragment() {
 	ALBEDO = vec3(0.62, 0.68, 0.72);

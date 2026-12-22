@@ -39,8 +39,21 @@ var tracks: Array = []
 ## Drawn on the map: paved roads and roofs.
 var roads: Array[Rect2] = []
 var roofs: Array[Rect2] = []
+## Also on the map: containers and wagons, and railway lines as [from, to].
+var yards: Array[Rect2] = []
+var rails: Array = []
 ## Where a river runs, as a function of z, and how wide it is. 0 means there is none.
 var river_wide := 0.0
+## The road leaves through the hills at this z.
+var road_z := 18.0
+## Open water starts here and runs south. INF means there is none.
+var shore := INF
+## How thickly the ground is wooded. 1 is the valley.
+var wooded := 1.0
+## Nobody has a post closer than this to where you start.
+var quiet := Tune.QUIET_START
+## Where the camera stands behind the menus, and what it looks at.
+var view := [Vector3(-20.5, 1.9, 13.2), Vector3(-4, 2.3, -1)]
 
 var blocks: Blocks
 var nav := AStarGrid2D.new()
@@ -50,6 +63,9 @@ var _rng := RandomNumberGenerator.new()
 var _clear: Array[Rect2] = []
 var _paved: Array[Rect2] = []
 var _near := {}
+## Roofs too small for the map.
+var _lids: Array[Rect2] = []
+var _plan: ImageTexture
 var _indexed := 0
 ## Solid for finding a way, though they can be moved: locked doors.
 var _shut: Array[Dictionary] = []
@@ -77,10 +93,23 @@ func river_x(_z: float) -> float:
 func w(x: float, y: float, z: float) -> Vector3:
 	return Vector3(x, y, z)
 
+func _place(id: String, name_of: String, x: float, z: float, wide: float, deep: float, crew: Array, routes: Array) -> void:
+	places.append({ id = id, name = name_of, at = w(x, 0, z), size = Vector2(wide, deep), crew = crew, routes = routes })
+
+## Two posts and a rag, so a way out can be told from a gap in the trees.
+func _gate(at: Vector3) -> void:
+	_clear.append(Rect2(at.x - 3.6, at.z - 3.6, 7.2, 7.2))
+	var along := w(0, 0, 1) if absf(at.x) > absf(at.z) + 20.0 else w(1, 0, 0)
+	for side: float in [-1.0, 1.0]:
+		blocks.tube(at + along * side * 3.2 + w(0, 1.4, 0), 0.09, 2.8, STEEL, 6, -1.0, Basis.IDENTITY, "metal")
+		blocks.box(at + along * side * 3.2 + w(0, 2.45, 0), w(0.5, 0.55, 0.06) if along.x > 0.0 else w(0.06, 0.55, 0.5), Color(0.24, 0.42, 0.2))
+
 # ---- Ground ---------------------------------------------------------------
 
 func height_at(x: float, z: float) -> float:
-	var out := maxf(absf(x) - half.x - 1.0, absf(z) - half.y - 1.0)
+	if z > shore:
+		return -4.0
+	var out := maxf(absf(x) - half.x - 1.0, absf(z) - half.y - 1.0 if z < 0.0 or shore == INF else -99.0)
 	if river_wide > 0.0:
 		# The bed is cut below the ground, and leaves through the hills.
 		var bank := river_wide * 0.5 - absf(x - river_x(z))
@@ -91,7 +120,7 @@ func height_at(x: float, z: float) -> float:
 	if out <= 0.0:
 		return 0.0
 	# The road leaves through a gap in the hills.
-	var gap := smoothstep(7.0, 26.0, absf(z - 18.0)) if absf(x) > half.x else 1.0
+	var gap := smoothstep(7.0, 26.0, absf(z - road_z)) if absf(x) > half.x else 1.0
 	var bumps := 0.7 + 0.35 * sin(x * 0.13 + 1.0) + 0.35 * sin(z * 0.17 + x * 0.05)
 	return (1.0 - exp(-out * 0.045)) * 15.0 * bumps * gap
 
@@ -269,7 +298,9 @@ func _rim() -> void:
 	var long := half.x * 2 + 4
 	var deep := half.y * 2 + 4
 	for side: float in [-1.0, 1.0]:
-		blocks.solid(w(0, 5, side * (half.y + 0.5)), w(long, 10, 1), "dirt")
+		# Shots fly out over the water.
+		var high := 10.0 if side < 0.0 or shore == INF else 2.4
+		blocks.solid(w(0, high / 2, side * (half.y + 0.5)), w(long, high, 1), "dirt")
 		blocks.solid(w(side * (half.x + 0.5), 5, 0), w(1, 10, deep), "dirt")
 
 ## A paved or bare yard: nothing grows on it.
@@ -336,6 +367,7 @@ func _store(id: String, name_of: String, at: Vector3, turn: float) -> void:
 	blocks.box(at + w(0, 2.7, 0), w(5.0, 0.22, 4.0), Color(0.28, 0.3, 0.24), "concrete", b)
 	blocks.box(at + b * w(0, 2.45, 1.88), w(1.7, 0.1, 0.3), RUST, "", b)
 	_clear.append(Rect2(at.x - 2.6, at.z - 2.6, 5.2, 5.2))
+	_lids.append(Rect2(at.x - 1.7, at.z - 2.2, 3.4, 4.4) if absf(b.x.z) > 0.5 else Rect2(at.x - 2.2, at.z - 1.7, 4.4, 3.4))
 	boxes.append(["vault", at + b * w(-1.2, 0.06, -1.15), turn])
 	boxes.append(["guncase", at + b * w(1.0, 0.06, -1.15), turn])
 	var door := at + b * w(0, 0, 1.7)
@@ -578,6 +610,9 @@ func _truck(at: Vector3, turn: float) -> void:
 
 func _container(at: Vector3, turn: float, color: Color) -> void:
 	var b := Basis(Vector3.UP, turn)
+	if at.y < 0.1:
+		var wide := (b * w(6, 0, 2.4)).abs()
+		yards.append(Rect2(at.x - wide.x / 2, at.z - wide.z / 2, wide.x, wide.z))
 	blocks.box(at + w(0, 1.3, 0), w(6, 2.55, 2.4), color, "metal", b)
 	for i in 12:
 		for s: float in [-1.0, 1.0]:
@@ -709,9 +744,11 @@ func _plants() -> void:
 			var x := _rng.randf_range(-half.x - 46, half.x + 46)
 			var z := _rng.randf_range(-half.y - 46, half.y + 46)
 			var within := absf(x) < half.x + 1 and absf(z) < half.y + 1
-			if (within and (_rng.randf() < 0.55 - clumps.get_noise_2d(x, z) * 1.3 or not _free(x, z, 1.1))) or (river_wide > 0.0 and absf(x - river_x(z)) < river_wide):
+			if (within and (_rng.randf() < 1.0 - wooded * (0.45 + clumps.get_noise_2d(x, z) * 1.3) or not _free(x, z, 1.1))) or (river_wide > 0.0 and absf(x - river_x(z)) < river_wide):
 				continue
-			if not within and absf(z - 18.0) < 9.0:
+			if z > shore - 2.0:
+				continue
+			if not within and absf(z - road_z) < 9.0:
 				continue
 			var tall := _rng.randf_range(7.0, 13.0)
 			var t := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(tall, tall * _rng.randf_range(0.9, 1.15), tall)), w(x, height_at(x, z) - 0.1, z))
@@ -738,7 +775,7 @@ func _plants() -> void:
 	for i in int(half.x * half.y * 3.4):
 		var x := _rng.randf_range(-half.x - 3, half.x + 3)
 		var z := _rng.randf_range(-half.y - 3, half.y + 3)
-		if _free(x, z, 0.1):
+		if z < shore - 2.0 and _free(x, z, 0.1):
 			var s := _rng.randf_range(0.6, 1.5)
 			tufts.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.7, 1.2), s)), w(x, height_at(x, z), z)))
 	_spread(blade.commit(), tufts, Looks.leaves(), false, 48.0)
@@ -752,7 +789,7 @@ func _plants() -> void:
 	for i in int(half.x * half.y * 0.11):
 		var x := _rng.randf_range(-half.x - 6, half.x + 6)
 		var z := _rng.randf_range(-half.y - 6, half.y + 6)
-		if _free(x, z, 0.6):
+		if z < shore - 2.0 and _free(x, z, 0.6):
 			spots.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.7)), w(x, height_at(x, z) - 0.1, z)))
 	_spread(bush.mesh(), spots, Looks.grunge(0.7), true)
 
@@ -815,6 +852,16 @@ func _close_pockets(size: Vector2i) -> void:
 		if seen[c] == 0:
 			nav.set_point_solid(Vector2i(c % wide, c / wide))
 
+## A plan of the map, two dots to the metre, white wherever there is a roof.
+func covered() -> ImageTexture:
+	if _plan == null:
+		var image := Image.create(int(half.x * 4), int(half.y * 4), false, Image.FORMAT_L8)
+		for r: Rect2 in roofs + _lids:
+			r = r.grow(0.4)
+			image.fill_rect(Rect2i(Vector2i((r.position + half) * 2.0), Vector2i(r.size * 2.0)), Color.WHITE)
+		_plan = ImageTexture.create_from_image(image)
+	return _plan
+
 func cell(at: Vector3) -> Vector2i:
 	var c := Vector2i(floori((at.x + half.x) / CELL), floori((at.z + half.y) / CELL))
 	return c.clamp(Vector2i.ZERO, nav.region.size - Vector2i.ONE)
@@ -828,11 +875,19 @@ func open_cell(at: Vector3) -> Vector2i:
 	if not nav.is_point_solid(c):
 		return c
 	for ring in range(1, 8):
+		var best := c
+		var near := 1e9
 		for i in range(-ring, ring + 1):
 			for j in range(-ring, ring + 1):
 				var o := c + Vector2i(i, j)
 				if maxi(absi(i), absi(j)) == ring and nav.is_in_boundsv(o) and not nav.is_point_solid(o):
-					return o
+					# The nearest one, which is on this side of whatever is in the way.
+					var d := place(o).distance_to(at)
+					if d < near:
+						near = d
+						best = o
+		if best != c:
+			return best
 	return c
 
 ## Spots to hide behind within about 12 metres.

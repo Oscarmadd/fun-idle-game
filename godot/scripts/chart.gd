@@ -37,6 +37,9 @@ func _draw() -> void:
 			var z := lerpf(-h.y, h.y, i / 40.0)
 			bank.append(_spot(Vector3(map.river_x(z), 0, z)))
 		draw_polyline(bank, Color(0.42, 0.52, 0.55), map.river_wide * k)
+	if map.shore < INF:
+		var sea := _spot(Vector3(-h.x, 0, map.shore - 1.5))
+		draw_rect(Rect2(sea, size * 0.5 + h * k + Vector2(10, 10) - sea), Color(0.42, 0.52, 0.55))
 	for track: Array in map.tracks:
 		var line := PackedVector2Array()
 		for p: Vector2 in track[0]:
@@ -44,6 +47,11 @@ func _draw() -> void:
 		draw_polyline(line, Color(0.52, 0.43, 0.31), maxf(1.5, track[1] * k * 0.8))
 	for road: Rect2 in map.roads:
 		draw_rect(Rect2(_spot(Vector3(road.position.x, 0, road.position.y)), road.size * k), Color(0.44, 0.42, 0.38))
+	for r: Array in map.rails:
+		draw_line(_spot(r[0]), _spot(r[1]), Color(0.4, 0.34, 0.28), 1.5)
+		draw_dashed_line(_spot(r[0]), _spot(r[1]), Color(0.4, 0.34, 0.28), 5.0, 4.0)
+	for r in map.yards:
+		draw_rect(Rect2(_spot(Vector3(r.position.x, 0, r.position.y)), r.size * k), Color(0.53, 0.41, 0.3))
 	for r in map.roofs:
 		draw_rect(Rect2(_spot(Vector3(r.position.x, 0, r.position.y)), r.size * k), Color(0.37, 0.32, 0.26))
 	for v in map.vaults:

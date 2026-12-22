@@ -124,6 +124,7 @@ func places() -> void:
 		setup.kit = _kit("kr5")
 		setup.weather = part[1] if part.size() > 1 else "clear"
 		setup.night = part.size() > 2
+		setup.map = Data.all.places[part[0]][1]
 		if part.size() > 2 and part[2] != "bare":
 			setup.kit.eyes = Data.make(part[2])
 		main.start(setup)
@@ -144,11 +145,16 @@ func places() -> void:
 				var to: Vector3 = spots[i][1] - spots[i][0]
 				p.yaw = atan2(-to.x, -to.z)
 				p.pitch = atan2(to.y, Vector2(to.x, to.z).length())
-				await _wait(6)
+				await _wait(24 if part.size() > 1 else 6)
 				await _shot("%s_%d" % [id.replace(":", "_"), i])
 				print("%s %d: %d draw calls, %dk triangles" % [id, i, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 
 func chart() -> void:
+	main.load_map("docks")
+	main.menu.show_tab("raid")
+	await _wait(6)
+	await _shot("menu_docks")
+	main.profile.settings.map = "docks"
 	_begin(_kit("kr5"))
 	main.chart.visible = true
 	await _wait(10)

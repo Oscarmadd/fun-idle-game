@@ -32,7 +32,7 @@ var record := { raids = 0, survived = 0, kills = 0, streak = 0, best = 0, longes
 var base := {}
 var claims := []
 var scav_at := 0.0
-var settings := { auto_sell = true, auto_fuel = true, eat = false, stim = false, night = false, cover = "none" }
+var settings := { auto_sell = true, auto_fuel = true, eat = false, stim = false, night = false, map = "valley", cover = "none" }
 var next := {}
 ## Cover paid for the raid under way.
 var cover := ""

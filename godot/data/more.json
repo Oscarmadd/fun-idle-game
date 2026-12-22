@@ -218,6 +218,96 @@
    "rarity": "uncommon",
    "about": "Mostly holes. It weighs nothing.",
    "use": "20% less sway and quicker to aim."
+  },
+  "key_customs": {
+   "name": "Bonded store key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 28000,
+   "rarity": "epic",
+   "about": "Stamped with an anchor and a number.",
+   "use": "Opens the bonded store at the customs house. Carry it in a raid.",
+   "icon": [
+    384,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_cold": {
+   "name": "Cold store cage key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 24000,
+   "rarity": "rare",
+   "about": "Stamped with an anchor and a number.",
+   "use": "Opens the cage behind the cold store. Carry it in a raid.",
+   "icon": [
+    256,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_rail": {
+   "name": "Mail room key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 18000,
+   "rarity": "rare",
+   "about": "Stamped with an anchor and a number.",
+   "use": "Opens the mail room in the rail yard. Carry it in a raid.",
+   "icon": [
+    448,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_quay": {
+   "name": "Harbormaster’s key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 34000,
+   "rarity": "epic",
+   "about": "Stamped with an anchor and a number.",
+   "use": "Opens the Harbormaster’s lock-up on the quay. Carry it in a raid.",
+   "icon": [
+    576,
+    1024,
+    64,
+    64
+   ]
+  },
+  "whistle": {
+   "name": "The Harbormaster’s whistle",
+   "kind": "trophy",
+   "size": [
+    1,
+    1
+   ],
+   "value": 43000,
+   "rarity": "epic",
+   "about": "One long blast meant the port was closed. He never blew it twice.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    704,
+    1216,
+    64,
+    64
+   ]
   }
  },
  "found": {
@@ -232,6 +322,14 @@
    "agrip": 3.5,
    "padstock": 3,
    "lightstock": 3
+  },
+  "drawers": {
+   "key_rail": 0.1,
+   "key_cold": 0.08
+  },
+  "safe": {
+   "key_customs": 0.18,
+   "key_quay": 0.1
   }
  },
  "stock": {
@@ -288,6 +386,18 @@
    [
     "anvil",
     2,
+    1
+   ],
+   [
+    "key_customs",
+    3,
+    1
+   ]
+  ],
+  "fixer": [
+   [
+    "key_rail",
+    1,
     1
    ]
   ]
@@ -352,5 +462,155 @@
   "rook",
   "tusk",
   "sparrow"
+ ],
+ "enemies": {
+  "harbor": {
+   "name": "The Harbormaster",
+   "hp": 220,
+   "armor": 4,
+   "react": 0.5,
+   "shake": 5,
+   "guns": [
+    "anvil"
+   ],
+   "view": 340,
+   "rush": 0.6
+  }
+ },
+ "bosses": {
+  "harbor": {
+   "home": "quay",
+   "chance": 0.26,
+   "crew": 2,
+   "drops": "whistle",
+   "rumor": "The lights are on in the harbor office.",
+   "style": "An automatic shotgun, a heavy vest and two men who owe him."
+  }
+ },
+ "maps": {
+  "valley": "The valley",
+  "docks": "Port Greave"
+ },
+ "places": {
+  "motel": [
+   "motel",
+   "valley"
+  ],
+  "farm": [
+   "farm",
+   "valley"
+  ],
+  "sawmill": [
+   "sawmill",
+   "valley"
+  ],
+  "warehouse": [
+   "freight warehouse in the valley",
+   "valley"
+  ],
+  "clinic": [
+   "clinic in the valley",
+   "valley"
+  ],
+  "checkpoint": [
+   "checkpoint",
+   "valley"
+  ],
+  "radio": [
+   "radio station in the valley",
+   "valley"
+  ],
+  "fuel": [
+   "fuel stop",
+   "valley"
+  ],
+  "customs": [
+   "customs house at Port Greave",
+   "docks"
+  ],
+  "cold": [
+   "cold store at Port Greave",
+   "docks"
+  ],
+  "rail": [
+   "rail yard at Port Greave",
+   "docks"
+  ],
+  "quay": [
+   "crane quay at Port Greave",
+   "docks"
+  ],
+  "market": [
+   "fish market at Port Greave",
+   "docks"
+  ],
+  "hostel": [
+   "dockers’ hostel at Port Greave",
+   "docks"
+  ],
+  "stacks": [
+   "container stacks at Port Greave",
+   "docks"
+  ]
+ },
+ "tasks": [
+  {
+   "id": "p1",
+   "vendor": "smuggler",
+   "name": "Sea air",
+   "text": "I used to have friends at Port Greave. Go and see who runs the quay now.",
+   "goal": {
+    "type": "visit",
+    "place": "quay",
+    "count": 1
+   },
+   "money": 12000,
+   "xp": 1100,
+   "after": "s1"
+  },
+  {
+   "id": "p2",
+   "vendor": "quartermaster",
+   "name": "Cold chain",
+   "text": "Something is still humming in that cold store. Look twice, then come and tell me.",
+   "goal": {
+    "type": "visit",
+    "place": "cold",
+    "count": 2
+   },
+   "money": 16500,
+   "xp": 1300,
+   "after": "q2"
+  },
+  {
+   "id": "p3",
+   "vendor": "smuggler",
+   "name": "Nothing to declare",
+   "text": "Walk through customs three times without paying anybody. For old times’ sake.",
+   "goal": {
+    "type": "visit",
+    "place": "customs",
+    "count": 3
+   },
+   "money": 30000,
+   "xp": 2200,
+   "item": "key_quay",
+   "after": "s2"
+  },
+  {
+   "id": "p4",
+   "vendor": "contractor",
+   "name": "Port closed",
+   "text": "One man decides what leaves that harbor. We would like that to stop.",
+   "goal": {
+    "type": "kill",
+    "kind": "harbor",
+    "count": 1
+   },
+   "money": 56000,
+   "xp": 4200,
+   "item": "anvil",
+   "after": "c2"
+  }
  ]
 }

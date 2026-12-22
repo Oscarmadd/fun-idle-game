@@ -27,6 +27,7 @@ func _ready() -> void:
 		await _doors()
 		await _night()
 		await _drifter()
+		await _maps()
 	print("RULES %s" % ("all fine" if wrong == 0 else "%d WRONG" % wrong))
 	get_tree().quit(1 if wrong > 0 else 0)
 
@@ -83,6 +84,24 @@ func _night() -> void:
 		_check(p.lit() == (gear == "torch"), "%s and the light don't match" % gear)
 		p.see_at_night(false)
 		_check(not p.lit() and main.hud.gear == "", "%s didn't switch off" % gear)
+
+## Every map has its keys, names and jobs in order, and can be raided after another one.
+func _maps() -> void:
+	for id: String in main.MAPS:
+		_start("kr5")
+		main.profile.settings.map = id
+		main.start()
+		await _wait(0.1)
+		_check(main.map == id and main.world.places.size() > 5, "%s didn't load" % id)
+		_check(main.exits.size() == 2 and main.boxes.size() == main.world.boxes.size(), "%s is missing ways out or containers" % id)
+		for v in main.world.vaults:
+			_check(Data.items.has("key_" + v.id), "no key opens the %s" % v.name)
+		for place in main.world.places:
+			_check(Data.all.places.get(place.id, ["", ""])[1] == id, "%s has no name for jobs" % place.id)
+		for spot in main.world.starts + main.world.exits:
+			_check(main.world.is_open(spot.at), "%s has a start or a way out inside something" % id)
+	for task: Dictionary in Data.all.tasks:
+		_check(task.goal.get("place", "fuel") in Data.all.places, "%s sends you nowhere" % task.name)
 
 ## Drifters leave you alone until you shoot one, and your own kit stays home.
 func _drifter() -> void:

@@ -145,7 +145,14 @@ func _raid_page() -> void:
 	var page := Ui.row(_body, 14)
 	var left := Ui.column(Ui.panel(page), 10)
 	left.custom_minimum_size.x = 420
-	Ui.label(left, game.world.title, 28)
+	var where := Ui.row(left, 6)
+	for id: String in game.MAPS:
+		var b := Ui.button(where, Data.all.maps[id], func() -> void:
+			game.load_map(id)
+			p.settings.map = id
+			act(""))
+		b.modulate = Color(1.25, 1.2, 0.95) if id == game.map else Color(0.75, 0.75, 0.75)
+		b.add_theme_font_size_override("font_size", 20)
 	Ui.label(left, "%s You have %d minutes to leave by one of the green smokes. Whatever isn't in your pouch is lost if you die." % [game.world.about, Data.all.limit / 60], 16, Ui.DIM, true)
 	var gun: Variant = p.kit.gun if p.kit.gun != null else p.kit.second
 	if gun == null:
@@ -164,7 +171,8 @@ func _raid_page() -> void:
 				p.settings[pair[0]] = on
 				p.save())
 	var sky: Dictionary = Data.all.weather[p.next.weather]
-	Ui.label(left, "Expect %s.%s" % [sky.name.to_lower(), "" if p.next.rumors.is_empty() else " " + " ".join(p.next.rumors.map(func(id: String) -> String: return Data.all.bosses[id].rumor))], 16, Ui.GOLD, true)
+	var rumors: Array = p.next.rumors.filter(func(id: String) -> bool: return game.world.places.any(func(at: Dictionary) -> bool: return at.id == Data.all.bosses[id].home))
+	Ui.label(left, "Expect %s.%s" % [{ clear = "a grey, dry day" }.get(p.next.weather, sky.name.to_lower()), "" if rumors.is_empty() else " " + " ".join(rumors.map(func(id: String) -> String: return Data.all.bosses[id].rumor))], 16, Ui.GOLD, true)
 	Ui.check(left, "Go at night: harder to see and be seen, more experience", p.settings.night, func(on: bool) -> void:
 		p.settings.night = on
 		act(""))
@@ -451,8 +459,6 @@ func _jobs_page() -> void:
 		Ui.label(text, task.name, 20, Ui.JOB)
 		Ui.label(text, "%s: \"%s\"" % [Data.all.vendors[task.vendor].name, task.text], 15, Ui.DIM, true)
 		Ui.label(text, _goal(task.goal), 16)
-		if task.goal.get("place", "fuel") != "fuel" or task.goal.type in ["night", "vault"] or task.goal.get("kind", "scav") not in ["scav", "deserter"]:
-			Ui.label(text, "This one has to wait for the bigger map.", 14, Ui.DIM)
 		if task.goal.type == "bring":
 			for id: String in task.goal.items:
 				_need(text, id, task.goal.items[id])
@@ -482,7 +488,7 @@ func _goal(goal: Dictionary) -> String:
 		"night":
 			return "Survive %d night raids" % n
 		"visit":
-			return "Get to the %s and out again%s" % [goal.place, "" if n == 1 else ", %d times" % n]
+			return "Get to the %s and out again%s" % [Data.all.places[goal.place][0], "" if n == 1 else ", %d times" % n]
 		"search":
 			return "Search %d containers" % n
 		"vault":

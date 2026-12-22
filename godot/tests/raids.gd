@@ -53,6 +53,9 @@ func _ready() -> void:
 		kills += main.kill_list.size()
 		worth += main.menu.report.get("worth", 0)
 		print("raid %d: %s, %ds, kills %d of %d, health %d, shot at %d times, hit for %d, %d/%d rounds hit, searched %d, brought home %s" % [i, "died" if p.health <= 0.0 else ("left" if main.leaving >= Tune.EXTRACT_TIME else "STUCK at %s" % p.global_position), main.clock, main.kill_list.size(), people, p.health, main.shots_taken, damage, p.hits, p.shots, main.tally.searched, Data.cash(main.menu.report.get("worth", 0))])
+		var dear: Array = main.menu.report.get("items", []).duplicate()
+		dear.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Data.value(a) > Data.value(b))
+		print("    " + ", ".join(dear.slice(0, 5).map(func(d: Dictionary) -> String: return "%s %s" % [Data.name_of(d.id), Data.cash(Data.value(d))])))
 		main.running = false
 	print("TOTAL left %d, died %d, of %d. Kills %.1f and worth %d a raid" % [won, died, count, float(kills) / count, worth / count])
 	get_tree().quit(0 if shot_at > 0 and kills > 0 and won + died == count else 1)
@@ -63,6 +66,7 @@ func _begin() -> void:
 	main.profile.quiet = true
 	main.profile.first()
 	main.menu.report = {}
+	main.profile.settings.map = "docks" if OS.get_cmdline_user_args().has("docks") else "valley"
 	main.profile.settings.night = OS.get_cmdline_user_args().has("night")
 	main.start(main.profile.scav_setup() if OS.get_cmdline_user_args().has("drifter") else {})
 	people = main.enemies.size()

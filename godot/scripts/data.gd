@@ -16,6 +16,13 @@ static func _add_more(out: Dictionary, more: Dictionary) -> void:
 	for table: String in ["guns", "rounds", "mods", "items"]:
 		out[table].merge(more[table])
 	out.auto.append_array(more.auto)
+	for table: String in ["enemies", "bosses"]:
+		out[table].merge(more[table])
+	# Vendors give their jobs out one by one, in this order.
+	for task: Dictionary in more.tasks:
+		out.tasks.insert(out.tasks.find_custom(func(t: Dictionary) -> bool: return t.id == task.after) + 1, task)
+	out.maps = more.maps
+	out.places = more.places
 	out.no_grip = more.no_grip
 	out.no_stock = more.no_stock
 	for id: String in out.guns:
@@ -126,7 +133,7 @@ static func is_spent(item: Dictionary) -> bool:
 static func full_points(id: String) -> float:
 	return all.armors[id].points if all.armors.has(id) else (all.helmets[id].points if all.helmets.has(id) else 0.0)
 
-## Share of its price that a gun off a body is worth.
+## Share of its price that a gun, armor or a helmet off a body is worth.
 const BATTERED := 0.3
 
 static func value(item: Dictionary) -> int:

@@ -107,12 +107,12 @@ func _ready() -> void:
 
 func _build() -> void:
 	# Three kinds of drifter, then one look for everybody with a job.
-	var look: int = randi() % 3 if kind == "scav" else 2 + ["deserter", "guard", "rival", "crew", "boss", "butcher", "vesna", "heron"].find(kind) + 1
+	var look: int = randi() % 3 if kind == "scav" else 2 + ["deserter", "guard", "rival", "crew", "boss", "butcher", "vesna", "heron", "harbor"].find(kind) + 1
 	var tough := look >= 3
 	var coat: Color = [Color(0.27, 0.23, 0.17), Color(0.21, 0.24, 0.26), Color(0.31, 0.27, 0.23), Color(0.235, 0.265, 0.18), Color(0.2, 0.23, 0.27), Color(0.13, 0.135, 0.14),
-		Color(0.29, 0.26, 0.2), Color(0.16, 0.17, 0.2), Color(0.34, 0.31, 0.28), Color(0.36, 0.34, 0.31), Color(0.25, 0.28, 0.24)][look]
+		Color(0.29, 0.26, 0.2), Color(0.16, 0.17, 0.2), Color(0.34, 0.31, 0.28), Color(0.36, 0.34, 0.31), Color(0.25, 0.28, 0.24), Color(0.12, 0.15, 0.22)][look]
 	var trousers: Color = [Color(0.18, 0.18, 0.17), Color(0.23, 0.20, 0.15), Color(0.17, 0.19, 0.22), Color(0.2, 0.22, 0.155), Color(0.16, 0.18, 0.21), Color(0.16, 0.16, 0.15),
-		Color(0.14, 0.14, 0.14), Color(0.13, 0.14, 0.17), Color(0.2, 0.14, 0.11), Color(0.21, 0.23, 0.27), Color(0.2, 0.2, 0.17)][look]
+		Color(0.14, 0.14, 0.14), Color(0.13, 0.14, 0.17), Color(0.2, 0.14, 0.11), Color(0.21, 0.23, 0.27), Color(0.2, 0.2, 0.17), Color(0.13, 0.13, 0.15)][look]
 	var skin := Color(0.56, 0.46, 0.39)
 	var rig := Color(0.17, 0.165, 0.13)
 	add_child(_hips)
@@ -211,6 +211,10 @@ static func _marks(b: Blocks, who: String) -> void:
 		"vesna":
 			b.box(Vector3(0, 0.36, -0.2), Vector3(0.05, 0.16, 0.02), Color(0.6, 0.1, 0.08))
 			b.box(Vector3(0, 0.36, -0.2), Vector3(0.16, 0.05, 0.02), Color(0.6, 0.1, 0.08))
+		"harbor":
+			for x: float in [-0.08, 0.08]:
+				for y: float in [0.2, 0.32, 0.44]:
+					b.box(Vector3(x, y, -0.215), Vector3(0.035, 0.035, 0.02), Color(0.62, 0.5, 0.2))
 		"heron":
 			b.box(Vector3(0, 0.22, 0.2), Vector3(0.44, 0.72, 0.05), Color(0.27, 0.29, 0.22))
 
@@ -421,6 +425,7 @@ func _die(along: Vector3, part: String) -> void:
 		if pair[0] != "" and pair[1] > 0.0:
 			var item := Data.make(pair[0])
 			item.points = pair[1]
+			item.battered = true
 			worn.append(item)
 	loot = Haul.box(Data.search_body(kind, gun, worn))
 	game.fx.drop(_gun, velocity + flat * 0.8 + Vector3(randf_range(-0.6, 0.6), 0.7, randf_range(-0.6, 0.6)))

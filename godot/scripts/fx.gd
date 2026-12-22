@@ -227,13 +227,11 @@ func rain(much: float) -> void:
 	_drops.visible = much > 0.0
 	_drops.multimesh.visible_instance_count = int(900 * much) if much > 0.0 else 0
 
-## Under a roof, the rain keeps its distance.
-func shelter(covered: bool, dt: float) -> void:
-	if _drops != null and _drops.visible:
-		_dry = move_toward(_dry, 7.0 if covered else 0.6, dt * 20.0)
-		_drops.material_override.set_shader_parameter("dry", _dry)
-
-var _dry := 0.6
+## Rain stays outside: `roofs` is a plan of the map with everything covered in white.
+func shelter(roofs: Texture2D, half: Vector2) -> void:
+	if _drops != null:
+		_drops.material_override.set_shader_parameter("roofs", roofs)
+		_drops.material_override.set_shader_parameter("half_map", half)
 
 func clear() -> void:
 	for t in _things:

@@ -53,9 +53,6 @@ func _lay_out() -> void:
 func river_x(z: float) -> float:
 	return 62.0 + 5.0 * sin(z * 0.035)
 
-func _place(id: String, name_of: String, x: float, z: float, wide: float, deep: float, crew: Array, routes: Array) -> void:
-	places.append({ id = id, name = name_of, at = w(x, 0, z), size = Vector2(wide, deep), crew = crew, routes = routes })
-
 # ---- The road and the river -----------------------------------------------
 
 func _road() -> void:
@@ -127,14 +124,6 @@ func _bridges() -> void:
 			_rail(w(x - 6.6, 0, z + side * 1.35), w(x + 6.6, 0, z + side * 1.35))
 			blocks.box(w(x, -0.2, z + side), w(13.4, 0.3, 0.2), WOOD * 0.6)
 		_clear.append(Rect2(x - 7, z - 2, 14, 4))
-
-## Two posts and a rag, so a way out can be told from a gap in the trees.
-func _gate(at: Vector3) -> void:
-	_clear.append(Rect2(at.x - 3.6, at.z - 3.6, 7.2, 7.2))
-	var along := w(0, 0, 1) if absf(at.x) > absf(at.z) + 20.0 else w(1, 0, 0)
-	for side: float in [-1.0, 1.0]:
-		blocks.tube(at + along * side * 3.2 + w(0, 1.4, 0), 0.09, 2.8, STEEL, 6, -1.0, Basis.IDENTITY, "metal")
-		blocks.box(at + along * side * 3.2 + w(0, 2.45, 0), w(0.5, 0.55, 0.06) if along.x > 0.0 else w(0.06, 0.55, 0.5), Color(0.24, 0.42, 0.2))
 
 # ---- Pinewood motel -------------------------------------------------------
 

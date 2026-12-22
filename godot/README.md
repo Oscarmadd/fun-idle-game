@@ -1,6 +1,6 @@
 # Greyline, first person
 
-Greyline as a first-person game in Godot 4.8. Get ready in the menus, raid the valley, and carry out what you find. The browser version in the rest of this repository is separate, and its prices, jobs and items are copied here by `tools/export_data.mjs`.
+Greyline as a first-person game in Godot 4.8. Get ready in the menus, raid the valley or the harbor, and carry out what you find. The browser version in the rest of this repository is separate, and its prices, jobs and items are copied here by `tools/export_data.mjs`.
 
 ## Play
 
@@ -30,7 +30,7 @@ The game saves itself in Godot's user folder. Each finished run adds a line to `
 | `scripts/tune.gd` | Every number worth tuning |
 | `scripts/main.gd` | Starts and ends a raid, lights, settings |
 | `scripts/world.gd`, `blocks.gd` | What every map is built from, and how enemies find their way and their cover |
-| `scripts/valley.gd` | The valley: its places, starts, ways out, locked rooms and routes |
+| `scripts/valley.gd`, `docks.gd` | One file for each map: its places, starts, ways out, locked rooms and routes. `MAPS` in `main.gd` lists them |
 | `scripts/chart.gd`, `door.gd` | The paper map, and the doors of locked rooms |
 | `scripts/player.gd` | Moving, the gun and the hands |
 | `scripts/enemy.gd` | What enemies notice, decide and look like |
@@ -43,7 +43,7 @@ The game saves itself in Godot's user folder. Each finished run adds a line to `
 | `scripts/box.gd` | Containers that open, and things on the ground |
 | `scripts/guns.gd` | How every gun and attachment looks and works |
 | `data/game.json` | Made by `tools/export_data.mjs` from the browser version. Don't edit it |
-| `data/more.json` | Guns and attachments only this version has |
+| `data/more.json` | What only this version has: guns, attachments, map names, keys, jobs and a boss |
 | `scripts/fx.gd`, `sfx.gd` | Sparks, smoke, tracers and sound |
 | `scripts/hud.gd`, `screens.gd`, `meter.gd` | Everything written on screen, and the frame counter |
 | `tools/make_sounds.py` | Makes the near misses, wind and raid-end chords |
@@ -53,7 +53,7 @@ The game saves itself in Godot's user folder. Each finished run adds a line to `
 
 | Command | Does |
 | --- | --- |
-| `godot --headless --fixed-fps 60 --path . res://tests/raids.tscn -- 10` | A bot plays 10 raids, looting as it goes, and prints how they went. It gets out alive about two times in five, going to the two nearest places. Add `night` or `drifter` for those |
-| `godot --headless --fixed-fps 60 --path . res://tests/rules.tscn` | Tries loading, swapping, grenades, sway, trading, dying, saving, keys, night gear and drifter runs |
+| `godot --headless --fixed-fps 60 --path . res://tests/raids.tscn -- 10` | A bot plays 10 raids, looting as it goes, and prints how they went. It gets out alive about two times in five, going to the two nearest places. Add `night`, `drifter` or `docks` for those |
+| `godot --headless --fixed-fps 60 --path . res://tests/rules.tscn` | Tries loading, swapping, grenades, sway, trading, dying, saving, maps, keys, night gear and drifter runs |
 | `godot --path . res://tests/look.tscn -- <folder> menus` | Takes pictures of the menus, or with `guns`, `search`, `chart` or `places farm clinic:fog motel:clear:nvg`, of those |
 | `godot --path . --script res://tools/gun_icons.gd` | Redraws the gun icons after a gun's shape changes |

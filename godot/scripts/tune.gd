@@ -47,6 +47,7 @@ const WEARS := {
 	boss = { armor = ["heavy4"], helmet = ["helm4"] },
 	butcher = { armor = ["fort5"], helmet = ["helm4"] },
 	vesna = { armor = ["plate3"], helmet = ["helm3"] },
+	harbor = { armor = ["heavy4"], helmet = ["cap2"] },
 	heron = { armor = ["plate3"], helmet = ["cap2"] },
 }
 ## Degrees of aim error for each point of `shake`.
