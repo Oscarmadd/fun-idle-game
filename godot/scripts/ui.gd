@@ -37,6 +37,8 @@ static func look() -> Theme:
 		_look.set_stylebox("focus", type, StyleBoxEmpty.new())
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		_look.set_stylebox(state, "CheckBox", StyleBoxEmpty.new())
+	_look.set_icon("unchecked", "CheckBox", _tick(false))
+	_look.set_icon("checked", "CheckBox", _tick(true))
 	_look.set_stylebox("panel", "PanelContainer", flat(PAPER, EDGE, 14))
 	_look.set_stylebox("background", "ProgressBar", flat(Color(0.05, 0.05, 0.045), EDGE, 0))
 	_look.set_stylebox("fill", "ProgressBar", flat(Color(0.52, 0.55, 0.36), EDGE, 0, 0))
@@ -61,6 +63,14 @@ static func button(to: Control, text: String, press: Callable, off := false) -> 
 	b.pressed.connect(press)
 	to.add_child(b)
 	return b
+
+static func _tick(on: bool) -> ImageTexture:
+	var image := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.58, 0.56, 0.48))
+	image.fill_rect(Rect2i(2, 2, 14, 14), Color(0.09, 0.095, 0.085))
+	if on:
+		image.fill_rect(Rect2i(4, 4, 10, 10), GOLD)
+	return ImageTexture.create_from_image(image)
 
 static func check(to: Control, text: String, on: bool, change: Callable) -> CheckBox:
 	var c := CheckBox.new()

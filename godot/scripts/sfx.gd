@@ -53,7 +53,7 @@ func _ready() -> void:
 ## Rain is there to be noticed, not to be listened to. A roof takes the edge off it.
 func rain(much: float) -> void:
 	_rain.stream_paused = much <= 0.0
-	_rain.volume_db = lerpf(-30.0, -24.0, much)
+	_rain.volume_db = lerpf(-12.0, -7.0, much)
 	if much > 0.0 and not _rain.playing:
 		_rain.play()
 

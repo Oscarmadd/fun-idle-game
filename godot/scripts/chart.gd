@@ -51,6 +51,7 @@ func _draw() -> void:
 	var wanted: Dictionary = {} if live and game.raid.scav else game.profile.job_places()
 	for p in map.places:
 		var at := _spot(p.at - Vector3(0, 0, p.size.y / 2)) + Vector2(0, -4)
+		at.y = maxf(at.y, size.y * 0.5 - h.y * k + 18)
 		if wanted.has(p.id):
 			var box := Rect2(_spot(p.at) - p.size * k / 2, p.size * k)
 			draw_rect(box, Color(Ui.JOB, 0.2))
