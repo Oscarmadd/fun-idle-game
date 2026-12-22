@@ -1,61 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Neon Exfil</title>
-<meta name="claude:search" content="Neon Exfil is an idle extraction shooter that plays itself in the browser. Watch a top-down pixel-art operator raid a rainy neon city, fight looters, search crates, fill a safe pouch and try to extract alive. Step in with grenades, medkits, push deeper or extract now. Early watch test of one zone.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<main id="game">
-  <canvas id="view" role="img" aria-label="Top-down view of your operator raiding the quarantine zone"></canvas>
-
-  <header id="vitals">
-    <div class="row"><strong id="status">Moving up</strong><span id="heat"></span></div>
-    <div class="meter" id="hp"><i></i><span></span></div>
-    <div class="meter" id="armor"><i></i><span></span></div>
-    <p><span id="gun"></span> <span id="ammo"></span></p>
-  </header>
-
-  <aside id="plan">
-    <canvas id="map" width="176" height="108" role="img" aria-label="Map of the zone. Green squares are exits."></canvas>
-    <p><span id="room"></span><span id="clock"></span></p>
-  </aside>
-
-  <section id="bag" aria-label="Loot">
-    <div><h2>Safe pouch</h2><ul id="pouch"></ul></div>
-    <div><h2>Backpack <span id="pack-count"></span></h2><p id="pack-value"></p></div>
-  </section>
-
-  <div id="hype" role="status" aria-live="polite"><b></b><canvas width="12" height="12"></canvas><span></span></div>
-
-  <nav id="controls" aria-label="Step in">
-    <div id="commands">
-      <button data-command="grenade" type="button"><b>Grenade</b><small></small><i></i></button>
-      <button data-command="medkit" type="button"><b>Medkit</b><small></small><i></i></button>
-      <button data-command="push" type="button"><b>Push deeper</b><small></small><i></i></button>
-      <button data-command="extract" type="button"><b>Extract now</b><small></small><i></i></button>
-    </div>
-    <div id="settings">
-      <button id="speed" type="button">Speed 1x</button>
-      <button id="pause" type="button" aria-pressed="false">Pause</button>
-      <button id="sound" type="button" aria-pressed="false">Sound off</button>
-      <button id="calm" type="button" aria-pressed="false">Calm effects</button>
-    </div>
-  </nav>
-
-  <dialog id="report" aria-labelledby="report-title">
-    <h1 id="report-title"></h1>
-    <p id="report-line"></p>
-    <ul id="report-items"></ul>
-    <dl id="report-facts"></dl>
-    <fieldset id="styles"><legend>Next raid</legend></fieldset>
-    <button id="next" type="button">Start next raid</button>
-  </dialog>
-</main>
-<script type="module" src="src/main.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Greyline</title>
+    <meta name="description" content="An idle extraction shooter where you gear up an operator and watch them raid." />
+    <meta name="claude:search" content="Greyline, an idle extraction shooter with a stash, vendors, hideout and flea market" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="The raid"></canvas>
+    <div id="hud" hidden></div>
+    <div id="menu"></div>
+    <div id="toasts" role="status"></div>
+    <script type="module" src="src/main.js"></script>
+  </body>
 </html>

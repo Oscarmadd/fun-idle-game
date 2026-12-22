@@ -57,19 +57,25 @@ export class Sound {
     const notes = (list, step, opts) => list.forEach((f, i) => this.#tone(f, 0.16, { ...opts, delay: i * step }));
     const sounds = {
       shot: () => {
-        this.#hiss(0.12, { cutoff: data.gun === 'shotgun' ? 2600 : 5200, to: 300, gain: 0.22 * near });
-        this.#tone(data.gun === 'drone' ? 900 : 190, 0.07, { to: 60, gain: 0.12 * near, type: 'sawtooth' });
+        const [cutoff, body, length] = { pm9: [4200, 210, 0.13], breaker: [2300, 110, 0.32], kestrel: [4800, 230, 0.1], kr5: [5200, 160, 0.17], vk308: [3900, 120, 0.26], longbow: [3000, 85, 0.5] }[data.gun];
+        if (data.quiet) return this.#hiss(0.06, { cutoff: 1500, to: 500, gain: 0.18 * near });
+        this.#hiss(length, { cutoff, to: 220, gain: 0.34 * near });
+        return this.#tone(body, length * 0.5, { to: 45, gain: 0.2 * near, type: 'sawtooth' });
       },
-      hit: () => this.#tone(320, 0.05, { to: 120, gain: 0.06 }),
+      hit: () => this.#tone(180, 0.06, { to: 70, gain: 0.08, type: 'triangle' }),
       hurt: () => this.#tone(150, 0.14, { to: 60, gain: 0.2, type: 'sawtooth' }),
-      kill: () => this.#tone(420, 0.18, { to: 70, gain: 0.12 }),
-      reload: () => notes([700, 520], 0.09, { gain: 0.05 }),
-      heal: () => notes([440, 554, 659], 0.09, { gain: 0.08, type: 'triangle' }),
+      kill: () => this.#tone(130, 0.25, { to: 40, gain: 0.16, type: 'triangle' }),
+      reload: () => {
+        this.#hiss(0.04, { cutoff: 3500, gain: 0.12 });
+        notes([210, 160], 0.16, { gain: 0.05, type: 'triangle' });
+      },
+      heal: () => this.#hiss(0.3, { cutoff: 900, to: 2400, gain: 0.07 }),
+      search: () => this.#hiss(0.22, { cutoff: 700, to: 1500, gain: 0.07 }),
       boom: () => {
         this.#hiss(0.5, { cutoff: 1400, to: 60, gain: 0.8 });
         this.#tone(90, 0.45, { to: 28, gain: 0.5, type: 'sine' });
       },
-      loot: () => notes([523, 784], 0.07, { gain: 0.07, type: 'triangle' }),
+      loot: () => notes([392, 523], 0.07, { gain: 0.04, type: 'triangle' }),
       rare: () => notes([523, 659, 784, 1046], 0.08, { gain: 0.1, type: 'triangle' }),
       legendary: () => {
         notes([392, 523, 659, 784, 1046, 1318, 1568], 0.12, { gain: 0.16 });
@@ -78,7 +84,9 @@ export class Sound {
       },
       extracted: () => notes([392, 494, 587, 784], 0.13, { gain: 0.12, type: 'triangle' }),
       died: () => notes([330, 262, 196, 131], 0.2, { gain: 0.14, type: 'sawtooth' }),
-      alert: () => notes([880, 1100], 0.06, { gain: 0.06 }),
+      alert: () => this.#tone(98, 0.4, { gain: 0.09, type: 'triangle' }),
+      click: () => this.#hiss(0.025, { cutoff: 2600, gain: 0.08 }),
+      money: () => notes([740, 988], 0.06, { gain: 0.04, type: 'triangle' }),
     };
     sounds[name]?.();
   }

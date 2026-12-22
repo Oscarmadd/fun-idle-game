@@ -1,67 +1,61 @@
 import { TILE } from './config.js';
+import { makeRng } from './rng.js';
 
-export const CELL_W = 15;
-export const CELL_H = 11;
-export const COLS = 4;
-export const ROWS = 3;
-export const MAP_W = COLS * CELL_W + 1;
-export const MAP_H = ROWS * CELL_H + 1;
+export const MAP_W = 150;
+export const MAP_H = 100;
 
-export const FLOOR = 0;
+export const OPEN = 0;
+/** Blocks everything. */
 export const WALL = 1;
-/** Blocks movement, sight and bullets. */
+/** Trees, containers and trucks: blocks everything. */
 export const TALL = 2;
-/** Blocks movement only. */
+/** Sandbags, crates and cars: stops feet, and gives cover you can fire over. */
 export const LOW = 3;
+/** Glass is long gone: stops feet but not eyes or bullets. */
+export const WINDOW = 4;
+export const WATER = 5;
 
-/** w and h are the footprint in tiles. */
-export const PROPS = {
-  cabinet: { w: 1, h: 1, tall: true },
-  counter: { w: 4, h: 1 },
-  shelf: { w: 3, h: 1, tall: true },
-  car: { w: 4, h: 2 },
-  table: { w: 2, h: 1 },
-  tank: { w: 1, h: 1, tall: true },
-  bench: { w: 3, h: 1 },
-  sofa: { w: 2, h: 1 },
-  barrel: { w: 1, h: 1 },
-  vending: { w: 1, h: 1, tall: true },
-  planter: { w: 1, h: 1 },
-  dumpster: { w: 2, h: 1 },
-  pool: { w: 3, h: 2 },
-};
+export const GROUND = { grass: 0, dirt: 1, road: 2, concrete: 3, boards: 4, tiles: 5, water: 6, bridge: 7, mud: 8 };
 
-export const ROOMS = {
-  arcade: { name: 'Pixel Palace arcade', props: ['cabinet', 'cabinet', 'cabinet', 'cabinet', 'cabinet', 'cabinet', 'counter', 'vending'] },
-  bar: { name: 'Last Call bar', props: ['counter', 'counter', 'pool', 'table', 'table', 'vending'] },
-  market: { name: 'Night market', props: ['shelf', 'shelf', 'shelf', 'counter', 'vending', 'barrel'] },
-  lab: { name: 'Quarantine lab', props: ['tank', 'tank', 'tank', 'bench', 'bench', 'table'] },
-  garage: { name: 'Underpass garage', props: ['car', 'car', 'barrel', 'barrel', 'shelf'] },
-  alley: { name: 'Rain alley', props: ['dumpster', 'dumpster', 'barrel', 'car', 'vending'], outdoor: true },
-  lounge: { name: 'Hotel lounge', props: ['sofa', 'sofa', 'table', 'planter', 'planter', 'counter'] },
-  plaza: { name: 'Checkpoint plaza', props: ['car', 'planter', 'planter', 'barrel', 'dumpster'], outdoor: true },
-};
+/** The valley's shape never changes, so it can be learned. Only this seed decides it. */
+const VALLEY_SEED = 7481;
 
-const cellIndex = (c, r) => r * COLS + c;
+const wave = (t, a, b, c) => Math.sin(t * a) * b + Math.sin(t * a * 2.3 + 1.7) * c;
+export const roadY = (x) => Math.round(53 + wave(x, 0.045, 4, 1.4));
+export const riverX = (y) => Math.round(101 + wave(y, 0.07, 4, 1.6));
+const sideRoadX = (y) => Math.round(63 + wave(y, 0.05, 3, 1));
 
 export class GameMap {
-  constructor(rng) {
-    this.grid = new Uint8Array(MAP_W * MAP_H).fill(FLOOR);
+  constructor(seed = VALLEY_SEED) {
+    const size = MAP_W * MAP_H;
+    this.grid = new Uint8Array(size);
+    this.ground = new Uint8Array(size);
+    /** 1 where bushes or long grass hide whoever stands there. */
+    this.brush = new Uint8Array(size);
+    this.reserved = new Uint8Array(size);
+    this.buildings = [];
     this.props = [];
-    this.crates = [];
-    this.cells = [];
-    this.#layOutCells(rng);
-    this.#measureDepth();
-    this.#placeExits(rng);
-    this.#furnish(rng);
+    this.trees = [];
+    this.bushes = [];
+    this.containers = [];
+    this.places = [];
+    this.rng = makeRng(seed);
+    this.#waterAndRoads();
+    this.#places();
+    this.#wilderness();
+    this.#edges();
+    this.#openSpaces();
+    this.#costs();
   }
+
+  // ---- Questions the game asks -------------------------------------------
 
   at(tx, ty) {
     return tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H ? WALL : this.grid[ty * MAP_W + tx];
   }
 
   blocks(tx, ty) {
-    return this.at(tx, ty) !== FLOOR;
+    return this.at(tx, ty) !== OPEN;
   }
 
   blocksSight(tx, ty) {
@@ -69,53 +63,119 @@ export class GameMap {
     return t === WALL || t === TALL;
   }
 
-  cellAt(x, y) {
-    const c = Math.min(COLS - 1, Math.max(0, Math.floor(x / TILE / CELL_W)));
-    const r = Math.min(ROWS - 1, Math.max(0, Math.floor(y / TILE / CELL_H)));
-    return this.cells[cellIndex(c, r)];
+  hides(x, y) {
+    return this.brush[Math.floor(y / TILE) * MAP_W + Math.floor(x / TILE)] === 1;
   }
 
-  centre(cell) {
-    return { x: (cell.c * CELL_W + 8.5) * TILE, y: (cell.r * CELL_H + 6.5) * TILE };
-  }
-
-  /** A clear straight line for eyes and bullets. */
+  /** Walks the exact tiles a line crosses. */
   sees(x0, y0, x1, y1) {
-    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5);
-    for (let i = 1; i < steps; i++) {
-      const k = i / steps;
-      if (this.blocksSight(Math.floor((x0 + (x1 - x0) * k) / TILE), Math.floor((y0 + (y1 - y0) * k) / TILE))) return false;
+    let tx = Math.floor(x0 / TILE);
+    let ty = Math.floor(y0 / TILE);
+    const ex = Math.floor(x1 / TILE);
+    const ey = Math.floor(y1 / TILE);
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const sx = Math.sign(dx);
+    const sy = Math.sign(dy);
+    const stepX = dx ? Math.abs(TILE / dx) : Infinity;
+    const stepY = dy ? Math.abs(TILE / dy) : Infinity;
+    let nextX = dx ? ((sx > 0 ? (tx + 1) * TILE - x0 : x0 - tx * TILE) / Math.abs(dx)) : Infinity;
+    let nextY = dy ? ((sy > 0 ? (ty + 1) * TILE - y0 : y0 - ty * TILE) / Math.abs(dy)) : Infinity;
+    for (let i = 0; i < 300; i++) {
+      if (tx === ex && ty === ey) return true;
+      if (this.blocksSight(tx, ty) && i > 0) return false;
+      if (nextX < nextY) {
+        nextX += stepX;
+        tx += sx;
+      } else {
+        nextY += stepY;
+        ty += sy;
+      }
     }
-    return true;
+    return false;
   }
 
-  fits(x, y, radius, flies = false) {
-    for (const [ox, oy] of [[-radius, -radius], [radius, -radius], [-radius, radius], [radius, radius]]) {
-      const tx = Math.floor((x + ox) / TILE);
-      const ty = Math.floor((y + oy) / TILE);
-      if (flies ? this.blocksSight(tx, ty) : this.blocks(tx, ty)) return false;
-    }
-    return true;
+  fits(x, y, r) {
+    return !this.blocks(Math.floor((x - r) / TILE), Math.floor((y - r) / TILE)) && !this.blocks(Math.floor((x + r) / TILE), Math.floor((y - r) / TILE))
+      && !this.blocks(Math.floor((x - r) / TILE), Math.floor((y + r) / TILE)) && !this.blocks(Math.floor((x + r) / TILE), Math.floor((y + r) / TILE));
   }
 
-  /** Shortest walkable route as a list of points, or null if there is none. */
-  path(x0, y0, x1, y1) {
-    const start = Math.floor(y0 / TILE) * MAP_W + Math.floor(x0 / TILE);
-    const goal = this.#nearestFloor(Math.floor(x1 / TILE), Math.floor(y1 / TILE));
-    if (goal < 0) return null;
-    const from = new Int32Array(MAP_W * MAP_H).fill(-1);
+  /** True when something low stands right beside `who`, on the side facing `from`. */
+  behindLowCover(who, from) {
+    const d = Math.hypot(from.x - who.x, from.y - who.y) || 1;
+    const tx = Math.floor((who.x + ((from.x - who.x) / d) * 15) / TILE);
+    const ty = Math.floor((who.y + ((from.y - who.y) / d) * 15) / TILE);
+    const t = this.at(tx, ty);
+    return t === LOW || t === WINDOW;
+  }
+
+  buildingAt(x, y) {
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    return this.buildings.find((b) => tx >= b.x && ty >= b.y && tx < b.x + b.w && ty < b.y + b.h) ?? null;
+  }
+
+  placeAt(x, y) {
+    const tx = x / TILE;
+    const ty = y / TILE;
+    return this.places.find((p) => tx >= p.x && ty >= p.y && tx < p.x + p.w && ty < p.y + p.h) ?? null;
+  }
+
+  /** Cheapest walk, which prefers cover and avoids open roads. Null when there is none. */
+  path(x0, y0, x1, y1, { direct = false } = {}) {
+    const start = this.nearestOpen(Math.floor(x0 / TILE), Math.floor(y0 / TILE));
+    const goal = this.nearestOpen(Math.floor(x1 / TILE), Math.floor(y1 / TILE));
+    if (start < 0 || goal < 0 || this.region[start] !== this.region[goal]) return null;
+    const gx = goal % MAP_W;
+    const gy = (goal - gx) / MAP_W;
+    const from = this.from.fill(-1);
+    const best = this.best.fill(Infinity);
+    const done = this.done.fill(0);
+    const heap = [];
+    const push = (f, at) => {
+      let i = heap.push([f, at]) - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p][0] <= heap[i][0]) break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const out = heap[0];
+      const end = heap.pop();
+      if (heap.length) {
+        heap[0] = end;
+        for (let i = 0; ;) {
+          let m = i;
+          for (const c of [i * 2 + 1, i * 2 + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c;
+          if (m === i) break;
+          [heap[m], heap[i]] = [heap[i], heap[m]];
+          i = m;
+        }
+      }
+      return out[1];
+    };
+    best[start] = 0;
     from[start] = start;
-    const queue = [start];
-    for (let i = 0; i < queue.length && from[goal] < 0; i++) {
-      const at = queue[i];
+    push(0, start);
+    while (heap.length) {
+      const at = pop();
+      if (at === goal) break;
+      if (done[at]) continue;
+      done[at] = 1;
       const x = at % MAP_W;
       const y = (at - x) / MAP_W;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const next = (y + dy) * MAP_W + x + dx;
-        if (from[next] < 0 && !this.blocks(x + dx, y + dy)) {
-          from[next] = at;
-          queue.push(next);
-        }
+      for (const [dx, dy, len] of STEPS) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (this.blocks(nx, ny) || done[ny * MAP_W + nx] || (dx && dy && (this.blocks(nx, y) || this.blocks(x, ny)))) continue;
+        const next = ny * MAP_W + nx;
+        const cost = best[at] + len * (direct ? 1 : this.cost[next]);
+        if (cost >= best[next]) continue;
+        best[next] = cost;
+        from[next] = at;
+        push(cost + Math.hypot(gx - nx, gy - ny) * 1.25, next);
       }
     }
     if (from[goal] < 0) return null;
@@ -124,34 +184,11 @@ export class GameMap {
       const x = at % MAP_W;
       points.push({ x: (x + 0.5) * TILE, y: ((at - x) / MAP_W + 0.5) * TILE });
     }
-    return this.#straighten(x0, y0, points.reverse());
+    return this.#straighten({ x: x0, y: y0 }, points.reverse());
   }
 
-  #straighten(x0, y0, points) {
-    const out = [];
-    let at = { x: x0, y: y0 };
-    let i = 0;
-    while (i < points.length) {
-      let far = i;
-      for (let j = i + 1; j < Math.min(points.length, i + 14); j++) if (this.#walkable(at, points[j])) far = j;
-      out.push(points[far]);
-      at = points[far];
-      i = far + 1;
-    }
-    return out;
-  }
-
-  #walkable(a, b) {
-    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4);
-    for (let i = 1; i <= steps; i++) {
-      const k = i / steps;
-      if (!this.fits(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 6)) return false;
-    }
-    return true;
-  }
-
-  #nearestFloor(tx, ty) {
-    for (let d = 0; d < 6; d++) {
+  nearestOpen(tx, ty) {
+    for (let d = 0; d < 8; d++) {
       for (let y = ty - d; y <= ty + d; y++) {
         for (let x = tx - d; x <= tx + d; x++) {
           if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) === d && !this.blocks(x, y)) return y * MAP_W + x;
@@ -161,131 +198,323 @@ export class GameMap {
     return -1;
   }
 
-  #layOutCells(rng) {
-    for (let y = 0; y < MAP_H; y++) {
-      for (let x = 0; x < MAP_W; x++) {
-        if (x % CELL_W === 0 || y % CELL_H === 0) this.grid[y * MAP_W + x] = WALL;
-      }
+  #straighten(from, points) {
+    const out = [];
+    let at = from;
+    for (let i = 0; i < points.length;) {
+      let far = i;
+      for (let j = i + 1; j < Math.min(points.length, i + 7); j++) if (this.walkable(at, points[j])) far = j;
+      out.push(points[far]);
+      at = points[far];
+      i = far + 1;
     }
-    const kinds = rng.shuffle([...Object.keys(ROOMS), 'arcade', 'market', 'alley', 'garage']);
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const kind = kinds[cellIndex(c, r)];
-        this.cells.push({ id: cellIndex(c, r), c, r, kind, ...ROOMS[kind], links: [], depth: -1, exit: false });
-      }
-    }
-    // Depth-first walk so that every room connects, then a few extra doors for loops.
-    const seen = new Set([0]);
-    const walk = (cell) => {
-      for (const next of rng.shuffle(this.#neighbours(cell))) {
-        if (seen.has(next.id)) continue;
-        seen.add(next.id);
-        this.#openDoor(cell, next, rng);
-        walk(next);
-      }
-    };
-    walk(this.cells[0]);
-    for (const cell of this.cells) {
-      for (const next of this.#neighbours(cell)) {
-        if (next.id > cell.id && !cell.links.includes(next.id) && rng.chance(0.3)) this.#openDoor(cell, next, rng);
-      }
-    }
+    return out;
   }
 
-  #neighbours({ c, r }) {
-    return [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]]
-      .filter(([x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS)
-      .map(([x, y]) => this.cells[cellIndex(x, y)]);
-  }
-
-  #openDoor(a, b, rng) {
-    a.links.push(b.id);
-    b.links.push(a.id);
-    const width = rng.chance(0.3) ? 5 : 3;
-    if (a.r === b.r) {
-      const x = Math.max(a.c, b.c) * CELL_W;
-      const y0 = a.r * CELL_H + rng.int(2, CELL_H - 1 - width);
-      for (let i = 0; i < width; i++) this.grid[(y0 + i) * MAP_W + x] = FLOOR;
-    } else {
-      const y = Math.max(a.r, b.r) * CELL_H;
-      const x0 = a.c * CELL_W + rng.int(2, CELL_W - 2 - width);
-      for (let i = 0; i < width; i++) this.grid[y * MAP_W + x0 + i] = FLOOR;
-    }
-  }
-
-  #measureDepth() {
-    this.start = this.cells[cellIndex(0, 1)];
-    this.start.depth = 0;
-    const queue = [this.start];
-    for (const cell of queue) {
-      for (const id of cell.links) {
-        if (this.cells[id].depth < 0) {
-          this.cells[id].depth = cell.depth + 1;
-          queue.push(this.cells[id]);
-        }
-      }
-    }
-  }
-
-  #placeExits(rng) {
-    const byDepth = [...this.cells].sort((a, b) => b.depth - a.depth);
-    const near = rng.pick(this.cells.filter((c) => c.depth === 2 || c.depth === 3));
-    this.exits = [...new Set([byDepth[0], near])].map((cell) => {
-      cell.exit = true;
-      return { cell, ...this.centre(cell) };
-    });
-  }
-
-  #furnish(rng) {
-    for (const cell of this.cells) {
-      const x0 = cell.c * CELL_W + 1;
-      const y0 = cell.r * CELL_H + 1;
-      for (const kind of cell.props) {
-        const { w, h, tall } = PROPS[kind];
-        for (let tries = 0; tries < 12; tries++) {
-          const x = x0 + rng.int(0, CELL_W - 1 - w);
-          const y = y0 + rng.int(0, CELL_H - 1 - h);
-          if (!this.#free(cell, x, y, w, h)) continue;
-          this.#fill(x, y, w, h, tall ? TALL : LOW);
-          this.props.push({ kind, x, y, w, h, variant: rng.int(0, 5) });
-          break;
-        }
-      }
-      if (cell === this.start) continue;
-      const count = rng.int(1, 3);
-      for (let n = 0; n < count; n++) {
-        for (let tries = 0; tries < 30; tries++) {
-          const x = x0 + rng.int(0, CELL_W - 2);
-          const y = y0 + rng.int(0, CELL_H - 2);
-          if (!this.#free(cell, x, y, 1, 1)) continue;
-          this.#fill(x, y, 1, 1, LOW);
-          this.crates.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, tx: x, ty: y, cell, opened: false, corpse: false });
-          break;
-        }
-      }
-    }
-  }
-
-  /** Keeps a walkable ring around every prop and clears doors and room centres. */
-  #free(cell, x, y, w, h) {
-    const right = cell.c * CELL_W + CELL_W;
-    const bottom = cell.r * CELL_H + CELL_H;
-    if (x + w > right || y + h > bottom) return false;
-    const cx = cell.c * CELL_W + 8;
-    const cy = cell.r * CELL_H + 6;
-    if (x <= cx + 1 && x + w > cx - 2 && y <= cy + 1 && y + h > cy - 2) return false;
-    for (let ty = y - 1; ty <= y + h; ty++) {
-      for (let tx = x - 1; tx <= x + w; tx++) {
-        const t = this.at(tx, ty);
-        if (t === TALL || t === LOW) return false;
-        const onWallLine = tx % CELL_W === 0 || ty % CELL_H === 0;
-        if (onWallLine && t === FLOOR) return false;
-      }
+  walkable(a, b) {
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 5);
+    for (let i = 1; i <= steps; i++) {
+      const k = i / steps;
+      if (!this.fits(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 5.5)) return false;
     }
     return true;
   }
 
-  #fill(x, y, w, h, value) {
-    for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) this.grid[ty * MAP_W + tx] = value;
+  // ---- Building the valley -------------------------------------------------
+
+  #set(x, y, value, ground) {
+    if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return;
+    if (value !== null) this.grid[y * MAP_W + x] = value;
+    if (ground !== undefined) this.ground[y * MAP_W + x] = ground;
+  }
+
+  #waterAndRoads() {
+    for (let y = 0; y < MAP_H; y++) {
+      const mid = riverX(y);
+      for (let x = mid - 5; x <= mid + 5; x++) {
+        const deep = Math.abs(x - mid) <= 3;
+        this.#set(x, y, deep ? WATER : OPEN, deep ? GROUND.water : GROUND.mud);
+        this.reserved[y * MAP_W + x] = 1;
+      }
+    }
+    const paint = (x, y, ground) => {
+      const wet = this.ground[y * MAP_W + x] === GROUND.water || this.ground[y * MAP_W + x] === GROUND.mud;
+      this.#set(x, y, OPEN, wet ? GROUND.bridge : ground);
+      this.reserved[y * MAP_W + x] = 1;
+    };
+    for (let x = 0; x < MAP_W; x++) for (let i = -2; i <= 2; i++) paint(x, roadY(x) + i, GROUND.road);
+    for (let y = 0; y < MAP_H; y++) for (let i = -1; i <= 1; i++) paint(sideRoadX(y) + i, y, GROUND.dirt);
+    // A footbridge up north, so the river has a second way across.
+    for (let x = riverX(20) - 7; x <= riverX(20) + 7; x++) for (let y = 19; y <= 21; y++) paint(x, y, GROUND.dirt);
+    for (let x = riverX(84) - 7; x <= riverX(84) + 7; x++) for (let y = 83; y <= 85; y++) paint(x, y, GROUND.dirt);
+  }
+
+  #place(id, name, x, y, w, h, danger, build) {
+    const place = { id, name, x, y, w, h, danger, containers: [] };
+    this.places.push(place);
+    this.here = place;
+    for (let ty = y - 1; ty <= y + h; ty++) for (let tx = x - 1; tx <= x + w; tx++) if (tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H) this.reserved[ty * MAP_W + tx] = 1;
+    build(x, y);
+  }
+
+  #yard(x, y, w, h, ground) {
+    for (let ty = y; ty < y + h; ty++) {
+      for (let tx = x; tx < x + w; tx++) {
+        const edge = tx === x || ty === y || tx === x + w - 1 || ty === y + h - 1;
+        const g = this.ground[ty * MAP_W + tx];
+        if (g === GROUND.road || g === GROUND.water || g === GROUND.bridge || (edge && this.rng.chance(0.5))) continue;
+        this.#set(tx, ty, OPEN, ground);
+      }
+    }
+  }
+
+  /**
+   * A building with rooms split off inside it. `doors` are [side, offset, width]
+   * and `split` lists inner walls as ['v' or 'h', offset, door offset].
+   */
+  #building(x, y, w, h, { floor = GROUND.boards, roof = 'tin', doors, split = [], windows = 4 }) {
+    for (let ty = y; ty < y + h; ty++) {
+      for (let tx = x; tx < x + w; tx++) {
+        const edge = tx === x || ty === y || tx === x + w - 1 || ty === y + h - 1;
+        this.#set(tx, ty, edge ? WALL : OPEN, floor);
+      }
+    }
+    for (let i = 3; i < w - 2; i += windows) {
+      this.#set(x + i, y, WINDOW);
+      this.#set(x + i, y + h - 1, WINDOW);
+    }
+    for (let i = 3; i < h - 2; i += windows) {
+      this.#set(x, y + i, WINDOW);
+      this.#set(x + w - 1, y + i, WINDOW);
+    }
+    for (const [dir, offset, door] of split) {
+      if (dir === 'v') for (let ty = y + 1; ty < y + h - 1; ty++) this.#set(x + offset, ty, ty - y === door || ty - y === door + 1 ? OPEN : WALL);
+      else for (let tx = x + 1; tx < x + w - 1; tx++) this.#set(tx, y + offset, tx - x === door || tx - x === door + 1 ? OPEN : WALL);
+    }
+    for (const [side, offset, width = 2] of doors) {
+      for (let i = 0; i < width; i++) {
+        if (side === 'n') this.#set(x + offset + i, y, OPEN);
+        if (side === 's') this.#set(x + offset + i, y + h - 1, OPEN);
+        if (side === 'w') this.#set(x, y + offset + i, OPEN);
+        if (side === 'e') this.#set(x + w - 1, y + offset + i, OPEN);
+      }
+    }
+    this.buildings.push({ x, y, w, h, roof });
+  }
+
+  #prop(kind, x, y, w, h, tall = false, angle = 0) {
+    for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) if (this.at(tx, ty) !== OPEN) return false;
+    for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) this.#set(tx, ty, tall ? TALL : LOW);
+    this.props.push({ kind, x, y, w, h, angle, variant: this.rng.int(0, 99) });
+    return true;
+  }
+
+  #loot(type, ...spots) {
+    for (const [x, y] of spots) {
+      if (this.at(x, y) !== OPEN) continue;
+      this.#set(x, y, LOW);
+      const box = { type, tx: x, ty: y, x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, place: this.here };
+      this.containers.push(box);
+      this.here.containers.push(box);
+    }
+  }
+
+  #places() {
+    const { concrete, tiles, dirt } = GROUND;
+    this.#place('farm', 'Old farm', 8, 68, 30, 22, 1, (x, y) => {
+      this.#yard(x, y, 30, 22, dirt);
+      this.#building(x + 2, y + 2, 13, 9, { doors: [['s', 5], ['e', 5]], split: [['v', 7, 3]], roof: 'slate' });
+      this.#building(x + 17, y + 9, 12, 11, { doors: [['w', 4, 3], ['s', 7]], roof: 'rust', windows: 5 });
+      this.#prop('tractor', x + 6, y + 14, 3, 2);
+      this.#prop('hay', x + 2, y + 16, 2, 2);
+      this.#prop('hay', x + 11, y + 18, 2, 2);
+      this.#prop('hay', x + 24, y + 12, 2, 2);
+      this.#prop('table', x + 4, y + 5, 2, 1);
+      this.#loot('drawers', [x + 3, y + 3], [x + 13, y + 3]);
+      this.#loot('crate', [x + 18, y + 18], [x + 27, y + 10]);
+      this.#loot('toolbox', [x + 27, y + 18]);
+      this.#loot('medbox', [x + 10, y + 9]);
+    });
+    this.#place('motel', 'Pinewood motel', 10, 12, 34, 24, 2, (x, y) => {
+      this.#yard(x, y, 34, 24, concrete);
+      this.#building(x + 1, y + 1, 31, 8, { doors: [['s', 3], ['s', 11], ['s', 19], ['s', 27]], split: [['v', 8, 5], ['v', 16, 2], ['v', 24, 5]], roof: 'tar' });
+      this.#building(x + 1, y + 14, 14, 9, { doors: [['n', 6], ['e', 4]], split: [['h', 5, 9]], roof: 'tar' });
+      this.#prop('car', x + 18, y + 14, 4, 2);
+      this.#prop('car', x + 25, y + 18, 4, 2);
+      this.#prop('barrier', x + 18, y + 11, 3, 1);
+      this.#prop('dumpster', x + 29, y + 11, 2, 1);
+      for (const i of [2, 10, 18, 26]) this.#prop('bed', x + i + 1, y + 2, 1, 2);
+      this.#loot('drawers', [x + 7, y + 2], [x + 15, y + 2], [x + 30, y + 2], [x + 3, y + 21]);
+      this.#loot('guncase', [x + 23, y + 2]);
+      this.#loot('safe', [x + 13, y + 21]);
+      this.#loot('medbox', [x + 12, y + 16]);
+    });
+    this.#place('fuel', 'Fuel stop', 66, 36, 21, 14, 2, (x, y) => {
+      this.#yard(x, y, 21, 14, concrete);
+      this.#building(x + 9, y + 1, 11, 8, { floor: tiles, doors: [['s', 4], ['w', 4]], split: [['v', 7, 4]], roof: 'tar' });
+      this.#prop('pump', x + 3, y + 10, 1, 2);
+      this.#prop('pump', x + 7, y + 10, 1, 2);
+      this.#prop('car', x + 1, y + 5, 4, 2);
+      this.#prop('shelf', x + 11, y + 4, 3, 1, true);
+      this.#prop('barrier', x + 14, y + 11, 3, 1);
+      this.#loot('crate', [x + 10, y + 2], [x + 18, y + 2]);
+      this.#loot('toolbox', [x + 18, y + 7]);
+      this.#loot('drawers', [x + 10, y + 7]);
+    });
+    this.#place('warehouse', 'Freight warehouse', 50, 66, 38, 26, 3, (x, y) => {
+      this.#yard(x, y, 38, 26, concrete);
+      this.#building(x + 10, y + 5, 27, 16, { floor: concrete, doors: [['w', 6, 3], ['n', 18, 3], ['e', 9], ['s', 5, 2]], split: [['v', 20, 4]], roof: 'rust', windows: 6 });
+      for (const i of [13, 17, 21, 25]) {
+        this.#prop('rack', x + i, y + 8, 1, 4, true);
+        this.#prop('rack', x + i, y + 15, 1, 4, true);
+      }
+      this.#prop('container', x + 14, y + 1, 6, 2, true);
+      this.#prop('container', x + 22, y + 22, 6, 2, true);
+      this.#prop('truck', x + 29, y + 1, 7, 3, true);
+      this.#prop('pallets', x + 15, y + 12, 2, 1);
+      this.#prop('pallets', x + 23, y + 13, 2, 1);
+      this.#prop('barrier', x + 31, y + 23, 3, 1);
+      this.#loot('crate', [x + 11, y + 6], [x + 19, y + 19], [x + 27, y + 6], [x + 11, y + 19]);
+      this.#loot('toolbox', [x + 35, y + 6]);
+      this.#loot('guncase', [x + 35, y + 19]);
+      this.#loot('gearbox', [x + 31, y + 19]);
+    });
+    this.#place('sawmill', 'Sawmill camp', 69, 6, 23, 17, 1, (x, y) => {
+      this.#yard(x, y, 23, 17, dirt);
+      this.#building(x + 12, y + 2, 10, 8, { doors: [['w', 3], ['s', 5]], roof: 'slate' });
+      this.#prop('logs', x + 3, y + 3, 5, 2);
+      this.#prop('logs', x + 3, y + 8, 5, 2);
+      this.#prop('logs', x + 8, y + 13, 5, 2);
+      this.#prop('tent', x + 2, y + 12, 3, 3);
+      this.#prop('campfire', x + 17, y + 12, 1, 1);
+      this.#loot('toolbox', [x + 20, y + 3], [x + 9, y + 6]);
+      this.#loot('crate', [x + 20, y + 8], [x + 6, y + 14]);
+      this.#loot('medbox', [x + 13, y + 8]);
+    });
+    this.#place('clinic', 'District clinic', 112, 60, 26, 21, 3, (x, y) => {
+      this.#yard(x, y, 26, 21, concrete);
+      this.#building(x + 3, y + 3, 20, 13, { floor: tiles, doors: [['n', 9], ['w', 9], ['e', 3]], split: [['h', 6, 9], ['v', 7, 3], ['v', 14, 9]], roof: 'tar' });
+      this.#prop('van', x + 8, y + 18, 4, 2);
+      this.#prop('bed', x + 5, y + 12, 1, 2);
+      this.#prop('bed', x + 8, y + 12, 1, 2);
+      this.#prop('bed', x + 19, y + 12, 1, 2);
+      this.#prop('barrier', x + 16, y + 18, 3, 1);
+      this.#loot('medbox', [x + 4, y + 4], [x + 15, y + 14], [x + 21, y + 14], [x + 4, y + 14]);
+      this.#loot('drawers', [x + 21, y + 4], [x + 11, y + 4]);
+      this.#loot('safe', [x + 18, y + 4]);
+    });
+    this.#place('checkpoint', 'Army checkpoint', 121, 38, 24, 11, 4, (x, y) => {
+      this.#yard(x, y, 24, 11, concrete);
+      this.#building(x + 13, y + 1, 10, 8, { floor: concrete, doors: [['w', 3], ['s', 5]], roof: 'camo' });
+      this.#prop('sandbags', x + 1, y + 3, 1, 4);
+      this.#prop('sandbags', x + 5, y + 8, 4, 1);
+      this.#prop('sandbags', x + 7, y + 1, 4, 1);
+      this.#prop('apc', x + 5, y + 4, 4, 2, true);
+      this.#prop('tent', x + 1, y + 8, 3, 3);
+      this.#loot('guncase', [x + 21, y + 2], [x + 10, y + 5]);
+      this.#loot('gearbox', [x + 21, y + 7]);
+      this.#loot('crate', [x + 14, y + 7]);
+      this.#loot('safe', [x + 14, y + 2]);
+    });
+    this.#place('radio', 'Radio station', 117, 8, 23, 18, 3, (x, y) => {
+      this.#yard(x, y, 23, 18, dirt);
+      this.#building(x + 3, y + 5, 12, 10, { floor: concrete, doors: [['e', 3], ['s', 3]], split: [['v', 6, 6]], roof: 'tin' });
+      this.#prop('mast', x + 18, y + 3, 2, 2, true);
+      this.#prop('sandbags', x + 17, y + 10, 1, 4);
+      this.#prop('container', x + 4, y + 1, 6, 2, true);
+      this.#prop('table', x + 5, y + 8, 2, 1);
+      this.#loot('toolbox', [x + 4, y + 6], [x + 20, y + 14]);
+      this.#loot('guncase', [x + 13, y + 13]);
+      this.#loot('drawers', [x + 10, y + 6]);
+      this.#loot('crate', [x + 4, y + 13]);
+    });
+    // Wrecks and roadblocks break up the long sightlines on the road.
+    for (const [kind, x, dy, w, h] of [['car', 20, -2, 4, 2], ['car', 46, 1, 4, 2], ['barrier', 56, -2, 3, 1], ['van', 91, 1, 4, 2], ['barrier', 97, -2, 3, 1], ['car', 112, -1, 4, 2], ['sandbags', 118, -2, 1, 4], ['car', 137, 1, 4, 2]]) {
+      this.#prop(kind, x, roadY(x) + dy, w, h);
+    }
+  }
+
+  #wilderness() {
+    const { rng } = this;
+    const thick = (x, y) => Math.sin(x * 0.13 + 1.3) * Math.cos(y * 0.17 - 0.6) + Math.sin(x * 0.05 - y * 0.08) * 0.8;
+    const clear = (x, y, r) => {
+      for (let ty = y - r; ty <= y + r; ty++) for (let tx = x - r; tx <= x + r; tx++) if (this.at(tx, ty) !== OPEN) return false;
+      return true;
+    };
+    for (let i = 0; i < 5200; i++) {
+      const x = rng.int(1, MAP_W - 2);
+      const y = rng.int(1, MAP_H - 2);
+      if (this.reserved[y * MAP_W + x]) continue;
+      const density = thick(x, y);
+      if (rng.next() > 0.3 + density * 0.42) continue;
+      const roll = rng.next();
+      if (roll < 0.52 && clear(x, y, 1)) {
+        this.#set(x, y, TALL);
+        this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, r: rng.range(19, 33), variant: rng.int(0, 5), spin: rng.range(0, 6.28) });
+      } else if (roll < 0.58 && clear(x, y, 1)) {
+        this.#prop('rock', x, y, 1, 1);
+      } else if (roll < 0.62 && x < MAP_W - 5 && clear(x + 1, y, 2)) {
+        this.#prop('log', x, y, 3, 1);
+      } else if (this.at(x, y) === OPEN) {
+        this.bushes.push({ x: (x + rng.next()) * TILE, y: (y + rng.next()) * TILE, r: rng.range(8, 15), variant: rng.int(0, 3) });
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (this.at(x + dx, y + dy) === OPEN) this.brush[(y + dy) * MAP_W + x + dx] = 1;
+      }
+    }
+  }
+
+  #edges() {
+    const spot = (tx, ty) => {
+      const at = this.nearestOpen(tx, ty);
+      const x = at % MAP_W;
+      return { x: (x + 0.5) * TILE, y: ((at - x) / MAP_W + 0.5) * TILE };
+    };
+    this.spawns = [
+      { side: 'west', ...spot(3, 40) }, { side: 'west', ...spot(3, 62) }, { side: 'west', ...spot(46, 3) },
+      { side: 'east', ...spot(146, 32) }, { side: 'east', ...spot(145, 60) }, { side: 'east', ...spot(140, 95) },
+    ];
+    this.exits = [
+      { side: 'west', name: 'West road', ...spot(3, roadY(3)) }, { side: 'west', name: 'Drainage pipe', ...spot(44, 96) }, { side: 'west', name: 'Hunters’ trail', ...spot(4, 8) },
+      { side: 'east', name: 'East road', ...spot(146, roadY(146)) }, { side: 'east', name: 'Rail tunnel', ...spot(110, 96) }, { side: 'east', name: 'Ridge path', ...spot(145, 4) },
+    ];
+  }
+
+  /** Marks which open tiles connect, so a route is never asked for in vain. */
+  #openSpaces() {
+    this.region = new Int16Array(MAP_W * MAP_H);
+    this.from = new Int32Array(MAP_W * MAP_H);
+    this.best = new Float32Array(MAP_W * MAP_H);
+    this.done = new Uint8Array(MAP_W * MAP_H);
+    let id = 0;
+    for (let i = 0; i < this.region.length; i++) {
+      if (this.region[i] || this.grid[i] !== OPEN) continue;
+      id += 1;
+      const queue = [i];
+      this.region[i] = id;
+      for (const at of queue) {
+        const x = at % MAP_W;
+        const y = (at - x) / MAP_W;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const next = (y + dy) * MAP_W + x + dx;
+          if (!this.blocks(x + dx, y + dy) && !this.region[next]) {
+            this.region[next] = id;
+            queue.push(next);
+          }
+        }
+      }
+    }
+  }
+
+  #costs() {
+    this.cost = new Float32Array(MAP_W * MAP_H);
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        const i = y * MAP_W + x;
+        let near = 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (this.blocks(x + dx, y + dy)) near += 1;
+        this.cost[i] = (this.ground[i] === GROUND.road ? 1.7 : this.ground[i] === GROUND.bridge ? 1 : 1.35) - Math.min(near, 2) * 0.12 - this.brush[i] * 0.1;
+      }
+    }
   }
 }
+
+const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];

@@ -1,0 +1,473 @@
+import { COMMANDS, MODS, MOD_SLOTS, RARITIES, STANCES, TILE } from './config.js';
+import { clock, h, money, plural } from './dom.js';
+import { ROOMS, nextLevel } from './hideout.js';
+import { drawOperator, iconFor } from './icons.js';
+import { ITEMS, valueOf } from './items.js';
+import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
+import { MAP_H, MAP_W } from './map.js';
+import { FLEA_LEVEL, goingRate, history } from './market.js';
+import { WORN, xpNeed } from './profile.js';
+import { SKILLS, SKILL_CAP, skillLevel } from './skills.js';
+import { TASKS, openTasks } from './tasks.js';
+import { paintMap } from './terrain.js';
+import { VENDORS } from './vendors.js';
+
+const TABS = [['home', 'Main menu'], ['character', 'Character'], ['vendors', 'Vendors'], ['flea', 'Flea market'], ['jobs', 'Jobs'], ['hideout', 'Hideout'], ['skills', 'Skills']];
+const DANGER = ['', 'Low', 'Medium', 'High', 'Extreme'];
+const SLOT_NAMES = { gun: 'Weapon', armor: 'Body armor', helmet: 'Helmet', pack: 'Backpack' };
+
+/** Every screen outside a raid. */
+export class Menu {
+  screen = 'home';
+  selected = null;
+  vendor = 'gunsmith';
+  flea = { view: 'browse', kind: 'all', sort: 'price', price: null };
+
+  constructor(root, profile, map, { deploy, sound, toast }) {
+    Object.assign(this, { root, profile, map, deploy, sound, toast });
+    window.addEventListener('keydown', (e) => {
+      if (this.root.hidden) return;
+      if (e.key === 'Escape') this.selected ? this.pick(null) : this.go('home');
+      if ((e.key === 'r' || e.key === 'R') && this.drag) this.#turnDrag();
+    });
+  }
+
+  go(screen) {
+    this.sound.play('click');
+    this.screen = screen;
+    this.selected = null;
+    this.render(true);
+  }
+
+  pick(what) {
+    this.selected = what;
+    this.flea.price = null;
+    this.render();
+  }
+
+  /** Runs a change that returns an error message or null, then saves and redraws. */
+  act(run, done) {
+    const error = run();
+    this.sound.play(error ? 'click' : 'money');
+    if (error) this.toast(error, 'bad');
+    else if (done) this.toast(done);
+    this.profile.save();
+    if (typeof this.selected === 'number' && !this.profile.find(this.selected)) this.selected = null;
+    this.render();
+  }
+
+  render(fresh = false) {
+    const { root } = this;
+    if (root.hidden || this.drag) return;
+    const kept = fresh ? [] : [...root.querySelectorAll('[data-scroll]')].map((el) => [el.dataset.scroll, el.scrollTop, el.scrollLeft]);
+    const screen = { home: () => this.#home(), character: () => this.#character(), vendors: () => this.#vendors(), flea: () => this.#flea(), jobs: () => this.#jobs(), hideout: () => this.#hideout(), skills: () => this.#skills(), deploy: () => this.#deploy() }[this.screen]();
+    root.replaceChildren(this.#bar(), h('main', { class: `screen ${this.screen}` }, screen));
+    for (const [name, top, left] of kept) {
+      const el = root.querySelector(`[data-scroll="${name}"]`);
+      if (el) [el.scrollTop, el.scrollLeft] = [top, left];
+    }
+    root.querySelector('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
+  get #ready() {
+    return openTasks(this.profile.tasks.done).filter((t) => this.profile.taskState(t).ready).length;
+  }
+
+  #bar() {
+    const { profile: p } = this;
+    return h(
+      'header', { class: 'bar' },
+      h('nav', { class: 'tabs', 'data-scroll': 'tabs', 'aria-label': 'Screens' }, TABS.map(([id, name]) => h(
+        'button', { type: 'button', class: this.screen === id ? 'on' : '', 'aria-current': this.screen === id ? 'page' : null, onclick: () => this.go(id) }, name,
+        id === 'flea' && !p.fleaOpen && h('small', null, `lvl ${FLEA_LEVEL}`),
+        id === 'jobs' && this.#ready > 0 && h('small', { class: 'hot' }, String(this.#ready)),
+      ))),
+      h('div', { class: 'purse' }, h('b', null, money(p.money)), h('span', { class: 'level', title: `${p.xp} of ${xpNeed(p.level)} experience` }, `Level ${p.level}`, h('i', { style: { '--v': p.xp / xpNeed(p.level) } }))),
+    );
+  }
+
+  // ---- Main menu ------------------------------------------------------------
+
+  #operator(className) {
+    const canvas = h('canvas', { class: className, width: 400, height: 840, 'aria-label': 'Your operator' });
+    const c = canvas.getContext('2d');
+    c.scale(2, 2);
+    drawOperator(c, this.profile.kit);
+    return canvas;
+  }
+
+  #home() {
+    const { profile: p } = this;
+    const { record } = p;
+    const entry = (label, note, run, kind = '') => h('button', { type: 'button', class: `entry ${kind}`, onclick: run }, h('b', null, label), h('span', null, note));
+    return [
+      h('div', { class: 'home-list' },
+        h('h1', null, 'Greyline'),
+        h('p', { class: 'tag' }, 'Everything in the valley belongs to whoever walks out with it.'),
+        entry('Enter raid', 'Plan a route and deploy', () => this.go('deploy'), 'go'),
+        entry('Character', `${p.stash.items.length} items in the stash`, () => this.go('character')),
+        entry('Vendors', 'Buy, sell and earn trust', () => this.go('vendors')),
+        entry('Flea market', p.fleaOpen ? `${p.market.listings.length} offers from other players` : `Opens at level ${FLEA_LEVEL}. You are level ${p.level}`, () => this.go('flea'), p.fleaOpen ? '' : 'locked'),
+        entry('Jobs', this.#ready ? `${plural(this.#ready, 'job')} ready to hand in` : 'Work from the vendors', () => this.go('jobs')),
+        entry('Hideout', 'Build it up with what you find', () => this.go('hideout')),
+        h('div', { class: 'switches' }, this.#switch('Sound', 'sound', (on) => this.sound.enable(on)), this.#switch('Raid again automatically', 'autoRaid'), this.#switch('Sell spare loot automatically', 'autoSell')),
+      ),
+      h('div', { class: 'home-figure' }, this.#operator('figure'),
+        h('dl', { class: 'record' }, [['Raids', record.raids], ['Got out alive', record.raids ? `${Math.round((record.survived / record.raids) * 100)}%` : 'None yet'], ['Kills', record.kills], ['Longest shot', `${record.longest} m`], ['Best haul', money(record.best)], ['Trophies', `${p.trophies.length} of 4`]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b)))))),
+    ];
+  }
+
+  #switch(label, key, then) {
+    const { settings } = this.profile;
+    return h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: settings[key], onchange: (e) => { settings[key] = e.target.checked; then?.(settings[key]); this.profile.save(); } }), h('span', null, label));
+  }
+
+  // ---- Character: loadout, backpack and stash ------------------------------------
+
+  #gridOptions(extra = {}) {
+    return {
+      selected: this.selected, wants: (id) => purposes(this.profile, id).some((n) => n.now) || this.profile.wants(id) > 0,
+      onpick: (item) => this.moved ? (this.moved = false) : this.pick(this.selected === item.uid ? null : item.uid),
+      onquick: (item) => this.#quick(item), ondrag: (e, item) => this.#startDrag(e, item), ...extra,
+    };
+  }
+
+  /** Double-click: wear it, fit it, or send it to the other side. */
+  #quick(item) {
+    const { profile: p } = this;
+    const found = p.find(item.uid);
+    if (!found) return;
+    const { kind } = ITEMS[item.id];
+    if (found.where !== 'stash') this.act(() => p.move(item.uid, 'stash'));
+    else if (WORN.includes(kind)) this.act(() => p.equip(item.uid));
+    else if (kind === 'mod') this.act(() => p.attach(item.uid));
+    else this.act(() => p.move(item.uid, 'pack'));
+  }
+
+  #character() {
+    const { profile: p } = this;
+    const { kit } = p;
+    const slot = (name) => {
+      const item = kit[name];
+      return h('div', { class: `slot slot-${name} ${item && this.selected === item.uid ? 'on' : ''}`, 'data-slot': name },
+        h('span', { class: 'slot-name' }, SLOT_NAMES[name]),
+        item ? h('button', { type: 'button', class: 'worn-item', title: ITEMS[item.id].name, onclick: () => this.pick(item.uid), ondblclick: () => this.act(() => p.unequip(name)) }, itemPicture(item), h('span', null, ITEMS[item.id].name))
+          : h('span', { class: 'empty' }, name === 'gun' ? 'None. Takes a basic PM-9.' : 'Empty'));
+    };
+    const modSlots = kit.gun && h('div', { class: 'gun-mods' }, MOD_SLOTS.map((s) => {
+      const id = kit.gun.mods[s];
+      const spare = p.stash.items.filter((i) => MODS[i.id]?.slot === s);
+      return h('button', { type: 'button', class: id ? 'full' : '', 'data-slot': 'gun', title: id ? `Take off the ${ITEMS[id].name}` : `Fit something from the stash`, onclick: () => (id ? this.act(() => p.detach(kit.gun.uid, s)) : spare.length ? this.act(() => p.attach(spare[0].uid)) : this.toast(`No spare ${s} attachments in the stash.`, 'bad')) },
+        id ? itemPicture({ id }) : h('i', null, '+'), h('span', null, id ? ITEMS[id].name : `${s}${spare.length ? ` (${spare.length})` : ''}`));
+    }));
+    const value = WORN.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0) + kit.packGrid.items.reduce((s, i) => s + valueOf(i), 0);
+    return [
+      h('section', { class: 'panel doll' }, h('h2', null, 'Loadout'), h('div', { class: 'doll-body' }, this.#operator('figure small'), h('div', { class: 'slots' }, ['helmet', 'armor', 'gun'].map(slot), modSlots, slot('pack'))),
+        h('p', { class: 'note' }, 'At risk if you die: ', h('b', null, money(value)))),
+      h('section', { class: 'panel carry' },
+        h('h2', null, 'Backpack', kit.packGrid.items.length > 0 && h('button', { type: 'button', class: 'mini', onclick: () => this.act(() => p.unload()) }, 'Empty into stash')),
+        kit.pack ? gridView(kit.packGrid, 'pack', this.#gridOptions()) : h('p', { class: 'note' }, 'No backpack. You can only fill your pockets.'),
+        h('h2', null, 'Safe pouch'), gridView(kit.pouch, 'pouch', this.#gridOptions()), h('p', { class: 'note' }, 'Kept even if you die. Small expensive finds go here by themselves.')),
+      this.#stash('Stash', [['Tidy', () => this.act(() => p.tidyStash())], p.junk.length > 0 && [`Sell spare (${p.junk.length})`, () => { const before = p.money; this.act(() => { p.sellJunk(); }, null); this.toast(`Sold spare loot for ${money(p.money - before)}`); }]]),
+      this.#detail(),
+    ];
+  }
+
+  #stash(title, buttons = []) {
+    return h('section', { class: 'panel stash' }, h('h2', null, title, buttons.filter(Boolean).map(([label, run]) => h('button', { type: 'button', class: 'mini', onclick: run }, label))), h('div', { class: 'scroll', 'data-scroll': 'stash' }, gridView(this.profile.stash, 'stash', this.#gridOptions())));
+  }
+
+  #detail() {
+    const { profile: p } = this;
+    const found = typeof this.selected === 'number' ? p.find(this.selected) : null;
+    if (!found) return h('aside', { class: 'detail none' }, h('p', null, 'Pick an item to see what it is and what it’s for.'), h('p', { class: 'mouse' }, 'With a mouse you can also drag items around, press R to turn them, or double-click to equip.'));
+    const { item, where, slot } = found;
+    const { kind } = ITEMS[item.id];
+    const offer = p.bestOffer(item);
+    const cost = p.repairCost(item);
+    return h('aside', { class: 'detail' }, itemCard(p, item, [
+      !slot && WORN.includes(kind) && ['Equip', () => this.act(() => p.equip(item.uid)), 'main'],
+      slot && ['Take off', () => this.act(() => p.unequip(slot))],
+      kind === 'mod' && ['Fit to weapon', () => this.act(() => p.attach(item.uid)), 'main', !p.kit.gun],
+      cost > 0 && [`Repair ${money(cost)}`, () => this.act(() => p.repair(item.uid)), '', cost > p.money],
+      !slot && where !== 'stash' && ['To stash', () => this.act(() => p.move(item.uid, 'stash'))],
+      !slot && where !== 'pack' && p.kit.pack && ['To backpack', () => this.act(() => p.move(item.uid, 'pack'))],
+      !slot && where !== 'pouch' && ITEMS[item.id].size[0] * ITEMS[item.id].size[1] <= 4 && ['To pouch', () => this.act(() => p.move(item.uid, 'pouch'))],
+      p.fleaOpen && where === 'stash' && ['List on flea', () => { this.flea.view = 'sell'; const uid = item.uid; this.go('flea'); this.pick(uid); }],
+      [`Sell ${money(offer.price)}`, () => this.act(() => p.sell(item.uid), `Sold to ${VENDORS[offer.vendor].name} for ${money(offer.price)}`), 'sell'],
+    ], { onclose: () => this.pick(null) }));
+  }
+
+  // ---- Dragging, for a mouse ---------------------------------------------------------
+
+  #startDrag(e, item) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    this.moved = false;
+    const from = e.currentTarget;
+    const box = from.getBoundingClientRect();
+    const cell = from.parentElement.getBoundingClientRect().width / Number(from.parentElement.style.getPropertyValue('--cols'));
+    const start = { x: e.clientX, y: e.clientY };
+    const move = (ev) => {
+      if (!this.drag && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
+      if (!this.drag) {
+        const ghost = h('div', { class: 'ghost' }, from.cloneNode(true));
+        document.body.append(ghost);
+        from.classList.add('lifted');
+        this.drag = { item, ghost, cell, rot: Boolean(item.rot), grab: { x: start.x - box.left, y: start.y - box.top } };
+      }
+      this.drag.at = { x: ev.clientX, y: ev.clientY };
+      this.#showDrag();
+    };
+    const drop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      if (!this.drag) return;
+      const { ghost, at, rot, grab } = this.drag;
+      ghost.remove();
+      this.drag = null;
+      this.moved = true;
+      setTimeout(() => { this.moved = false; });
+      const under = document.elementFromPoint(at.x, at.y);
+      const grid = under?.closest('[data-grid]');
+      const slot = under?.closest('[data-slot]')?.dataset.slot;
+      if (grid) {
+        const b = grid.getBoundingClientRect();
+        this.act(() => this.profile.move(item.uid, grid.dataset.grid, Math.round((at.x - grab.x - b.left) / cell), Math.round((at.y - grab.y - b.top) / cell), rot));
+      } else if (slot && ITEMS[item.id].kind === 'mod' && slot === 'gun') this.act(() => this.profile.attach(item.uid));
+      else if (slot === ITEMS[item.id].kind) this.act(() => this.profile.equip(item.uid));
+      else this.render();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+  }
+
+  #turnDrag() {
+    const { drag } = this;
+    drag.rot = !drag.rot;
+    drag.grab = { x: drag.cell / 2, y: drag.cell / 2 };
+    this.#showDrag();
+  }
+
+  #showDrag() {
+    const { ghost, at, grab, rot, item } = this.drag;
+    const el = ghost.firstChild;
+    const [w, ht] = rot ? [...ITEMS[item.id].size].reverse() : ITEMS[item.id].size;
+    el.style.setProperty('--w', w);
+    el.style.setProperty('--h', ht);
+    el.style.setProperty('--x', 0);
+    el.style.setProperty('--y', 0);
+    el.querySelector('img').classList.toggle('turned', rot);
+    ghost.style.transform = `translate(${at.x - grab.x}px, ${at.y - grab.y}px)`;
+  }
+
+  // ---- Vendors ---------------------------------------------------------------------------
+
+  #vendors() {
+    const { profile: p } = this;
+    const v = VENDORS[this.vendor];
+    const trust = p.trust(this.vendor);
+    const stock = p.stockOf(this.vendor);
+    const buying = typeof this.selected === 'string' ? stock.find((o) => o.item.id === this.selected) : null;
+    const minutes = Math.max(1, Math.ceil(30 - (Date.now() - p.stock.at) / 60e3));
+    const job = openTasks(p.tasks.done).find((t) => t.vendor === this.vendor);
+    return [
+      h('section', { class: 'panel people' }, h('h2', null, 'Vendors'), Object.entries(VENDORS).map(([id, o]) => h('button', { type: 'button', class: `person ${id === this.vendor ? 'on' : ''}`, onclick: () => { this.vendor = id; this.pick(null); } }, h('b', null, o.name), h('span', null, o.job), h('span', { class: 'pips', 'aria-label': `Trust level ${p.trust(id)} of 3` }, [1, 2, 3].map((n) => h('i', { class: n <= p.trust(id) ? 'on' : '' })))))),
+      h('section', { class: 'panel shop' },
+        h('h2', null, v.name, h('small', null, `Trust ${trust} of 3. Restocks in ${plural(minutes, 'minute')}`)),
+        h('p', { class: 'note' }, v.about, ' ', trust < 3 && 'Finish jobs to raise trust and see more stock.'),
+        job && h('button', { type: 'button', class: 'job-line', onclick: () => this.go('jobs') }, h('b', null, `Job: ${job.name}`), h('span', null, this.#progressText(job))),
+        h('div', { class: 'scroll wares', 'data-scroll': 'shop' }, stock.map((o) => h('button', { type: 'button', class: `ware ${o.locked ? 'locked' : ''} ${this.selected === o.item.id ? 'on' : ''}`, onclick: () => this.pick(o.item.id) },
+          itemPicture(o.item), h('b', null, ITEMS[o.item.id].name), h('span', { class: o.price > p.money ? 'price short' : 'price' }, o.locked ? `Trust ${o.trust}` : o.left ? money(o.price) : 'Sold out'), !o.locked && h('small', null, `${o.left} left`))))),
+      this.#stash('Your stash'),
+      buying ? h('aside', { class: 'detail' }, itemCard(p, buying.item, [[buying.locked ? `Needs trust level ${buying.trust}` : `Buy for ${money(buying.price)}`, () => this.act(() => p.buy(this.vendor, buying.item.id), `Bought: ${ITEMS[buying.item.id].name}`), 'main', buying.locked || !buying.left || buying.price > p.money]], { price: buying.price, onclose: () => this.pick(null) })) : this.#detail(),
+    ];
+  }
+
+  // ---- Flea market -----------------------------------------------------------------------------
+
+  #flea() {
+    const { profile: p, flea } = this;
+    const now = Date.now();
+    const kinds = [['all', 'Everything'], ['gun', 'Weapons'], ['mod', 'Attachments'], ['gear', 'Gear'], ['material', 'Materials'], ['medical', 'Medical'], ['valuable', 'Valuables']];
+    const matches = (l) => flea.kind === 'all' || ITEMS[l.item.id].kind === flea.kind || (flea.kind === 'gear' && ['armor', 'helmet', 'pack'].includes(ITEMS[l.item.id].kind)) || (flea.kind === 'valuable' && ITEMS[l.item.id].kind === 'trophy');
+    const off = (l) => l.price / goingRate(l.item, now) - 1;
+    const list = p.market.listings.filter(matches).sort({ price: (a, b) => a.price - b.price, deal: (a, b) => off(a) - off(b), time: (a, b) => a.until - b.until }[flea.sort]);
+    const views = h('div', { class: 'choices' }, [['browse', 'Browse'], ['sell', 'Sell'], ['mine', `My offers (${p.market.mine.length})`]].map(([id, name]) => h('button', { type: 'button', class: flea.view === id ? 'on' : '', onclick: () => { flea.view = id; this.pick(null); } }, name)));
+    const locked = !p.fleaOpen && h('div', { class: 'lock' }, h('b', null, `Opens at level ${FLEA_LEVEL}`), h('span', null, `You are level ${p.level}. Until then you can look, but not trade. Raids, kills and jobs all give experience.`), h('i', { style: { '--v': p.level / FLEA_LEVEL } }));
+    const row = (l) => {
+      const diff = off(l);
+      return h('div', { class: `offer ${this.selected === l.item.uid ? 'on' : ''}` },
+        h('button', { type: 'button', class: 'offer-item', onclick: () => this.pick(l.item.uid) }, itemPicture(l.item), h('span', null, h('b', { style: { color: RARITIES[ITEMS[l.item.id].rarity].color } }, ITEMS[l.item.id].name), h('small', null, l.seller))),
+        h('span', { class: `deal ${diff < -0.12 ? 'good' : diff > 0.2 ? 'bad' : ''}` }, `${diff > 0 ? '+' : ''}${Math.round(diff * 100)}%`),
+        h('span', { class: 'ends' }, `${Math.max(1, Math.round((l.until - now) / 60e3))} min`),
+        h('button', { type: 'button', class: 'btn main', disabled: !p.fleaOpen || l.price > p.money, onclick: () => this.act(() => p.fleaBuy(l.item.uid), `Bought from ${l.seller}`) }, money(l.price)));
+    };
+    const body = {
+      browse: () => [
+        h('div', { class: 'filters' }, h('div', { class: 'choices' }, kinds.map(([id, name]) => h('button', { type: 'button', class: flea.kind === id ? 'on' : '', onclick: () => { flea.kind = id; this.render(); } }, name))),
+          h('label', null, 'Sort by ', h('select', { onchange: (e) => { flea.sort = e.target.value; this.render(); } }, [['price', 'lowest price'], ['deal', 'best deal'], ['time', 'ending soon']].map(([v, t]) => h('option', { value: v, selected: flea.sort === v }, t))))),
+        h('div', { class: 'offer-head' }, h('span', null, 'Item and seller'), h('span', null, 'Against going rate'), h('span', null, 'Ends in'), h('span', null, 'Price')),
+        h('div', { class: 'scroll offers', 'data-scroll': 'offers' }, list.length ? list.map(row) : h('p', { class: 'note' }, 'Nobody is selling that right now.')),
+      ],
+      sell: () => [h('p', { class: 'note' }, 'Pick something from your stash and name a price. Fair prices sell in a few minutes, high ones take much longer.'), h('div', { class: 'scroll', 'data-scroll': 'stash' }, gridView(p.stash, 'stash', this.#gridOptions({ ondrag: undefined, onquick: undefined })))],
+      mine: () => [
+        p.market.mine.length ? p.market.mine.map((o) => h('div', { class: 'offer' }, h('span', { class: 'offer-item' }, itemPicture(o.item), h('span', null, h('b', null, ITEMS[o.item.id].name), h('small', null, 'Waiting for a buyer'))), h('span', null), h('b', { class: 'price' }, money(o.price)), h('button', { type: 'button', class: 'btn', onclick: () => this.act(() => p.fleaCancel(o.item.uid)) }, 'Take back'))) : h('p', { class: 'note' }, 'You have nothing listed.'),
+        h('h2', null, 'Recent sales'), p.market.log.length ? h('ul', { class: 'log' }, p.market.log.map((s) => h('li', null, h('b', null, s.buyer), ` bought your ${ITEMS[s.id].name} for ${money(s.price)}`))) : h('p', { class: 'note' }, 'Sales will show up here, including ones made while you were in a raid.'),
+      ],
+    }[flea.view]();
+    return [h('section', { class: 'panel market' }, h('h2', null, 'Flea market', h('small', null, 'Other players here are simulated')), locked, views, body), this.#fleaDetail(now)];
+  }
+
+  #fleaDetail(now) {
+    const { profile: p, flea } = this;
+    const listing = p.market.listings.find((l) => l.item.uid === this.selected);
+    const mine = !listing && typeof this.selected === 'number' ? p.find(this.selected)?.item : null;
+    const item = listing?.item ?? mine;
+    if (!item) return h('aside', { class: 'detail none' }, h('p', null, 'Pick an offer to see what it’s for and how its price has moved today.'));
+    const points = history(item.id, now);
+    const lo = Math.min(...points);
+    const hi = Math.max(...points);
+    const path = points.map((v, i) => `${i ? 'L' : 'M'}${(i / (points.length - 1)) * 200} ${42 - ((v - lo) / (hi - lo || 1)) * 36}`).join('');
+    const chart = h('figure', { class: 'trend' });
+    chart.innerHTML = `<svg viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>`;
+    chart.append(h('figcaption', null, `Last 24 hours: ${money(lo)} to ${money(hi)}`));
+    const rate = goingRate(item, now);
+    if (listing) return h('aside', { class: 'detail' }, itemCard(p, item, [[p.fleaOpen ? `Buy for ${money(listing.price)}` : `Opens at level ${FLEA_LEVEL}`, () => this.act(() => p.fleaBuy(item.uid), `Bought from ${listing.seller}`), 'main', !p.fleaOpen || listing.price > p.money]], { price: listing.price, onclose: () => this.pick(null) }), chart);
+    flea.price ??= rate;
+    const ratio = flea.price / rate;
+    const wait = ratio > 1.8 ? 'Nobody will pay that' : ratio > 1.4 ? 'Could take hours' : ratio > 1.1 ? 'Should sell within the hour' : 'Should sell in a few minutes';
+    const say = h('p', { class: 'note' }, `${wait}. Listing fee ${money(p.fleaFee(flea.price))}. A vendor would pay ${money(p.bestOffer(item).price)}.`);
+    const sell = h('div', { class: 'pricing' }, h('label', null, 'Your price', h('input', { type: 'number', min: 1, step: 10, value: flea.price, onchange: (e) => { flea.price = Math.max(1, Math.round(Number(e.target.value) || 1)); this.render(); } })), h('div', { class: 'choices' }, [['Quick', 0.88], ['Fair', 1], ['High', 1.25]].map(([name, k]) => h('button', { type: 'button', onclick: () => { flea.price = Math.round((rate * k) / 10) * 10; this.render(); } }, name))), say);
+    return h('aside', { class: 'detail' }, itemCard(p, item, [[p.fleaOpen ? `List for ${money(flea.price)}` : `Opens at level ${FLEA_LEVEL}`, () => this.act(() => p.fleaSell(item.uid, flea.price), 'Listed on the flea market'), 'main', !p.fleaOpen]], { price: rate, onclose: () => this.pick(null) }), sell, chart);
+  }
+
+  // ---- Jobs, hideout and skills ---------------------------------------------------------------------
+
+  #progressText(task) {
+    const s = this.profile.taskState(task);
+    return s.ready ? 'Ready to hand in' : `${s.have} of ${s.need}`;
+  }
+
+  #goalText({ goal }) {
+    const place = goal.place && this.map.places.find((x) => x.id === goal.place).name;
+    const who = { scav: 'scavengers', deserter: 'deserters', guard: 'checkpoint guards', rival: 'rival operators', boss: 'The Warden' }[goal.kind];
+    if (goal.type === 'kill') return goal.kind === 'boss' ? 'Take down The Warden at the army checkpoint' : `Take down ${goal.count} ${who ?? 'enemies'}${goal.range ? ` from ${goal.range} m or farther` : ''}`;
+    if (goal.type === 'visit') return `Reach the ${place} and get out alive${goal.count > 1 ? `, ${goal.count} times` : ''}`;
+    if (goal.type === 'search') return `Search ${goal.count} containers`;
+    if (goal.type === 'survive') return `Get out alive ${goal.count} times`;
+    return 'Hand over items from your stash';
+  }
+
+  #needs(needs) {
+    return h('div', { class: 'needs' }, Object.entries(needs).map(([id, n]) => {
+      const have = this.profile.count(id);
+      return h('span', { class: have >= n ? 'ok' : '', title: ITEMS[id].name }, h('img', { src: iconFor({ id }), alt: '' }), h('b', null, `${Math.min(have, n)}/${n}`), h('small', null, ITEMS[id].name));
+    }));
+  }
+
+  #jobs() {
+    const { profile: p } = this;
+    return Object.entries(VENDORS).map(([id, v]) => {
+      const all = TASKS.filter((t) => t.vendor === id);
+      const task = all.find((t) => !p.tasks.done.includes(t.id));
+      const done = all.filter((t) => p.tasks.done.includes(t.id)).length;
+      const state = task && p.taskState(task);
+      return h('section', { class: `panel job ${state?.ready ? 'ready' : ''}` }, h('h2', null, v.name, h('small', null, `${v.job}. ${done} of ${all.length} done`)),
+        task ? [h('h3', null, task.name), h('p', { class: 'quote' }, `“${task.text}”`), h('p', { class: 'goal' }, this.#goalText(task)), task.goal.items ? this.#needs(task.goal.items) : h('div', { class: 'meter' }, h('i', { style: { '--v': state.have / state.need } }), h('b', null, `${state.have} of ${state.need}`)),
+          h('p', { class: 'reward' }, 'Reward: ', h('b', null, money(task.money)), `, ${task.xp} experience, trust`, task.item && [' and ', h('b', null, ITEMS[task.item].name)]),
+          h('button', { type: 'button', class: 'btn main', disabled: !state.ready, onclick: () => this.act(() => p.finishTask(task.id), `Job done: ${task.name}`) }, state.ready ? 'Hand in' : 'Not finished yet')]
+          : h('p', { class: 'note' }, 'No more work for now. You have their full trust.'));
+    });
+  }
+
+  #hideout() {
+    const { profile: p } = this;
+    return Object.entries(ROOMS).map(([id, room]) => {
+      const level = p.rooms[id] ?? 0;
+      const next = nextLevel(id, p.rooms);
+      const can = next && p.money >= next.money && p.hasAll(next.needs);
+      return h('section', { class: `panel room ${can ? 'ready' : ''}` }, h('h2', null, room.name, h('small', null, `Level ${level} of ${room.levels.length}`)), h('p', { class: 'note' }, room.about),
+        level > 0 && h('p', { class: 'goal' }, 'Now: ', h('b', null, room.levels[level - 1].gives)),
+        next ? [h('p', { class: 'goal' }, 'Next: ', h('b', null, next.gives)), this.#needs(next.needs), h('button', { type: 'button', class: 'btn main', disabled: !can, onclick: () => this.act(() => p.upgrade(id), `${room.name} is now level ${level + 1}`) }, `Build for ${money(next.money)}`)] : h('p', { class: 'note' }, 'Fully built.'));
+    });
+  }
+
+  #skills() {
+    const { profile: p } = this;
+    return h('section', { class: 'panel skill-list' }, h('h2', null, 'Skills', h('small', null, 'These improve by themselves from what your operator does')), Object.entries(SKILLS).map(([id, s]) => {
+      const { level, into } = skillLevel(p.skills[id] ?? 0);
+      return h('div', { class: 'skill' }, h('b', null, s.name), h('span', { class: 'lvl' }, `${level} of ${SKILL_CAP}`), h('div', { class: 'meter' }, h('i', { style: { '--v': into } })), h('span', null, level ? s.gives(level) : `Next: ${s.gives(1)}`), h('small', null, `Grows by ${s.from}`));
+    }));
+  }
+
+  // ---- Raid planning ------------------------------------------------------------------------------------
+
+  #deploy() {
+    const { profile: p, map } = this;
+    const { settings, kit } = p;
+    this.picture ??= paintMap(map, 8);
+    const goals = openTasks(p.tasks.done).filter((t) => t.goal.place).map((t) => t.goal.place);
+    const canvas = h('canvas', { class: 'valley', width: this.picture.width, height: this.picture.height, 'aria-hidden': 'true' });
+    const c = canvas.getContext('2d');
+    c.drawImage(this.picture, 0, 0);
+    if (settings.plan.length) {
+      c.strokeStyle = '#d6d0bd';
+      c.lineWidth = 3;
+      c.setLineDash([10, 8]);
+      c.beginPath();
+      for (const id of settings.plan) { const o = map.places.find((x) => x.id === id); c.lineTo((o.x + o.w / 2) * 8, (o.y + o.h / 2) * 8); }
+      c.stroke();
+    }
+    const toggle = (id) => {
+      this.sound.play('click');
+      settings.plan = settings.plan.includes(id) ? settings.plan.filter((x) => x !== id) : [...settings.plan, id];
+      p.save();
+      this.render();
+    };
+    const risk = WORN.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0);
+    return [
+      h('section', { class: 'panel map-panel' }, h('h2', null, 'Ardov valley', h('small', null, 'Tap places to plan a route, or let your operator choose')),
+        h('div', { class: 'map-wrap' }, canvas, map.places.map((o) => {
+          const at = settings.plan.indexOf(o.id);
+          return h('button', { type: 'button', class: `pin danger-${o.danger} ${at >= 0 ? 'on' : ''}`, style: { left: `${((o.x + o.w / 2) / MAP_W) * 100}%`, top: `${((o.y + o.h / 2) / MAP_H) * 100}%` }, onclick: () => toggle(o.id) }, h('i', null, at >= 0 ? String(at + 1) : ''), h('b', null, o.name), h('small', null, `${DANGER[o.danger]} danger${goals.includes(o.id) ? '. Job here' : ''}`));
+        }))),
+      h('section', { class: 'panel brief' }, h('h2', null, 'Approach'),
+        h('div', { class: 'stances' }, Object.entries(STANCES).map(([id, s]) => h('button', { type: 'button', class: settings.stance === id ? 'on' : '', onclick: () => { settings.stance = id; p.save(); this.render(); } }, h('b', null, s.name), h('span', null, s.note)))),
+        h('h2', null, 'Taking in', h('button', { type: 'button', class: 'mini', onclick: () => this.go('character') }, 'Change')),
+        h('div', { class: 'taking' }, WORN.map((s) => h('div', null, kit[s] ? itemPicture(kit[s]) : h('i', null, '–'), h('span', null, kit[s] ? ITEMS[kit[s].id].name : s === 'gun' ? 'Basic PM-9 pistol' : `No ${SLOT_NAMES[s].toLowerCase()}`)))),
+        h('button', { type: 'button', class: 'mini wide', onclick: () => this.act(() => p.gearUp(), 'Filled empty slots and repaired your armor') }, 'Fill empty slots and repair for me'),
+        h('p', { class: 'note' }, `Two grenades (${COMMANDS.grenade.radius / TILE} m blast) and medical supplies are included. `, h('b', null, money(risk)), ' is lost if you die.'),
+        this.#switch('Raid again automatically', 'autoRaid'),
+        h('button', { type: 'button', class: 'btn main deploy-go', onclick: () => this.deploy() }, 'Deploy')),
+    ];
+  }
+
+  // ---- After a raid ----------------------------------------------------------------------------------------
+
+  /** Shows how a raid went. */
+  report(r, next) {
+    const { profile: p } = this;
+    const close = () => { next.stop(); sheet.remove(); this.root.hidden = false; this.go('home'); };
+    const best = r.items.slice(0, 14);
+    const auto = h('span', { class: 'note' });
+    const sheet = h('div', { class: `report ${r.survived ? 'lived' : 'died'}` }, h('div', { class: 'report-box' },
+      h('h2', null, r.survived ? 'Extracted' : 'Killed in action'),
+      h('p', { class: 'tag' }, r.survived ? `Out by the ${r.exit} after ${clock(r.time)}.` : r.killer.gun ? `${r.killer.name} got you with a ${ITEMS[r.killer.gun].name} after ${clock(r.time)}. Gear worth ${money(r.lostValue)} is gone.` : `You bled out after ${clock(r.time)}.`),
+      h('dl', { class: 'record' }, [['Kills', r.kills], ['Containers', r.stats.containers], ['Longest shot', `${r.stats.longest} m`], ['Experience', `+${r.xp}`], [r.survived ? 'Haul' : 'Saved in pouch', money(r.lootValue)]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b))))),
+      r.levels > 0 && h('p', { class: 'gain' }, `Level ${p.level}${p.level >= FLEA_LEVEL && p.level - r.levels < FLEA_LEVEL ? '. The flea market is open!' : ''}`),
+      Object.entries(r.skills).map(([id, n]) => h('p', { class: 'gain' }, `${SKILLS[id].name} ${n}: ${SKILLS[id].gives(n).toLowerCase()}`)),
+      r.tasks.map((t) => h('p', { class: 'gain' }, `${t.name}: ${t.ready ? 'ready to hand in' : `${t.have} of ${t.need}`}`)),
+      best.length > 0 && h('h4', null, 'Brought home'),
+      h('div', { class: 'haul' }, best.map((i) => {
+        const needed = purposes(p, i.id).find((n) => n.now);
+        return h('div', { style: { '--tint': RARITIES[ITEMS[i.id].rarity].color } }, itemPicture(i), h('b', null, ITEMS[i.id].name), h('small', null, needed ? `For ${needed.short}` : money(valueOf(i))));
+      }), r.items.length > 14 && h('div', { class: 'more' }, `and ${r.items.length - 14} more`)),
+      r.sold > 0 && h('p', { class: 'note' }, `Spare loot sold for ${money(r.sold)}.`),
+      r.left > 0 && h('p', { class: 'note' }, `Your stash is full, so ${plural(r.left, 'item')} went straight to the vendors.`),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn main', onclick: () => { next.stop(); sheet.remove(); next.again(); } }, 'Raid again'), h('button', { type: 'button', class: 'btn', onclick: close }, 'Main menu'), auto)));
+    sheet.addEventListener('pointerdown', () => next.stop(), { once: true });
+    document.body.append(sheet);
+    next.onTick = (s) => { auto.textContent = s > 0 ? `Raiding again in ${s}` : ''; };
+    next.close = () => sheet.remove();
+  }
+}

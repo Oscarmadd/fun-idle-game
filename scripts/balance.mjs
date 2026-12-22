@@ -1,54 +1,48 @@
 /**
- * Plays many raids without drawing them and prints how they went.
- * Usage: node scripts/balance.mjs [careful|balanced|greedy|gear] [raids]
+ * Plays many raids without drawing them and prints how they went for a few kits.
+ * Usage: node scripts/balance.mjs [stance] [raids] [kit]
  */
-import { STYLES } from '../src/config.js';
+import { PACKS, STANCES } from '../src/config.js';
+import { makeGrid } from '../src/grid.js';
+import { makeItem } from '../src/items.js';
 import { Raid } from '../src/raid.js';
-import { bank, equip, newStash } from '../src/stash.js';
 
-const [only, count] = process.argv.slice(2);
-const raids = Number(count ?? 100);
-const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
-const mean = (list) => list.reduce((s, n) => s + n, 0) / list.length;
-const pct = (n) => `${Math.round(n * 100)}%`;
+const [only = 'standard', count = 60, onlyKit] = process.argv.slice(2);
+const KITS = {
+  empty: () => ({}),
+  starter: () => ({ gun: makeItem('kr5'), armor: makeItem('vest2') }),
+  solid: () => ({ gun: makeItem('kr5', { sight: 'dot', muzzle: 'brake' }), armor: makeItem('plate3'), helmet: makeItem('cap2') }),
+  sniper: () => ({ gun: makeItem('longbow', { sight: 'scope8' }), armor: makeItem('plate3'), helmet: makeItem('cap2') }),
+  best: () => ({ gun: makeItem('vk308', { sight: 'scope4', muzzle: 'brake', magazine: 'bigmag' }), armor: makeItem('heavy4'), helmet: makeItem('helm3') }),
+};
+const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
+const mean = (list) => list.reduce((s, n) => s + n, 0) / (list.length || 1);
+if (!STANCES[only]) throw new Error(`Unknown stance ${only}. Try ${Object.keys(STANCES).join(', ')}`);
 
-function play(options) {
-  const raid = new Raid(options);
-  while (!raid.result && raid.time < 600) raid.step(1 / 30);
-  if (!raid.result) console.log(`stuck: seed ${options.seed} ${raid.op.state} at ${Math.round(raid.op.x)},${Math.round(raid.op.y)}`);
-  return raid;
-}
-
-for (const style of Object.keys(STYLES)) {
-  if (only && only !== style) continue;
-  const stash = newStash();
+for (const [name, kit] of Object.entries(KITS)) {
+  if (onlyKit && onlyKit !== name) continue;
+  const luck = { misses: 0, found: 1 };
   const done = [];
-  for (let i = 0; i < raids; i++) {
-    const { gun, armor } = equip(stash);
-    const { result } = play({ seed: 1000 + i, gun, armor, style, luck: stash.luck, heat: stash.streak });
-    if (!result) continue;
-    bank(stash, result);
-    done.push(result);
+  const began = performance.now();
+  for (let seed = 1; seed <= Number(count); seed++) {
+    const raid = new Raid({ seed, stance: only, luck, kit: { ...kit(), pack: makeItem('field'), packGrid: makeGrid(PACKS.field) } });
+    while (!raid.result && raid.time < 1300) raid.step(1 / 30);
+    if (!raid.result) {
+      console.log(`stuck: ${name} seed ${seed} ${raid.status} at ${Math.round(raid.op.x / 16)},${Math.round(raid.op.y / 16)}`);
+      continue;
+    }
+    done.push(raid.result);
   }
-  const hours = done.reduce((s, r) => s + r.time, 0) / 3600;
+  const alive = done.filter((r) => r.survived);
+  const killers = {};
+  for (const r of done) if (r.killer) killers[r.killer.name] = (killers[r.killer.name] ?? 0) + 1;
   console.log(
-    style.padEnd(9), 'survived', pct(done.filter((r) => r.survived).length / done.length),
-    '| typical raid', `${Math.round(middle(done.map((r) => r.time)))}s`,
-    '| longest', `${Math.round(Math.max(...done.map((r) => r.time)))}s`,
-    '| crates', mean(done.map((r) => r.crates)).toFixed(1),
-    '| kills', mean(done.map((r) => r.kills)).toFixed(1),
-    '| raids at top heat', pct(done.filter((r) => r.heat >= 10).length / done.length),
-    '| money/hour', Math.round((stash.money - 400) / hours),
-    '| legendaries/hour', (stash.luck.found / hours).toFixed(2),
+    name.padEnd(8), `survived ${Math.round((alive.length / done.length) * 100)}%`,
+    '| typical', `${Math.round(middle(alive.map((r) => r.time)))}s`, '| longest', `${Math.round(Math.max(...done.map((r) => r.time)))}s`,
+    '| kills', mean(done.map((r) => r.stats.killList.length)).toFixed(1),
+    '| containers', mean(done.map((r) => r.stats.containers)).toFixed(1),
+    '| haul', Math.round(middle(alive.map((r) => r.lootValue))),
+    '| accuracy', `${Math.round(mean(done.map((r) => r.stats.hits / (r.stats.shots || 1))) * 100)}%`,
+    '| died to', JSON.stringify(killers), `| ${Math.round((performance.now() - began) / count)}ms each`,
   );
-}
-if (!only || only === 'gear') {
-  for (const gun of ['pistol', 'shotgun', 'smg', 'rifle']) {
-    const row = ['none', 'light', 'heavy'].map((armor) => {
-      let ok = 0;
-      for (let i = 0; i < raids; i++) ok += play({ seed: 5000 + i, gun, armor }).result?.survived ? 1 : 0;
-      return `${armor} ${pct(ok / raids)}`;
-    });
-    console.log(gun.padEnd(8), row.join(' | '));
-  }
 }

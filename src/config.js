@@ -1,82 +1,113 @@
-/** Every number worth tuning lives here. Distances are in pixels, times in seconds. */
+/** Every number worth tuning lives here. 16 units is one tile, about a metre. Times are in seconds. */
 
 export const TILE = 16;
 
+/**
+ * `pen` is compared with armor class. `range` is where the gun is comfortable.
+ * `aim` is seconds to line up a careful shot. `burst` is shots per peek at mid range.
+ */
 export const GUNS = {
-  pistol: { name: 'Rusty pistol', damage: 13, rate: 3.4, mag: 9, reload: 1.3, spread: 0.07, pellets: 1, range: 125, tier: 0, value: 0 },
-  shotgun: { name: 'Pump shotgun', damage: 9, rate: 1.3, mag: 6, reload: 1.9, spread: 0.2, pellets: 6, range: 80, tier: 1, value: 260 },
-  smg: { name: 'Street SMG', damage: 9, rate: 9, mag: 26, reload: 1.6, spread: 0.11, pellets: 1, range: 110, tier: 2, value: 380 },
-  rifle: { name: 'Patrol rifle', damage: 17, rate: 6, mag: 30, reload: 1.9, spread: 0.05, pellets: 1, range: 145, tier: 3, value: 900 },
+  pm9: { damage: 30, pen: 1, rate: 4, mag: 10, reload: 1.8, spread: 0.055, pellets: 1, range: 130, aim: 0.45, recoil: 0.02, burst: 2, noise: 260 },
+  breaker: { damage: 17, pen: 1, rate: 1.1, mag: 6, reload: 3, spread: 0.085, pellets: 8, range: 90, aim: 0.5, recoil: 0.05, burst: 1, noise: 380 },
+  kestrel: { damage: 27, pen: 1, rate: 12, mag: 30, reload: 2.1, spread: 0.045, pellets: 1, range: 150, aim: 0.45, recoil: 0.008, burst: 5, noise: 300 },
+  kr5: { damage: 40, pen: 3, rate: 10, mag: 30, reload: 2.4, spread: 0.03, pellets: 1, range: 230, aim: 0.65, recoil: 0.011, burst: 3, noise: 420 },
+  vk308: { damage: 60, pen: 4, rate: 6, mag: 20, reload: 2.7, spread: 0.023, pellets: 1, range: 300, aim: 0.85, recoil: 0.02, burst: 2, noise: 480 },
+  longbow: { damage: 125, pen: 5, rate: 0.65, mag: 5, reload: 3.4, spread: 0.004, pellets: 1, range: 560, aim: 1.35, recoil: 0.03, burst: 1, noise: 560 },
 };
+
+/** `view` is how far the operator can make someone out, and how far the camera can pull back. */
+export const MODS = {
+  iron: { view: 215 },
+  dot: { slot: 'sight', view: 235, aim: 0.78 },
+  scope4: { slot: 'sight', view: 350, aim: 1.1, spread: 0.85 },
+  scope8: { slot: 'sight', view: 580, aim: 1.2, spread: 0.7 },
+  brake: { slot: 'muzzle', recoil: 0.6 },
+  suppressor: { slot: 'muzzle', recoil: 0.85, noise: 0.3 },
+  bigmag: { slot: 'magazine', mag: 1.5, reload: 1.15 },
+  fastmag: { slot: 'magazine', reload: 0.7 },
+};
+export const MOD_SLOTS = ['sight', 'muzzle', 'magazine'];
 
 export const ARMORS = {
-  none: { name: 'No armor', points: 0, tier: 0, value: 0 },
-  light: { name: 'Light vest', points: 45, tier: 1, value: 220 },
-  heavy: { name: 'Plate carrier', points: 90, tier: 2, value: 640 },
+  vest2: { class: 2, points: 40, slow: 1 },
+  plate3: { class: 3, points: 60, slow: 0.96 },
+  heavy4: { class: 4, points: 80, slow: 0.9 },
+};
+export const HELMETS = {
+  cap2: { class: 2, points: 18 },
+  helm3: { class: 3, points: 30 },
+};
+export const PACKS = {
+  sling: { w: 4, h: 3 },
+  field: { w: 5, h: 5 },
+  hauler: { w: 6, h: 7 },
+};
+export const POCKETS = { w: 4, h: 1 };
+export const POUCH = { w: 2, h: 2 };
+
+/** Losing the head or chest is fatal. Bad legs slow you down, bad arms spoil your aim. */
+export const BODY = {
+  head: { name: 'Head', hp: 35, weight: 9 },
+  chest: { name: 'Chest', hp: 85, weight: 36 },
+  stomach: { name: 'Stomach', hp: 70, weight: 17 },
+  arms: { name: 'Arms', hp: 110, weight: 19 },
+  legs: { name: 'Legs', hp: 120, weight: 19 },
 };
 
-export const OPERATOR = {
-  hp: 100,
-  speed: 46,
-  sight: 165,
+/** Share of a round's damage the operator takes, so one bad second doesn't end a five minute raid. */
+export const TOUGHNESS = 0.42;
+
+export const MEDICAL = {
   medkits: 2,
-  medkitHeal: 50,
-  medkitTime: 2,
-  healBelow: 42,
-  packSlots: 12,
-  pouchSlots: 4,
-  /** Share of a hit that armor soaks up while it has points left. */
-  armorShare: 0.55,
+  bandages: 3,
+  healAmount: 60,
+  healTime: 3.6,
+  bandageTime: 2.2,
+  bleedDamage: 1.1,
+  bleedChance: 0.32,
 };
 
+export const SPEED = { walk: 40, sneak: 23, run: 62 };
+
+/** `shake` multiplies the gun's spread, so higher is a worse shot. */
 export const ENEMIES = {
-  grunt: { name: 'Looter', hp: 44, speed: 34, damage: 8, rate: 2.6, burst: 3, pause: 1.1, spread: 0.13, range: 135, sight: 140, radius: 5 },
-  rusher: { name: 'Bruiser', hp: 36, speed: 68, damage: 15, rate: 1.3, melee: true, range: 13, sight: 135, radius: 5 },
-  drone: { name: 'Security drone', hp: 24, speed: 46, damage: 6, rate: 4, burst: 2, pause: 1.3, spread: 0.1, range: 110, sight: 150, radius: 5, flies: true },
-  boss: { name: 'The Bouncer', hp: 260, speed: 27, damage: 8, rate: 8, burst: 9, pause: 1.7, spread: 0.16, range: 150, sight: 160, radius: 8 },
+  scav: { name: 'Scavenger', hp: 80, armor: 0, react: 1.3, shake: 8, guns: ['pm9', 'pm9', 'breaker', 'kestrel'], view: 190 },
+  deserter: { name: 'Deserter', hp: 100, armor: 2, react: 1.1, shake: 6.5, guns: ['kestrel', 'kr5', 'breaker'], view: 210 },
+  guard: { name: 'Checkpoint guard', hp: 105, armor: 3, react: 0.95, shake: 5.4, guns: ['kr5', 'kr5', 'vk308'], view: 230 },
+  rival: { name: 'Rival operator', hp: 110, armor: 3, react: 0.8, shake: 5, guns: ['kr5', 'kestrel', 'vk308', 'longbow'], view: 250 },
+  boss: { name: 'The Warden', hp: 230, armor: 4, react: 0.7, shake: 4.2, guns: ['vk308'], view: 240 },
 };
 
-/** How many rooms the operator clears before heading for an exit. */
-export const STYLES = {
-  careful: { name: 'Careful', rooms: 4, healBelow: 55 },
-  balanced: { name: 'Balanced', rooms: 6, healBelow: 42 },
-  greedy: { name: 'Greedy', rooms: 9, healBelow: 32 },
+/** How the operator carries themselves. `stops` is places visited when no plan is set. */
+export const STANCES = {
+  careful: { name: 'Careful', note: 'Slow, scans often, leaves early', stops: 2, pace: 0.9, scan: 1.5, aim: 1, healBelow: 0.75, eyes: 1.35, nerve: -1 },
+  standard: { name: 'Standard', note: 'Balanced', stops: 3, pace: 1, scan: 1, aim: 1, healBelow: 0.6, eyes: 1.1, nerve: 0 },
+  bold: { name: 'Bold', note: 'Fast, pushes fights, stays longer', stops: 4, pace: 1.15, scan: 0.55, aim: 0.85, healBelow: 0.45, eyes: 0.9, nerve: 1 },
 };
 
 export const COMMANDS = {
-  grenade: { cooldown: 18, damage: 70, radius: 44 },
-  medkit: { cooldown: 8 },
-  push: { cooldown: 5 },
+  grenade: { cooldown: 25, damage: 130, radius: 56, count: 2 },
+  heal: { cooldown: 3 },
+  hold: { cooldown: 1 },
   extract: { cooldown: 2 },
 };
 
-/** Each raid survived in a row makes the next one tougher and its crates richer. */
-export const HEAT = { max: 10, hp: 0.07, damage: 0.12, depth: 0.4 };
-
-export const EXTRACT_TIME = 5;
-export const CRATE_TIME = 2;
-export const CORPSE_TIME = 0.8;
+export const EXTRACT_TIME = 7;
+export const BODY_SEARCH_TIME = 2.4;
 
 export const LEGENDARY = {
   chance: 0.005,
-  /** Misses before the chance starts to climb, and the crate that is a sure thing. */
+  /** Misses before the chance starts to climb, and the container that is a sure thing. */
   softPity: 120,
   hardPity: 200,
-  /** A new player's first legendary always arrives by this crate. */
-  firstBy: 20,
+  /** A new player's first legendary always arrives by this container. */
+  firstBy: 25,
 };
 
 export const RARITIES = {
-  common: { name: 'Common', color: '#aebfc0' },
-  uncommon: { name: 'Uncommon', color: '#7ee05a' },
-  rare: { name: 'Rare', color: '#45b6ff' },
-  epic: { name: 'Epic', color: '#e05cff' },
-  legendary: { name: 'Legendary', color: '#ffc933' },
-};
-
-export const ECONOMY = {
-  startMoney: 400,
-  /** Bought before a raid if the operator has nothing better. */
-  rebuyGun: { id: 'smg', price: 300 },
-  rebuyArmor: { id: 'light', price: 180 },
+  common: { name: 'Common', color: '#a9a595' },
+  uncommon: { name: 'Uncommon', color: '#8fa56b' },
+  rare: { name: 'Rare', color: '#6f9bb3' },
+  epic: { name: 'Epic', color: '#a583b0' },
+  legendary: { name: 'Legendary', color: '#d9a441' },
 };
