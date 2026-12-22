@@ -49,14 +49,14 @@ export const ROOMS = {
     [90000, 120, { toolkit: 2, motor: 1, parts: 3, fuse: 1 }, 'New recipes, and guns reload 12% faster', { reload: 0.88 }, { lights: 2, armory: 1 }, 15],
   ]),
   medbay: station('Medbay', 'work', 'Treats wounds and packs your medical supplies.', [
-    [4000, 0, { pills: 2, saline: 1, planks: 1 }, 'Craft medical supplies, and carry 1 more medkit', { medkits: 1 }],
-    [22000, 25, { saline: 3, lamp: 1, surgery: 1 }, 'New recipes, and heal 15% faster', { medkits: 1, healSpeed: 0.85 }, { water: 1 }, 6],
-    [80000, 120, { surgery: 2, reagent: 2, fan: 1, battery: 1 }, 'New recipes, 3 more medkits and heal 30% faster', { medkits: 3, healSpeed: 0.7 }, { water: 2, generator: 2 }, 14],
+    [4000, 0, { pills: 2, saline: 1, planks: 1 }, 'Craft bandages, medkits and medical supplies, and heal 5% faster', { healSpeed: 0.95 }],
+    [22000, 25, { saline: 3, lamp: 1, surgery: 1 }, 'New recipes, heal 15% faster, and 1 in 10 medkits and bandages isn’t used up', { healSpeed: 0.85, thrift: 0.1 }, { water: 1 }, 6],
+    [80000, 120, { surgery: 2, reagent: 2, fan: 1, battery: 1 }, 'New recipes, heal 30% faster, and 1 in 4 medkits and bandages isn’t used up', { healSpeed: 0.7, thrift: 0.25 }, { water: 2, generator: 2 }, 14],
   ]),
   washroom: station('Washroom', 'work', 'Doubles as a sewing room, a laundry and a place to think.', [
     [3500, 0, { pipe: 1, hose: 1, tape: 1 }, 'Craft bags, filters and patched-up odds and ends', {}],
-    [17000, 25, { pipe: 2, paint: 1, cloth: 2 }, 'New recipes, and carry 1 more bandage', { bandages: 1 }, { water: 1 }, 6],
-    [58000, 90, { pipe: 3, cloth: 4, motor: 1 }, 'New recipes, and carry 3 more bandages', { bandages: 3 }, { water: 2 }, 13],
+    [17000, 25, { pipe: 2, paint: 1, cloth: 2 }, 'New recipes, and bleeding hurts you 20% less', { bleed: 0.8 }, { water: 1 }, 6],
+    [58000, 90, { pipe: 3, cloth: 4, motor: 1 }, 'New recipes, and bleeding hurts you 50% less', { bleed: 0.5 }, { water: 2 }, 13],
   ]),
   kitchen: station('Kitchen', 'work', 'Hot food, strong coffee and very few questions about the meat.', [
     [4000, 0, { pipe: 1, stew: 2, planks: 1 }, 'Craft food, and earn 4% more experience', { xpGain: 1.04 }],
@@ -116,9 +116,9 @@ export const ROOMS = {
     [100000, 150, { circuit: 3, psu: 1, fuse: 3 }, 'Spot enemies 30% sooner while powered', { spotting: 1.3 }, { generator: 2, intel: 1 }, 18],
   ], { power: true }),
   armory: station('Weapon rack', 'edge', 'Everything loaded, oiled and pointing the same way.', [
-    [10000, 5, { planks: 2, bolts: 4, parts: 1 }, 'Carry 1 more grenade', { grenades: 1 }, {}, 4],
-    [38000, 45, { pipe: 2, parts: 2, powder: 2 }, 'Carry 2 more grenades', { grenades: 2 }, { workbench: 1, security: 1 }, 11],
-    [110000, 150, { pipe: 3, parts: 4, powder: 4, cement: 2 }, 'Carry 4 more grenades', { grenades: 4 }, { security: 2 }, 19],
+    [10000, 5, { planks: 2, bolts: 4, parts: 1 }, 'Your grenades hit 10% harder and wider', { blast: 1.1 }, {}, 4],
+    [38000, 45, { pipe: 2, parts: 2, powder: 2 }, 'Your grenades hit 20% harder and wider', { blast: 1.2 }, { workbench: 1, security: 1 }, 11],
+    [110000, 150, { pipe: 3, parts: 4, powder: 4, cement: 2 }, 'Your grenades hit 35% harder and wider', { blast: 1.35 }, { security: 2 }, 19],
   ]),
   gear: station('Gear rack', 'edge', 'Armor stands, spare plates and a lot of thread.', [
     [7000, 0, { planks: 2, cloth: 2, tape: 1 }, 'Armor repairs cost 25% less', { repair: 0.75 }],
@@ -145,8 +145,8 @@ export const ROOMS = {
 };
 
 /** How effects from different stations combine. Anything not listed is multiplied. */
-const STACKS = { rows: 'add', medkits: 'add', bandages: 'add', grenades: 'add', recover: 'add', pouch: 'add', tank: 'add', cards: 'add' };
-const BASE = { rows: 0, medkits: 0, bandages: 0, grenades: 0, recover: 0, pouch: 0, tank: 0, cards: 0, healSpeed: 1, healAmount: 1, repair: 1, spread: 1, reload: 1, spotting: 1, pace: 1, searchSpeed: 1, damage: 1, craftSpeed: 1, skillGain: 1, xpGain: 1, jobPay: 1, fee: 1, burn: 1, scavWait: 1 };
+const STACKS = { rows: 'add', thrift: 'add', recover: 'add', pouch: 'add', tank: 'add', cards: 'add' };
+const BASE = { rows: 0, thrift: 0, bleed: 1, blast: 1, recover: 0, pouch: 0, tank: 0, cards: 0, healSpeed: 1, healAmount: 1, repair: 1, spread: 1, reload: 1, spotting: 1, pace: 1, searchSpeed: 1, damage: 1, craftSpeed: 1, skillGain: 1, xpGain: 1, jobPay: 1, fee: 1, burn: 1, scavWait: 1 };
 
 /** Adds up what every built station gives. Stations that need power only count while it's on. */
 export function effects(levels, powered = true) {

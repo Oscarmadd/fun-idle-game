@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autoPut } from '../src/grid.js';
-import { ARMORS, HELMETS } from '../src/config.js';
+import { ARMORS, HELMETS, SUPPLIES } from '../src/config.js';
 import { CRAFTS } from '../src/crafts.js';
 import { ROOMS, missingFor, nextLevel } from '../src/hideout.js';
 import { ITEMS, makeItem, valueOf } from '../src/items.js';
@@ -481,4 +481,18 @@ test('a new player starts with an empty stash and can still go out', () => {
   p.finishRaid(result(p, false));
   assert.equal(p.kit.gun, null);
   assert.equal(p.raidSetup(2).kit.gun.id, 'pm9', 'after losing it all there is a loaned pistol');
+});
+
+test('healing and grenades are bought, packed, kept between raids and lost on death', () => {
+  const p = fresh();
+  assert.equal(p.buy('medic', 'medkit'), null);
+  p.gearUp();
+  const carried = (id) => [...p.kit.pockets.items, ...p.kit.packGrid.items].filter((i) => i.id === id).reduce((n, i) => n + i.count, 0);
+  for (const [id, n] of Object.entries(SUPPLIES)) assert.equal(carried(id), n, id);
+  assert.ok(inStash(p, 'medkit'), 'one box is enough to take');
+  p.finishRaid(result(p, true));
+  assert.equal(carried('medkit'), 2, 'what is left stays in the bag');
+  p.finishRaid(result(p, false));
+  assert.equal(carried('medkit'), 0);
+  assert.ok(inStash(p, 'medkit'));
 });

@@ -177,13 +177,37 @@ test('attachments go on and come off during a raid, and spare rounds are never l
 });
 
 test('healing uses a medkit and restores the body', () => {
-  const raid = quiet();
+  const raid = quiet({ pockets: filled('medkit') });
   raid.op.body.chest = 40;
-  const before = raid.op.medkits;
   assert.ok(raid.treat());
   while (raid.op.action) raid.step(1 / 30);
-  assert.equal(raid.op.medkits, before - 1);
+  assert.equal(raid.supply('medkit'), 1);
   assert.equal(raid.op.body.chest, BODY.chest.hp);
+});
+
+test('without bandages, medkits or grenades there is nothing to use', () => {
+  const raid = quiet();
+  raid.op.body.chest = 40;
+  raid.op.bleeding = 1;
+  assert.ok(!raid.treat() && !raid.throwGrenade());
+  assert.deepEqual(raid.events.filter((e) => e.type === 'without').map((e) => e.what), ['bandages', 'grenades']);
+  assert.equal(raid.op.action, null);
+  for (const id of ['bandage', 'grenade']) autoPut(raid.kit.packGrid, makeItem(id));
+  assert.ok(raid.throwGrenade());
+  assert.equal(raid.supply('grenade'), 1);
+  assert.ok(raid.treat());
+  run(raid, 3);
+  assert.ok(raid.op.bleeding === 0 && raid.supply('bandage') === 3);
+});
+
+test('dropping a medkit half way through using it heals nothing', () => {
+  const raid = quiet({ pockets: filled('medkit') });
+  raid.op.body.chest = 40;
+  raid.treat();
+  raid.drop(raid.kit.pockets.items[0].uid);
+  run(raid, 5);
+  assert.equal(raid.op.body.chest, 40);
+  assert.equal(raid.op.action, null);
 });
 
 test('things move between bag, pockets, pouch and ground without going missing', () => {

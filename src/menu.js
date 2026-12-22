@@ -1,11 +1,11 @@
-import { BOSSES, ENEMIES, GRENADE, MEDICAL, MODS, MOD_SLOTS, PLAYER, RARITIES, ROUNDS, WEATHER } from './config.js';
-import { GUN_SLOTS, SLOTS, kindOf } from './carry.js';
+import { BOSSES, ENEMIES, MODS, MOD_SLOTS, PLAYER, RARITIES, ROUNDS, SUPPLIES, WEATHER } from './config.js';
+import { GUN_SLOTS, SLOTS, kindOf, roundsOf } from './carry.js';
 import { clock, h, money, plural } from './dom.js';
 import { Dragger } from './drag.js';
 import { HideoutView } from './hideout-view.js';
 import { ROOMS } from './hideout.js';
 import { drawOperator, iconFor } from './icons.js';
-import { ITEMS, valueOf } from './items.js';
+import { ITEMS, isSpent, valueOf } from './items.js';
 import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
 import { MAP_H, MAP_W } from './map.js';
 import { FLEA_LEVEL, goingRate, history } from './market.js';
@@ -178,7 +178,7 @@ export class Menu {
     if (found.where !== 'stash') this.act(() => p.move(item.uid, 'stash'));
     else if (SLOTS.includes(kind)) this.act(() => p.equip(item.uid));
     else if (kind === 'mod') this.act(() => p.attach(item.uid));
-    else this.act(() => p.move(item.uid, kind === 'ammo' ? 'pockets' : 'pack') && p.move(item.uid, kind === 'ammo' ? 'pack' : 'pockets'));
+    else this.act(() => p.move(item.uid, isSpent(item) ? 'pockets' : 'pack') && p.move(item.uid, isSpent(item) ? 'pack' : 'pockets'));
   }
 
   #character() {
@@ -219,7 +219,7 @@ export class Menu {
   #detail() {
     const { profile: p } = this;
     const found = typeof this.selected === 'number' ? p.find(this.selected) : null;
-    if (!found) return h('aside', { class: 'detail none' }, h('p', null, 'Pick an item to see what it is and what it’s for.'), h('p', { class: 'mouse' }, 'With a mouse you can also drag items around, press R to turn them, or double-click to equip. Rounds go in your pockets or backpack.'));
+    if (!found) return h('aside', { class: 'detail none' }, h('p', null, 'Pick an item to see what it is and what it’s for.'), h('p', { class: 'mouse' }, 'With a mouse you can also drag items around, press R to turn them, or double-click to equip. Rounds, healing and grenades go in your pockets or backpack.'));
     const { item, where, slot } = found;
     const { kind } = ITEMS[item.id];
     const offer = p.bestOffer(item);
@@ -282,7 +282,7 @@ export class Menu {
   #paysBest(id) {
     const { buys } = VENDORS[id];
     const top = Math.max(...Object.values(buys));
-    return Object.keys(buys).filter((k) => buys[k] === top).map((k) => ({ gun: 'weapons', mod: 'attachments', armor: 'armor', helmet: 'helmets', pack: 'bags', material: 'materials', medical: 'medical supplies', food: 'food', valuable: 'valuables', trophy: 'trophies', eyes: 'night gear', key: 'keys', ammo: 'ammunition' })[k]).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    return Object.keys(buys).filter((k) => buys[k] === top).map((k) => ({ gun: 'weapons', mod: 'attachments', armor: 'armor', helmet: 'helmets', pack: 'bags', material: 'materials', medical: 'medical supplies', food: 'food', valuable: 'valuables', trophy: 'trophies', eyes: 'night gear', key: 'keys', ammo: 'ammunition', supply: 'raid supplies' })[k]).join(', ').replace(/, ([^,]*)$/, ' and $1');
   }
 
   #tradeText(trade) {
@@ -294,7 +294,7 @@ export class Menu {
   #flea() {
     const { profile: p, flea } = this;
     const now = Date.now();
-    const kinds = [['all', 'Everything'], ['gun', 'Weapons'], ['mod', 'Attachments'], ['gear', 'Gear'], ['material', 'Materials'], ['medical', 'Medical'], ['food', 'Food'], ['ammo', 'Ammo'], ['key', 'Keys'], ['valuable', 'Valuables']];
+    const kinds = [['all', 'Everything'], ['gun', 'Weapons'], ['mod', 'Attachments'], ['gear', 'Gear'], ['material', 'Materials'], ['medical', 'Medical'], ['food', 'Food'], ['ammo', 'Ammo'], ['supply', 'Raid supplies'], ['key', 'Keys'], ['valuable', 'Valuables']];
     const matches = (l) => flea.kind === 'all' || ITEMS[l.item.id].kind === flea.kind || (flea.kind === 'gear' && ['armor', 'helmet', 'eyes', 'pack'].includes(ITEMS[l.item.id].kind)) || (flea.kind === 'valuable' && ITEMS[l.item.id].kind === 'trophy');
     const off = (l) => l.price / goingRate(l.item, now) - 1;
     const list = p.market.listings.filter(matches).sort({ price: (a, b) => a.price - b.price, deal: (a, b) => off(a) - off(b), time: (a, b) => a.until - b.until }[flea.sort]);
@@ -432,18 +432,23 @@ export class Menu {
         p.next.rumors.map((id) => h('p', { class: 'rumor' }, `${BOSSES[id].rumor} ${p.hunting(id) ? 'You have a job to take them down.' : ''}`)),
         h('h2', null, 'Taking in', h('button', { type: 'button', class: 'mini', onclick: () => this.go('character') }, 'Change')),
         h('div', { class: 'taking' }, SLOTS.filter((s) => kit[s] || (s === 'second' ? false : s !== 'eyes' || settings.night)).map((s) => h('div', null, kit[s] ? itemPicture(kit[s]) : h('i', null, '–'), h('span', null, kit[s] ? ITEMS[kit[s].id].name : s === 'gun' ? (kit.second ? 'Nothing in slot 1' : 'A borrowed PM-9') : `No ${SLOT_NAMES[s].toLowerCase()}`)))),
-        h('button', { type: 'button', class: 'mini wide', onclick: () => this.act(() => p.gearUp(), 'Filled empty slots, packed rounds and repaired your armor') }, 'Fill slots, pack rounds and repair for me'),
+        h('button', { type: 'button', class: 'mini wide', onclick: () => this.act(() => p.gearUp(), 'Filled empty slots, packed what you had or could afford, and repaired your armor') }, 'Fill slots, pack supplies and repair for me'),
         h('h2', null, 'Rounds'),
         guns.length ? guns.map((gun) => {
           const loose = p.roundsFor(gun);
           const n = loose + (gun.loaded?.n ?? 0);
           return h('p', { class: `note rounds-line ${n < 40 && ROUNDS[gun.id] !== 'shell' || n < 12 ? 'short' : ''}` }, `${ITEMS[gun.id].name}: `, h('b', null, `${n} rounds`), n === 0 ? '. You have nothing to fire.' : loose === 0 ? '. That is one magazine and no more.' : '.');
-        }) : h('p', { class: 'note' }, 'The borrowed PM-9 comes with one box.'),
+        }) : h('p', { class: 'note' }, 'The borrowed PM-9 comes with one box of rounds, two bandages and a medkit.'),
+        h('h2', null, 'Healing and grenades'),
+        Object.keys(SUPPLIES).map((id) => {
+          const n = roundsOf(p, id);
+          return h('p', { class: `note rounds-line ${n ? '' : 'short'}` }, `${ITEMS[id].name}: `, h('b', null, n ? `${n} ${n === 1 ? 'use' : 'uses'}` : 'none'), n || !p.count(id) ? '.' : '. There are some in your stash.');
+        }),
         h('h2', null, 'Insurance'),
         this.#options('cover', [['none', 'None', 'What you lose stays lost.'], ...Object.entries(COVER).map(([id, o]) => [id, o.name, p.coverLocked(id) ? `${VENDORS[o.vendor].name} sells this. ${this.#opensText(o.vendor)}.` : `${money(p.coverPrice(id))} a raid to ${VENDORS[o.vendor].name}. If you die, each thing you wear has a ${o.chance * 100}% chance to come back after ${o.minutes >= 120 ? `${o.minutes / 60} hours` : 'an hour'}.`, p.coverLocked(id)])]),
         p.claims.length > 0 && h('p', { class: 'note' }, `${plural(p.claims.length, 'insured item')} on the way back to you.`),
         h('h2', null, 'Before you go'), this.#boost('ration', 'eat', 'Eat a hot ration', '25% more experience'), this.#boost('stims', 'stim', 'Take a stimulant', '20% less damage'),
-        h('p', { class: 'note' }, `${plural(GRENADE.count + p.effects.grenades, 'grenade')}, ${plural(MEDICAL.medkits + p.effects.medkits, 'medkit')} and ${plural(MEDICAL.bandages + p.effects.bandages, 'bandage')} are included. `, h('b', null, money(risk)), ` is lost if you die or stay past ${PLAYER.limit / 60} minutes.`),
+        h('p', { class: 'note' }, h('b', null, money(risk)), ` is lost if you die or stay past ${PLAYER.limit / 60} minutes.`),
         h('button', { type: 'button', class: 'btn main deploy-go', onclick: () => this.deploy() }, 'Deploy')),
     ];
   }

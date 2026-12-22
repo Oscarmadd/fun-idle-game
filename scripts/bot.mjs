@@ -42,7 +42,7 @@ export class Bot {
       return;
     }
     if (op.action) return;
-    if ((op.bleeding > 0 || raid.health < 0.7) && raid.treat()) return;
+    if ((op.bleeding > 0 || raid.health < 0.7) && raid.remedy && raid.treat()) return;
     if (op.reload > 0) return;
     if (op.mag < op.stats.mag * 0.6 && raid.reload()) return;
     if (raid.looting) {
@@ -68,7 +68,7 @@ export class Bot {
   choose() {
     const { raid } = this;
     const { op, map } = raid;
-    const leaving = raid.time > this.stay || (raid.health < 0.5 && op.medkits === 0) || (raid.spare() === 0 && op.mag < op.stats.mag / 2);
+    const leaving = raid.time > this.stay || (raid.health < 0.5 && raid.supply('medkit') === 0) || (raid.spare() === 0 && op.mag < op.stats.mag / 2);
     const spots = leaving ? [] : [...raid.bodies, ...map.containers.filter((s) => !map.vaultAt(s.x, s.y))].filter((s) => !this.skip.has(s) && !raid.contents.has(s));
     const spot = spots.sort((a, b) => dist(a, op) - dist(b, op))[0] ?? [...raid.exits].sort((a, b) => dist(a, op) - dist(b, op))[0];
     this.goal = { spot };

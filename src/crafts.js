@@ -44,6 +44,9 @@ export const CRAFTS = [
   ['workbench', 2, 20, { powder: 1, bolts: 2 }, 'pistol_ap', 1],
   ['workbench', 2, 20, { powder: 1, cloth: 1, bolts: 1 }, 'shell_ap', 1],
   ['workbench', 3, 40, { powder: 2, parts: 2 }, 'heavy_ap', 2],
+  ['medbay', 1, 4, { cloth: 1 }, 'bandage', 4],
+  ['medbay', 1, 8, { saline: 1, pills: 1 }, 'medkit', 4],
+  ['workbench', 1, 12, { powder: 1, pipe: 1 }, 'grenade', 3],
 ].map(([station, level, minutes, needs, gives, count], i) => ({ id: `${station}.${i}`, station, level, minutes, needs, gives, count, name: ITEMS[gives].name }));
 
 /** Stations that craft without the generator running. */

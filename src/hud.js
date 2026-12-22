@@ -125,6 +125,7 @@ export class Hud {
       if (e.type === 'place') this.say(`Reached the ${e.place.name}`, undefined, icon('place'));
       if (e.type === 'opened') this.open('pack', true);
       if (e.type === 'dry' && !raid.nextRounds) this.say(raid.kit.gun && raid.kit.second ? 'Out of rounds for this gun. Press 1 or 2 to switch.' : 'Out of rounds. Bodies usually have some.', '#d9694a');
+      if (e.type === 'without') this.say(`You aren’t carrying any ${e.what}.`, '#d9694a');
       if (e.type === 'locked') this.say('It’s locked, and you don’t have the key.', '#c0a65c');
       if (e.type === 'extracting') this.say('Stay here until your ride is ready.', '#8fa56b', icon('extract'));
       if (e.type === 'legendary') this.#legendary(e.item);
@@ -191,7 +192,7 @@ export class Hud {
       set(this.other.lastChild, String(spare.loaded?.n ?? 0));
     }
 
-    const count = { grenades: raid.grenadesLeft, bandages: op.bandages, medkits: op.medkits };
+    const count = { grenades: raid.supply('grenade'), bandages: raid.supply('bandage'), medkits: raid.supply('medkit') };
     for (const [id, n] of Object.entries(count)) {
       set(this.tools[id].el.lastChild, String(n));
       this.tools[id].el.classList.toggle('out', n === 0);

@@ -11,18 +11,18 @@ const FIXER = 0.27;
 export const VENDORS = {
   gunsmith: {
     name: 'Anton Reyk', job: 'Gunsmith', about: 'Guns, sights and everything you screw onto them.', buys: { gun: PAYS, mod: PAYS, ammo: PAYS },
-    stock: [['pm9', 1, 5], ['breaker', 1, 3], ['kestrel', 1, 3], ['dot', 1, 3], ['fastmag', 1, 3], ['parts', 1, 4], ['kr5', 2, 3], ['brake', 2, 3], ['bigmag', 2, 3], ['scope4', 2, 2], ['powder', 2, 4], ['suppressor', 3, 2], ['vk308', 3, 2], ['longbow', 3, 1, { mods: { sight: 'scope8' } }], ['scope8', 3, 1], ['pistol_std', 1, 10], ['shell_std', 1, 10], ['rifle_std', 1, 10], ['heavy_std', 1, 8], ['pistol_hp', 1, 4], ['shell_hp', 1, 4], ['rifle_hp', 1, 4], ['pistol_ap', 1, 3], ['heavy_hp', 2, 4], ['shell_ap', 2, 3], ['rifle_ap', 2, 3], ['heavy_ap', 3, 3]],
+    stock: [['pm9', 1, 5], ['breaker', 1, 3], ['grenade', 1, 6], ['kestrel', 1, 3], ['dot', 1, 3], ['fastmag', 1, 3], ['parts', 1, 4], ['kr5', 2, 3], ['brake', 2, 3], ['bigmag', 2, 3], ['scope4', 2, 2], ['powder', 2, 4], ['suppressor', 3, 2], ['vk308', 3, 2], ['longbow', 3, 1, { mods: { sight: 'scope8' } }], ['scope8', 3, 1], ['pistol_std', 1, 10], ['shell_std', 1, 10], ['rifle_std', 1, 10], ['heavy_std', 1, 8], ['pistol_hp', 1, 4], ['shell_hp', 1, 4], ['rifle_hp', 1, 4], ['pistol_ap', 1, 3], ['heavy_hp', 2, 4], ['shell_ap', 2, 3], ['rifle_ap', 2, 3], ['heavy_ap', 3, 3]],
   },
   medic: {
     name: 'Dr. Ilse Marrow', job: 'Medic', about: 'Medical supplies, bought and sold without questions.', buys: { medical: GOOD },
-    stock: [['pills', 1, 6], ['saline', 1, 4], ['cap2', 1, 2], ['water', 1, 2], ['reagent', 2, 3], ['filter', 2, 2], ['surgery', 3, 2], ['stims', 3, 1], ['key_clinic', 3, 1]],
+    stock: [['bandage', 1, 10], ['medkit', 1, 8], ['pills', 1, 6], ['saline', 1, 4], ['cap2', 1, 2], ['water', 1, 2], ['reagent', 2, 3], ['filter', 2, 2], ['surgery', 3, 2], ['stims', 3, 1], ['key_clinic', 3, 1]],
   },
   quartermaster: {
-    name: 'Bram Okafor', job: 'Quartermaster', about: 'Armor, bags and building materials.', buys: { armor: PAYS, helmet: PAYS, pack: PAYS, material: PAYS },
+    name: 'Bram Okafor', job: 'Quartermaster', about: 'Armor, bags and building materials.', buys: { armor: PAYS, helmet: PAYS, pack: PAYS, material: PAYS, supply: PAYS },
     stock: [['vest2', 1, 4], ['cap2', 1, 4], ['sling', 1, 4], ['bolts', 1, 8], ['planks', 1, 6], ['tape', 1, 6], ['hose', 1, 4], ['pipe', 1, 4], ['fuel', 1, 3], ['field', 2, 3], ['plate3', 2, 3], ['wires', 2, 4], ['lamp', 2, 3], ['cement', 2, 4], ['helm3', 3, 2], ['battery', 3, 2], ['heavy4', 3, 1], ['hauler', 3, 1]],
   },
   fixer: {
-    name: 'Wren', job: 'Fixer', about: 'Buys anything. Sells what others won’t.', buys: { valuable: PAYS, trophy: PAYS, gun: FIXER, mod: FIXER, armor: FIXER, helmet: FIXER, pack: FIXER, material: FIXER, medical: FIXER, food: FIXER, ammo: FIXER, eyes: FIXER, key: PAYS },
+    name: 'Wren', job: 'Fixer', about: 'Buys anything. Sells what others won’t.', buys: { valuable: PAYS, trophy: PAYS, gun: FIXER, mod: FIXER, armor: FIXER, helmet: FIXER, pack: FIXER, material: FIXER, medical: FIXER, food: FIXER, ammo: FIXER, supply: FIXER, eyes: FIXER, key: PAYS },
     stock: [['smokes', 1, 5], ['coffee', 1, 3], ['toolkit', 2, 2], ['circuit', 2, 2], ['usb', 2, 2], ['drive', 3, 1], ['dossier', 3, 1], ['key_farm', 1, 1], ['key_motel', 2, 1], ['key_warehouse', 3, 1]],
   },
   electrician: {

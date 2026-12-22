@@ -1,9 +1,9 @@
-import { AMMO, ARMORS, BOSSES, HELMETS, NIGHT, POUCHES, ROUNDS, WEATHER } from './config.js';
+import { AMMO, ARMORS, BOSSES, HELMETS, NIGHT, POUCHES, ROUNDS, SUPPLIES, WEATHER } from './config.js';
 import { GUN_SLOTS, SLOTS, attach, detach, equip, find, move, roundsOf, takeRounds, wearPack } from './carry.js';
 import { CRAFTS } from './crafts.js';
 import { autoPut, makeGrid, remove, tidy, usedSquares } from './grid.js';
 import { ROOMS, effects as roomEffects, missingFor, nextLevel, wanted } from './hideout.js';
-import { ITEMS, gunStats, makeItem, reserveIds, valueOf } from './items.js';
+import { ITEMS, gunStats, isSpent, makeItem, reserveIds, valueOf } from './items.js';
 import { FEE, FLEA_LEVEL, MAX_OFFERS, makeMarket, moveMarket } from './market.js';
 import { scavKit } from './scav.js';
 import { SKILLS, skillGains, skillLevel } from './skills.js';
@@ -21,8 +21,8 @@ const SPARE_GEAR = 3;
 export const WORN = SLOTS;
 /** Boxes of rounds packed for each weapon when gearing up. */
 const PACKED_BOXES = 2;
-/** What a player with nothing left is given: a worn pistol and one box to go with it. */
-const issue = (id) => Object.assign(makeItem(id), { issued: true });
+/** What a player with nothing left is given: a worn pistol, one box to go with it, two bandages and a medkit. */
+const issue = (id, n) => Object.assign(makeItem(id, undefined, n), { issued: true });
 const POCKETS = { w: 5, h: 1 };
 const emptyKit = (pouch) => ({ ...Object.fromEntries(SLOTS.map((s) => [s, null])), packGrid: makeGrid({ w: 0, h: 0 }), pockets: makeGrid(POCKETS), pouch });
 /** Cover for worn gear: what it costs against its value, how much comes back and how many minutes it takes. */
@@ -88,7 +88,7 @@ export class Profile {
     this.kit.armor = makeItem('vest2');
     this.kit.gun.loaded = { type: 'std', n: 30 };
     wearPack(this.kit, makeItem('field'));
-    for (let i = 0; i < 3; i++) autoPut(this.kit.pockets, makeItem('rifle_std'));
+    for (const id of ['rifle_std', 'rifle_std', 'rifle_std', 'bandage', 'medkit']) autoPut(this.kit.pockets, makeItem(id));
   }
 
   #growStash() {
@@ -353,7 +353,7 @@ export class Profile {
       const { kind } = ITEMS[id];
       if (crowded && WORN.includes(kind)) return best[kind].indexOf(item) >= SPARE_GEAR;
       if (crowded && kind === 'mod') return best.mod.filter((o) => o.id === id).indexOf(item) >= 2;
-      if (kind === 'key' || kind === 'ammo') return crowded && (seen[id] = (seen[id] ?? 0) + 1) > (kind === 'ammo' ? 6 : 2);
+      if (kind === 'key' || isSpent(item)) return crowded && (seen[id] = (seen[id] ?? 0) + 1) > (kind === 'key' ? 2 : 6);
       if (!['valuable', 'material', 'medical', 'food'].includes(kind)) return false;
       keep[id] ??= this.#keep(id);
       seen[id] = (seen[id] ?? 0) + 1;
@@ -475,6 +475,7 @@ export class Profile {
       if (item && this.repairCost(item) > 0 && this.repairCost(item) < this.money * 0.25) this.repair(item.uid);
     }
     for (const slot of GUN_SLOTS) if (this.kit[slot]) this.packRounds(this.kit[slot]);
+    for (const [id, n] of Object.entries(SUPPLIES)) this.#pack(id, () => roundsOf(this, id) >= n, this.money * (id === 'grenade' ? 0.1 : 0.4));
   }
 
   /** Rounds of any kind being carried for a gun, not counting its magazine. */
@@ -487,16 +488,21 @@ export class Profile {
     const caliber = ROUNDS[gun.id];
     const plain = `${caliber}_std`;
     const enough = ITEMS[plain].stack * PACKED_BOXES;
-    for (let tries = 0; tries < 8 && this.roundsFor(gun) < enough; tries++) {
-      let box = this.stash.items.filter((i) => ITEMS[i.id].kind === 'ammo' && i.id.startsWith(`${caliber}_`)).sort((a, b) => (b.id === plain) - (a.id === plain))[0];
+    this.#pack(plain, () => this.roundsFor(gun) >= enough, this.money, (i) => ITEMS[i.id].kind === 'ammo' && i.id.startsWith(`${caliber}_`));
+    this.loadUp(gun);
+  }
+
+  /** Moves boxes of something from the stash to the bag until there are `enough`, buying more for up to `budget` a box. `fits` allows other kinds from the stash. */
+  #pack(id, enough, budget, fits = (i) => i.id === id) {
+    for (let tries = 0; tries < 8 && !enough(); tries++) {
+      let box = this.stash.items.filter(fits).sort((a, b) => (b.id === id) - (a.id === id))[0];
       if (!box) {
-        const seller = Object.keys(VENDORS).find((v) => this.stockOf(v).some((o) => o.item.id === plain && !o.locked && o.left > 0 && o.price <= this.money));
-        if (!seller || this.buy(seller, plain)) break;
-        box = this.stash.items.find((i) => i.id === plain);
+        const seller = Object.keys(VENDORS).find((v) => this.stockOf(v).some((o) => o.item.id === id && !o.locked && o.left > 0 && o.price <= Math.min(budget, this.money)));
+        if (!seller || this.buy(seller, id)) break;
+        box = this.stash.items.find((i) => i.id === id);
       }
       if (!box || (this.move(box.uid, 'pockets') && this.move(box.uid, 'pack'))) break;
     }
-    this.loadUp(gun);
   }
 
   /** Tops up a magazine from what is being carried. */
@@ -522,7 +528,7 @@ export class Profile {
     if (this.base.boost.stim) effects.damage *= 0.8;
     if (!this.kit.gun && !this.kit.second) {
       this.kit.gun = issue('pm9');
-      autoPut(this.kit.pockets, issue('pistol_std')) || autoPut(this.kit.packGrid, issue('pistol_std'));
+      for (const [id, n] of [['pistol_std'], ['bandage', 2], ['medkit', 2]]) autoPut(this.kit.pockets, issue(id, n)) || autoPut(this.kit.packGrid, issue(id, n));
     }
     for (const slot of GUN_SLOTS) if (this.kit[slot]) this.loadUp(this.kit[slot]);
     return { seed, kit: this.kit, plan: settings.plan, luck: this.luck, effects, night: settings.night, ...this.#outside(), keys: this.stash.items.filter((i) => ITEMS[i.id].kind === 'key') };
@@ -566,7 +572,7 @@ export class Profile {
 
   /** A stranger with whatever they had on them. Nothing of the player's is at risk. */
   scavSetup(seed) {
-    return { seed, scav: true, night: this.settings.night, ...this.#outside(), kit: scavKit(seed, this.settings.night), plan: this.settings.plan, luck: this.luck, effects: { medkits: -1, bandages: -1, grenades: -1 } };
+    return { seed, scav: true, night: this.settings.night, ...this.#outside(), kit: scavKit(seed, this.settings.night), plan: this.settings.plan, luck: this.luck };
   }
 
   /** Banks a drifter run. They hand over everything if they make it out. */
@@ -603,8 +609,8 @@ export class Profile {
     const { survived, stats, kit } = result;
     const fx = this.effects;
     const kills = stats.killList.length;
-    const pack = kit.packGrid.items.filter((i) => ITEMS[i.id].kind !== 'ammo');
-    const brought = survived ? [...pack, ...kit.pockets.items.filter((i) => ITEMS[i.id].kind !== 'ammo'), ...kit.pouch.items] : [...kit.pouch.items];
+    const loot = (grid) => grid.items.filter((i) => !isSpent(i));
+    const brought = survived ? [...loot(kit.packGrid), ...loot(kit.pockets), ...kit.pouch.items] : [...kit.pouch.items];
     const report = { ...result, kills, items: brought, xp: 0, levels: 0, skills: {}, tasks: [], recovered: [] };
     report.xp = Math.round((stats.killList.reduce((s, k) => s + ({ scav: 40, deserter: 65, guard: 95, crew: 110, rival: 130 }[k.kind] ?? 500), 0) + stats.searched * 18 + stats.places.length * 60 + stats.vaults * 150 + (survived ? 300 : 0)) * (survived ? 1 : 0.6) * (this.base.boost.fed ? 1.25 : 1) * (result.night ? NIGHT.xp : 1));
     this.base.boost = {};

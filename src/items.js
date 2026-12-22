@@ -52,6 +52,10 @@ export const ITEMS = {
   heavy_std: { name: 'Heavy rifle rounds', kind: 'ammo', size: [1, 1], stack: 40, value: 1200, rarity: 'common', about: 'Plain, dependable and never quite enough.', use: 'Loads the VK-308, Harrow and Longbow.' },
   heavy_hp: { name: 'Heavy rifle hollow-points', kind: 'ammo', size: [1, 1], stack: 40, value: 1700, rarity: 'uncommon', about: 'Opens up on impact. Hates armor.', use: 'Loads the VK-308, Harrow and Longbow. Half as much damage again, but worse against armor.' },
   heavy_ap: { name: 'Heavy rifle AP rounds', kind: 'ammo', size: [1, 1], stack: 40, value: 6800, rarity: 'rare', about: 'Hardened tips, counted twice before they are sold.', use: 'Loads the VK-308, Harrow and Longbow. Goes through armor 2 classes heavier.' },
+  // Used up in raids. A box holds up to `stack` uses, the same way rounds do.
+  bandage: { name: 'Bandages', kind: 'supply', size: [1, 1], stack: 4, value: 200, rarity: 'common', about: 'Four clean rolls in waxed paper.', use: 'Carry them in a raid and press Q to stop bleeding. Each one works once.' },
+  medkit: { name: 'Medkit', kind: 'supply', size: [1, 1], stack: 2, value: 450, rarity: 'common', about: 'Dressings, clamps and a needle, enough for two bad moments.', use: 'Carry it in a raid and press Q to heal. Works twice.' },
+  grenade: { name: 'Grenades', kind: 'supply', size: [1, 1], stack: 2, value: 800, rarity: 'uncommon', about: 'A pair, with the pins taped down for the walk.', use: 'Carry them in a raid and press G to throw one.' },
   // Keys
   key_farm: { name: 'Farm cellar key', kind: 'key', size: [1, 1], value: 14000, rarity: 'rare', about: 'The tag is worn, but you can still read it.', use: 'Opens the farm cellar. Your operator uses it when a raid goes there.' },
   key_motel: { name: 'Motel strongroom key', kind: 'key', size: [1, 1], value: 22000, rarity: 'rare', about: 'The tag is worn, but you can still read it.', use: 'Opens the motel strongroom. Your operator uses it when a raid goes there.' },
@@ -133,7 +137,7 @@ export const useOf = (id) => ITEMS[id].use ?? DEFAULT_USE[ITEMS[id].kind];
 
 export const KIND_NAMES = {
   gun: 'Weapon', mod: 'Attachment', armor: 'Body armor', helmet: 'Helmet', pack: 'Backpack',
-  material: 'Building material', medical: 'Medical supply', food: 'Food and drink', valuable: 'Valuable', trophy: 'Trophy', eyes: 'Night gear', key: 'Key', ammo: 'Ammunition',
+  material: 'Building material', medical: 'Medical supply', food: 'Food and drink', valuable: 'Valuable', trophy: 'Trophy', eyes: 'Night gear', key: 'Key', ammo: 'Ammunition', supply: 'Raid supply',
 };
 
 /** Times a key works before it snaps. */
@@ -144,7 +148,10 @@ let lastId = 0;
 export const reserveIds = (upTo) => {
   lastId = Math.max(lastId, upTo);
 };
-/** `count` is for rounds, which otherwise come as a full box. */
+/** Things a raid uses up. They stay in the bag between raids instead of going to the stash. */
+export const isSpent = ({ id }) => ['ammo', 'supply'].includes(ITEMS[id].kind);
+
+/** `count` is for rounds and supplies, which otherwise come as a full box. */
 export function makeItem(id, mods, count) {
   const item = { id, uid: ++lastId };
   if (ITEMS[id].stack) item.count = count ?? ITEMS[id].stack;
@@ -187,11 +194,11 @@ export function gunStats(item, ammo = item.loaded?.type ?? 'std') {
 // ---- Where things are found --------------------------------------------------
 
 export const CONTAINERS = {
-  crate: { name: 'Supply crate', time: 3, rolls: [2, 4], loot: { rifle_std: 2, shell_std: 1.5, bolts: 9, planks: 7, tape: 8, hose: 7, wires: 6, lamp: 5, battery: 3, smokes: 4, fuel: 2, pipe: 6, cloth: 7, paint: 4, cement: 3, fan: 2 } },
+  crate: { name: 'Supply crate', time: 3, rolls: [2, 4], loot: { rifle_std: 2, shell_std: 1.5, bolts: 9, planks: 7, tape: 8, hose: 7, wires: 6, lamp: 5, battery: 3, smokes: 4, fuel: 2, pipe: 6, cloth: 7, paint: 4, cement: 3, fan: 2, bandage: 3 } },
   toolbox: { name: 'Toolbox', time: 2.6, rolls: [1, 3], loot: { bolts: 9, tape: 7, wires: 7, hose: 5, toolkit: 3, battery: 3, circuit: 2, fuel: 2, pipe: 5, fuse: 4, gauge: 4, motor: 2, fan: 3, parts: 3, filter: 3 } },
-  medbox: { name: 'Medical bag', time: 2.6, rolls: [1, 3], loot: { pills: 9, saline: 7, surgery: 2.4, reagent: 3, cloth: 3, stims: 0.15 } },
+  medbox: { name: 'Medical bag', time: 2.6, rolls: [2, 3], loot: { bandage: 8, medkit: 5, pills: 9, saline: 7, surgery: 2.4, reagent: 3, cloth: 3, stims: 0.15 } },
   drawers: { name: 'Drawers', time: 2.4, rolls: [1, 2], loot: { pistol_std: 2, shell_std: 1.5, key_farm: 0.25, key_sawmill: 0.25, key_motel: 0.2, key_fuel: 0.2, smokes: 8, pills: 5, tape: 4, lighter: 4, lamp: 4, watch: 2, drive: 1, gold: 0.7, usb: 2, coffee: 3, cloth: 3 } },
-  guncase: { name: 'Weapon case', time: 3.6, rolls: [2, 3], loot: { pistol_std: 6, shell_std: 5, rifle_std: 7, heavy_std: 4, pistol_hp: 2, shell_hp: 2, rifle_hp: 3, pistol_ap: 1.5, shell_ap: 1.5, rifle_ap: 2, heavy_ap: 1, parts: 7, powder: 6, dot: 6, brake: 5, fastmag: 6, bigmag: 5, scope4: 3, suppressor: 1.6, scope8: 1.4, breaker: 4, kestrel: 3, kr5: 2, vk308: 0.7, longbow: 0.7, harrow: 1.6, mauler: 0.35, wisp: 0.3 } },
+  guncase: { name: 'Weapon case', time: 3.6, rolls: [2, 3], loot: { grenade: 6, pistol_std: 6, shell_std: 5, rifle_std: 7, heavy_std: 4, pistol_hp: 2, shell_hp: 2, rifle_hp: 3, pistol_ap: 1.5, shell_ap: 1.5, rifle_ap: 2, heavy_ap: 1, parts: 7, powder: 6, dot: 6, brake: 5, fastmag: 6, bigmag: 5, scope4: 3, suppressor: 1.6, scope8: 1.4, breaker: 4, kestrel: 3, kr5: 2, vk308: 0.7, longbow: 0.7, harrow: 1.6, mauler: 0.35, wisp: 0.3 } },
   gearbox: { name: 'Gear locker', time: 3.6, rolls: [1, 1], loot: { vest2: 6, cap2: 6, sling: 4, field: 3, plate3: 2.4, helm3: 1.4, heavy4: 0.7, hauler: 0.8, fort5: 0.15, helm4: 0.3, trek: 0.25, torch: 3, nvg: 0.5, thermal: 0.08 } },
   fridge: { name: 'Fridge', time: 2.2, rolls: [1, 3], loot: { stew: 9, sugar: 7, coffee: 5, water: 4, moonshine: 0.7, ration: 1 } },
   computer: { name: 'Computer', time: 3.4, rolls: [1, 2], loot: { fan: 6, wires: 5, circuit: 5, usb: 5, psu: 3, drive: 2, gpu: 0.9 } },
@@ -252,6 +259,10 @@ export function searchBody(rng, enemy) {
   gun.loaded = { type: 'std', n: rng.int(0, Math.ceil(gunStats(gun).mag * 0.6)) };
   items.push(gun, makeItem(`${rounds}_${type}`, undefined, rng.int(Math.ceil(stack * 0.15), Math.ceil(stack * (strong ? 0.7 : 0.45)))));
   if (rng.chance(0.55)) items.push(makeItem(pickFrom(rng, CONTAINERS.drawers.loot)));
+  if (rng.chance(strong ? 0.45 : 0.35)) {
+    const id = pickFrom(rng, { bandage: 5, medkit: 3, grenade: strong ? 3 : 1 });
+    items.push(makeItem(id, undefined, rng.int(1, ITEMS[id].stack)));
+  }
   if (strong && rng.chance(0.3)) items.push(makeItem(enemy.type.armor >= 4 ? 'heavy4' : enemy.type.armor === 3 ? 'plate3' : 'vest2'));
   if (enemy.kind === 'rival') items.push(makeItem('tag'), makeItem(pickFrom(rng, CONTAINERS.crate.loot)), makeItem(pickFrom(rng, CONTAINERS.guncase.loot)));
   if (BOSSES[enemy.kind]) items.push(...(rng.chance(0.6) ? [makeItem(BOSSES[enemy.kind].drops)] : []), makeItem(rng.pick(KEYS)), makeItem(pickFrom(rng, CONTAINERS.safe.loot)), makeItem(pickFrom(rng, CONTAINERS.safe.loot)), makeItem('helm3'));

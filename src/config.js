@@ -89,9 +89,10 @@ export const BODY = {
 /** Share of a round's damage the operator takes, so one bad second doesn't end a five minute raid. */
 export const TOUGHNESS = 0.19;
 
+/** What the operator tries to have with them, as uses. A drifter gets whatever is left in a scavenger's coat. */
+export const SUPPLIES = { bandage: 4, medkit: 2, grenade: 2 };
+
 export const MEDICAL = {
-  medkits: 2,
-  bandages: 3,
   healAmount: 60,
   healTime: 3.6,
   bandageTime: 2.2,
@@ -144,7 +145,7 @@ export const PLAYER = {
 /** Guns that keep firing while the trigger is held. */
 export const AUTO = ['kestrel', 'kr5', 'mauler', 'wisp'];
 
-export const GRENADE = { damage: 130, radius: 56, count: 2, fuse: 0.9 };
+export const GRENADE = { damage: 130, radius: 56, fuse: 0.9 };
 
 export const EXTRACT_TIME = 7;
 export const BODY_SEARCH_TIME = 2.4;

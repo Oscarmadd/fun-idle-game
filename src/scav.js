@@ -17,5 +17,6 @@ export function scavKit(seed, night = false) {
   const pockets = makeGrid({ w: 5, h: 1 });
   const rounds = `${ROUNDS[gun.id]}_std`;
   autoPut(pockets, makeItem(rounds, undefined, Math.ceil(ITEMS[rounds].stack * rng.range(0.6, 1))));
+  for (const [id, n] of [['bandage', 2], ['medkit', 1], ['grenade', 1]]) autoPut(pockets, makeItem(id, undefined, n));
   return { gun, armor, helmet: rng.chance(0.25) ? makeItem('cap2') : null, eyes: night ? makeItem('torch') : null, pack, packGrid, pockets, pouch: makeGrid({ w: 0, h: 0 }) };
 }

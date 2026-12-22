@@ -5,7 +5,7 @@
  */
 import { EYES, PACKS, ROUNDS, WEATHER } from '../src/config.js';
 import { autoPut, makeGrid } from '../src/grid.js';
-import { gunStats, makeItem } from '../src/items.js';
+import { ITEMS, gunStats, makeItem } from '../src/items.js';
 import { Raid } from '../src/raid.js';
 import { playOut } from './bot.mjs';
 
@@ -37,6 +37,7 @@ for (const [name, kit] of Object.entries(KITS)) {
       gun.loaded = { type: rounds ?? 'std', n: gunStats(gun).mag };
       for (let k = 0; k < 2; k++) autoPut(pockets, makeItem(`${ROUNDS[gun.id]}_${rounds ?? 'std'}`));
     }
+    for (const id of ['bandage', 'medkit']) autoPut(pockets, makeItem(id));
     const raid = playOut(new Raid({
       seed, luck, night: has('night'), weather: sky ?? WEATHERS[(seed * 37) % WEATHERS.length],
       kit: { ...worn, pockets, eyes: eyes ? makeItem(eyes) : null, pack: makeItem('field'), packGrid: makeGrid(PACKS.field) },
@@ -55,7 +56,7 @@ for (const [name, kit] of Object.entries(KITS)) {
     '| typical', `${Math.round(middle(alive.map((r) => r.time)))}s`, '| longest', `${Math.round(Math.max(...done.map((r) => r.time)))}s`,
     '| kills', mean(done.map((r) => r.stats.killList.length)).toFixed(1),
     '| containers', mean(done.map((r) => r.stats.containers)).toFixed(1),
-    '| rounds left', middle(alive.map((r) => [...r.kit.packGrid.items, ...r.kit.pockets.items].filter((i) => i.count).reduce((n, i) => n + i.count, 0))),
+    '| rounds left', middle(alive.map((r) => [...r.kit.packGrid.items, ...r.kit.pockets.items].filter((i) => ITEMS[i.id].kind === 'ammo').reduce((n, i) => n + i.count, 0))),
     '| haul', Math.round(middle(alive.map((r) => r.lootValue))),
     '| accuracy', `${Math.round(mean(done.map((r) => r.stats.hits / (r.stats.shots || 1))) * 100)}%`,
     '| died to', JSON.stringify(killers), `| ${Math.round((performance.now() - began) / count)}ms each`,

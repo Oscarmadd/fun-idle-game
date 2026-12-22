@@ -104,7 +104,7 @@ export function itemCard(profile, item, actions = [], { price, onclose } = {}) {
     GUNS[item.id] && h('p', { class: 'mods' }, MOD_SLOTS.map((slot) => h('span', null, `${slot}: `, h('b', null, item.mods?.[slot] ? ITEMS[item.mods[slot]].name : 'empty')))),
     armor && h('p', { class: 'mods' }, h('span', null, 'protection: ', h('b', null, `class ${armor.class}`)), h('span', null, 'condition: ', h('b', null, `${Math.round(item.points)} of ${armor.points}`))),
     item.loaded && h('p', { class: 'mods' }, h('span', null, 'loaded: ', h('b', null, `${item.loaded.n} ${AMMO[item.loaded.type].name.toLowerCase()} rounds`))),
-    item.count > 0 && h('p', { class: 'mods' }, h('span', null, 'in the box: ', h('b', null, `${item.count} of ${info.stack} rounds`))),
+    item.count > 0 && h('p', { class: 'mods' }, h('span', null, 'in the box: ', h('b', null, `${item.count} of ${info.stack}${info.kind === 'ammo' ? ' rounds' : ''}`))),
     PACKS[item.id] && h('p', { class: 'mods' }, h('span', null, 'holds: ', h('b', null, `${PACKS[item.id].w * PACKS[item.id].h} squares`))),
     item.uses && h('p', { class: 'mods' }, h('span', null, 'works: ', h('b', null, `${item.uses} more ${item.uses === 1 ? 'time' : 'times'}`))),
     mod?.slot && h('p', { class: 'mods' }, h('span', null, 'fits: ', h('b', null, `${mod.slot} slot of any gun`))),

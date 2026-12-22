@@ -39,7 +39,7 @@ export class Raid {
     this.unlocked = new Set();
     this.bosses = bosses ?? Object.keys(BOSSES).filter((id) => this.rng.chance(BOSSES[id].chance));
     this.luck = luck;
-    this.effects = { medkits: 0, bandages: 0, grenades: 0, reload: 1, healAmount: 1, healSpeed: 1, spread: 1, spotting: 1, pace: 1, searchSpeed: 1, damage: 1, ...effects };
+    this.effects = { thrift: 0, bleed: 1, blast: 1, reload: 1, healAmount: 1, healSpeed: 1, spread: 1, spotting: 1, pace: 1, searchSpeed: 1, damage: 1, ...effects };
     this.time = 0;
     this.events = [];
     this.bullets = [];
@@ -53,7 +53,6 @@ export class Raid {
     this.contents = new Map();
     this.looting = null;
     this.near = null;
-    this.grenadesLeft = GRENADE.count + this.effects.grenades;
     this.kit = { gun: null, second: null, armor: null, helmet: null, eyes: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pockets: makeGrid({ w: 4, h: 1 }), pouch: makeGrid({ w: 2, h: 2 }), ...kit };
     this.stats = { killList: [], containers: 0, vaults: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, damage: 0 };
     this.result = null;
@@ -63,7 +62,7 @@ export class Raid {
     this.op = this.#makeFighter({ ...spawn, view: 215 }, this.kit.gun ?? makeItem('pm9'));
     Object.assign(this.op, {
       body: Object.fromEntries(Object.entries(BODY).map(([id, part]) => [id, part.hp])),
-      bleeding: 0, medkits: MEDICAL.medkits + this.effects.medkits, bandages: MEDICAL.bandages + this.effects.bandages, action: null, actionFor: 0, actionTotal: 1,
+      bleeding: 0, action: null, actionFor: 0, actionTotal: 1,
       search: 0, searchTotal: 1, searching: null, extract: 0, sinceHurt: 99, slot: this.kit.gun || !this.kit.second ? 'gun' : 'second', swapFor: 0, bare: false, stamina: 1, winded: false, sprint: false, ads: false, pace: 0, heading: 0, step: 0,
     });
     this.op.angle = spawn.side === 'west' ? 0 : Math.PI;
@@ -86,7 +85,7 @@ export class Raid {
     op.swapFor = Math.max(0, op.swapFor - dt);
     if (op.bleeding > 0) {
       op.bleeding -= dt * 0.012;
-      this.#wound('chest', MEDICAL.bleedDamage * Math.ceil(op.bleeding) * dt, true);
+      this.#wound('chest', MEDICAL.bleedDamage * this.effects.bleed * Math.ceil(op.bleeding) * dt, true);
     }
     if (op.action && (op.actionFor -= dt) <= 0) this.#finishTreatment();
     if (op.reload > 0 && (op.reload -= dt) <= 0) this.#finishReload();
@@ -374,13 +373,23 @@ export class Raid {
     return true;
   }
 
-  canTreat() {
-    const { op } = this;
-    return !this.result && !op.action && ((op.bleeding > 0 && op.bandages > 0) || (op.medkits > 0 && this.health < 0.97));
+  /** Uses of a supply being carried. */
+  supply(id) {
+    return roundsOf(this, id);
+  }
+
+  /** What pressing the heal key would use: a bandage for bleeding, or else a medkit. */
+  get remedy() {
+    if (this.op.bleeding > 0 && this.supply('bandage')) return 'bandage';
+    return this.health < 0.97 && this.supply('medkit') ? 'medkit' : null;
   }
 
   treat() {
-    if (!this.canTreat()) return false;
+    if (this.result || this.op.action) return false;
+    if (!this.remedy) {
+      if (this.op.bleeding > 0 || this.health < 0.97) this.#emit('without', { what: this.op.bleeding > 0 ? 'bandages' : 'medkits' });
+      return false;
+    }
     this.op.reload = 0;
     this.op.searching = null;
     this.#treat();
@@ -389,13 +398,17 @@ export class Raid {
 
   throwGrenade() {
     const { op, input } = this;
-    if (this.result || this.grenadesLeft <= 0 || op.action) return false;
+    if (this.result || op.action) return false;
+    if (!this.supply('grenade')) {
+      this.#emit('without', { what: 'grenades' });
+      return false;
+    }
     const reach = Math.min(PLAYER.throw, dist(op, input.aim));
     const a = bearing(op, input.aim);
     // Bounces off the first wall in the way.
     let d = 0;
     while (d < reach && !this.map.blocksSight(Math.floor((op.x + Math.cos(a) * (d + 6)) / TILE), Math.floor((op.y + Math.sin(a) * (d + 6)) / TILE))) d += 4;
-    this.grenadesLeft -= 1;
+    takeRounds(this, 'grenade', 1);
     this.grenades.push({ x0: op.x, y0: op.y, x: op.x, y: op.y, tx: op.x + Math.cos(a) * d, ty: op.y + Math.sin(a) * d, t: 0, fuse: GRENADE.fuse });
     this.#emit('throw', { x: op.x, y: op.y });
     return true;
@@ -693,23 +706,21 @@ export class Raid {
 
   #treat() {
     const { op } = this;
-    if (op.bleeding > 0 && op.bandages > 0) {
-      op.bandages -= 1;
-      op.action = 'bandage';
-      op.actionTotal = MEDICAL.bandageTime * this.effects.healSpeed;
-    } else if (op.medkits > 0 && this.health < 0.97) {
-      op.medkits -= 1;
-      op.action = 'heal';
-      op.actionTotal = MEDICAL.healTime * this.effects.healSpeed;
-    } else {
-      return;
-    }
+    op.action = this.remedy === 'bandage' ? 'bandage' : 'heal';
+    op.actionTotal = (op.action === 'bandage' ? MEDICAL.bandageTime : MEDICAL.healTime) * this.effects.healSpeed;
     op.actionFor = op.actionTotal;
     this.#emit('heal', { x: op.x, y: op.y });
   }
 
   #finishTreatment() {
-    const { op } = this;
+    const { op, effects } = this;
+    const used = op.action === 'bandage' ? 'bandage' : 'medkit';
+    const spared = effects.thrift > 0 && this.rng.chance(effects.thrift);
+    // It only counts once it's done, and whatever was being used may have been dropped since.
+    if (!(spared ? this.supply(used) : takeRounds(this, used, 1))) {
+      op.action = null;
+      return;
+    }
     if (op.action === 'bandage') {
       op.bleeding = 0;
     } else {
@@ -762,11 +773,7 @@ export class Raid {
     if (!stopped && rng.chance(MEDICAL.bleedChance)) op.bleeding = Math.min(3, op.bleeding + 1);
     op.suppressed = Math.min(1, op.suppressed + 0.45);
     op.flash = 0.12;
-    if (op.action) {
-      if (op.action === 'heal') op.medkits += 1;
-      else op.bandages += 1;
-      op.action = null;
-    }
+    op.action = null;
     this.killer = b.owner;
     this.#emit('hurt', { x: op.x, y: op.y, angle: b.angle, part, stopped, amount: damage });
   }
@@ -1187,7 +1194,8 @@ export class Raid {
       g.x = g.x0 + (g.tx - g.x0) * k;
       g.y = g.y0 + (g.ty - g.y0) * k;
       if (g.t < g.fuse) continue;
-      const { radius, damage } = GRENADE;
+      const radius = GRENADE.radius * this.effects.blast;
+      const damage = GRENADE.damage * this.effects.blast;
       this.#emit('boom', { x: g.x, y: g.y, radius });
       this.#noise(g, 520, true);
       for (const e of this.enemies) {
@@ -1196,7 +1204,7 @@ export class Raid {
       }
       const d = dist(this.op, g);
       if (d < radius && this.map.sees(g.x, g.y, this.op.x, this.op.y)) {
-        const hurt = damage * TOUGHNESS * (1 - d / radius);
+        const hurt = GRENADE.damage * TOUGHNESS * (1 - d / radius);
         for (const part of ['chest', 'stomach', 'legs']) this.#wound(part, hurt * 0.6);
         this.killer = null;
         this.op.flash = 0.2;
