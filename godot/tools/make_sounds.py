@@ -1,4 +1,5 @@
-"""Makes every sound in the game from noise and tones. Needs numpy: python3 make_sounds.py"""
+"""Makes the shots, near misses, wind and raid-end chords from noise and tones.
+Needs numpy: python3 make_sounds.py. Every other sound is cut from a recording by cut_sounds.py."""
 import wave
 from pathlib import Path
 
@@ -75,17 +76,6 @@ def clack(low, length, gain=1.0, body=0.6, modes=16):
     return gain * out / np.abs(out).max()
 
 
-def scrape(seconds, low, high, gain=1.0):
-    """Metal or plastic sliding: a rough, uneven rub instead of smooth hiss."""
-    s = noise(seconds, low, high, 0.5)
-    grit = np.abs(noise(seconds, 15, 120)) ** 0.7
-    return gain * s * (0.25 + grit) * np.hanning(len(s))
-
-
-def cloth(seconds, gain=1.0):
-    return gain * noise(seconds, 180, 2600, 0.7) * np.hanning(int(seconds * RATE)) * (0.4 + np.abs(noise(seconds, 4, 30)))
-
-
 def room(s, amount=0.16):
     """A little space around a dry sound, and no harsh top."""
     out = np.concatenate([s, np.zeros(int(0.09 * RATE))])
@@ -150,39 +140,10 @@ for i, pitch in enumerate((1.0, 0.96, 1.05)):
     punch(f"shot{i}", pitch)
 far_shot()
 
-# Handling the carbine
-save("dry", room(clack(480, 0.007)), 0.5)
-save("handle", room(mix(0.4, (0, cloth(0.3)), (0.1, clack(260, 0.009, 0.4)), (0.2, clack(330, 0.006, 0.22)))), 0.55)
-save("mag_out", room(mix(0.42, (0, clack(620, 0.005, 0.45)), (0.035, scrape(0.13, 250, 2400, 0.5)), (0.14, clack(230, 0.012, 0.8)), (0.16, cloth(0.24, 0.45)))), 0.65)
-save("mag_in", room(mix(0.45, (0, clack(300, 0.008, 0.35)), (0.02, scrape(0.09, 220, 2200, 0.5)), (0.1, clack(170, 0.017, 1.0, 1.1)), (0.112, clack(560, 0.006, 0.5)), (0.27, clack(150, 0.013, 0.6, 1.2)))), 0.8)
-save("bolt_pull", room(mix(0.3, (0, clack(420, 0.006, 0.3)), (0.01, scrape(0.14, 350, 3000, 0.6)), (0.14, clack(260, 0.011, 0.8)))), 0.65)
-save("bolt_home", room(mix(0.35, (0, scrape(0.03, 400, 3200, 0.4)), (0.022, clack(190, 0.016, 1.0, 1.0, 22)), (0.034, clack(480, 0.007, 0.45)))), 0.85)
-save("case", room(mix(0.3, *[(at, clack(p, 0.005, g, 0.1)) for at, p, g in ((0, 1500, 1), (0.07, 1650, 0.5), (0.115, 1550, 0.3))]), 0.1), 0.3)
-save("clatter", room(mix(0.6, (0, clack(140, 0.02, 1.0, 1.0, 22)), (0.09, clack(230, 0.014, 0.55)), (0.16, clack(180, 0.012, 0.4)), (0.21, scrape(0.2, 200, 1800, 0.2)))), 0.75)
-
-for i in range(3):
-    t = span(0.22)
-    save(f"step_dirt{i}", noise(0.22, 90, 1300, 0.4) * fade(t, 0.045, 0.012) + noise(0.22, 1200, 5000) * fade(t, 0.06, 0.03) * 0.25, 0.7)
-    save(f"step_hard{i}", noise(0.22, 120, 2600, 0.3) * fade(t, 0.02, 0.002) + tone(t, 140 + i * 12, 70, 0.02) * fade(t, 0.03) * 0.7 + noise(0.22, 2000, 7000) * fade(t, 0.03, 0.02) * 0.16, 0.7)
-
-t = span(0.35)
-save("hit_dirt", noise(0.35, 80, 1800, 0.4) * fade(t, 0.05), 0.7)
-save("hit_concrete", room(noise(0.35, 250, 4200, 0.4) * fade(t, 0.014) + tone(t, 190, 80, 0.012) * fade(t, 0.03) * 0.8 + noise(0.35, 500, 3000) * fade(t, 0.09, 0.02) * 0.14), 0.75)
-save("hit_wood", noise(0.35, 200, 2600) * fade(t, 0.025) + tone(t, 420, 260, 0.02) * fade(t, 0.04), 0.7)
-t = span(0.6)
-save("hit_metal", room(clack(150, 0.03, 1.0, 1.0, 26)[: len(t)]), 0.7)
-save("armor", room(clack(120, 0.02, 1.0, 1.6, 20) + mix(0.21, (0, noise(0.2, 90, 1400, 0.5) * fade(span(0.2), 0.025)))[: int(RATE * 0.21)][: len(clack(120, 0.02))]), 0.85)
 t = span(0.3)
-save("hit_body", noise(0.3, 60, 900, 0.5) * fade(t, 0.05, 0.002) + tone(t, 130, 60, 0.03) * fade(t, 0.05), 0.8)
 save("hurt", noise(0.3, 50, 600, 0.6) * fade(t, 0.07, 0.002) + tone(t, 95, 45, 0.04) * fade(t, 0.09) * 1.2, 0.9)
 t = span(0.22)
 save("whiz", room(noise(0.22, 500, 5000, 0.3) * fade(t, 0.004, 0.0002) + noise(0.22, 400, 2200, 0.4) * np.exp(-(((t - 0.04) / 0.03) ** 2)) * 0.35), 0.7)
-t = span(0.7)
-save("fall", mix(0.7, (0.0, noise(0.3, 50, 700, 0.5) * fade(span(0.3), 0.08, 0.01)), (0.28, noise(0.3, 60, 1500, 0.4) * fade(span(0.3), 0.06, 0.004)), (0.33, click(700, 0.03, 0.3))), 0.8)
-t = span(3.0)
-save("heal", room(mix(3.0, *[(at, cloth(d, g)) for at, d, g in ((0.1, 0.35, 0.7), (0.55, 0.5, 1), (1.1, 0.5, 0.9), (1.65, 0.5, 1), (2.3, 0.28, 1.3), (2.75, 0.2, 0.5))])), 0.4)
-save("search", room(mix(1.2, *[(at, cloth(0.24, g)) for at, g in ((0, 0.6), (0.25, 1), (0.55, 0.7), (0.9, 0.9))], (0.42, clack(280, 0.008, 0.25)))), 0.45)
-save("tick", room(clack(240, 0.006, 1.0, 0.8, 8)), 0.35)
 
 
 def swell(seconds, notes, bend):

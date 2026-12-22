@@ -25,6 +25,7 @@ The controls are on the start screen. Each finished run adds a line to `perf_log
 | `scripts/blocks.gd`, `models.gd`, `looks.gd` | Shapes, guns and paint, all made in code |
 | `scripts/fx.gd`, `sfx.gd` | Sparks, smoke, tracers and sound |
 | `scripts/hud.gd`, `screens.gd`, `meter.gd` | Everything written on screen, and the frame counter |
-| `tools/make_sounds.py` | Makes the files in `sounds/` |
+| `tools/make_sounds.py` | Makes the shots, near misses, wind and raid-end chords |
+| `tools/cut_sounds.py` | Cuts the recordings in `tools/recordings/` into the other files in `sounds/` (sources: `sounds/SOURCES.md`) |
 
 `godot --headless --fixed-fps 60 --path . res://tests/raids.tscn -- 10` has a bot play 10 raids and prints how they went. It gets out alive about three times in four.
