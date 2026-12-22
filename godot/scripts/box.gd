@@ -134,27 +134,9 @@ func _process(dt: float) -> void:
 func shut() -> void:
 	wanted = 0.0
 
-## Where hands go. See Enemy.search_spots.
-func search_spots() -> Dictionary:
-	var s: Vector3 = SHAPES[type].size
-	var t := global_transform
-	var right: Array
-	var left: Array
-	match SHAPES[type].opens:
-		"none":
-			right = [Vector3(0.1, 0.12, 0.05), Vector3(-0.1, 0.12, 0.08), Vector3(0.02, 0.12, 0)]
-			left = [Vector3(-0.2, 0.2, 0.1), Vector3(-0.22, 0.2, 0.12)]
-		"lid":
-			right = [Vector3(s.x * 0.2, s.y * 0.7, 0.03), Vector3(-s.x * 0.12, s.y * 0.65, 0.02), Vector3(s.x * 0.08, s.y * 0.7, 0.04)]
-			left = [Vector3(-s.x * 0.3, s.y + 0.03, s.z / 2), Vector3(-s.x * 0.3, s.y + minf(s.z * 0.85, 0.4), -s.z * 0.45)]
-		"drawer":
-			right = [Vector3(0.14, s.y * 0.72, s.z / 2 + 0.14), Vector3(-0.1, s.y * 0.72, s.z / 2 + 0.16), Vector3(0.06, s.y * 0.72, s.z / 2 + 0.14)]
-			left = [Vector3(-0.06, s.y * 0.72, s.z / 2 + 0.04), Vector3(-0.2, s.y * 0.78, s.z / 2 + 0.34)]
-		_:
-			var high := minf(s.y * 0.62, 1.0)
-			right = [Vector3(0.06, high, 0.0), Vector3(-0.08, high * 0.72, 0.04), Vector3(0.05, high * 0.9, 0.02)]
-			left = [Vector3(s.x * 0.38, high, s.z / 2 + 0.07), Vector3(-s.x * 0.5 - 0.1, high, s.z / 2 + minf(s.x * 0.8, 0.45))]
-	return { look = t * Vector3(0, minf(s.y * 0.62, 0.95), s.z * 0.45), right = right.map(func(p: Vector3) -> Vector3: return t * p), left = left.map(func(p: Vector3) -> Vector3: return t * p) }
+## Where to look while it is being searched.
+func look_spot() -> Vector3:
+	return global_transform * Vector3(0, minf(SHAPES[type].size.y * 0.62, 0.95), SHAPES[type].size.z * 0.45)
 
 func nudge(_much: float) -> void:
 	pass

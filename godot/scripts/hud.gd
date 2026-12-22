@@ -8,7 +8,7 @@ const BAD := Color(0.75, 0.24, 0.17)
 const GOOD := Color(0.56, 0.68, 0.42)
 
 var game: Node
-var _font := ThemeDB.fallback_font
+var _font := Ui.font(true)
 var _wounds: Array[Dictionary] = []
 var _marker := 0.0
 var _marker_kill := false
@@ -127,8 +127,9 @@ func _draw() -> void:
 	var m: Meter = game.meter
 	var fps := m.now
 	var shade := GOOD if fps >= 60.0 else (Color(0.85, 0.7, 0.35) if fps >= 40.0 else BAD)
-	_text(Vector2(area.x - 24, 36), "%d FPS" % roundi(fps), 24, shade, 2)
-	_text(Vector2(area.x - 24, 58), "lowest 1%%: %d" % roundi(m.low), 15, DIM, 2)
+	if not game.bag_open:
+		_text(Vector2(area.x - 24, 36), "%d FPS" % roundi(fps), 24, shade, 2)
+		_text(Vector2(area.x - 24, 58), "lowest 1%%: %d" % roundi(m.low), 15, DIM, 2)
 	if not game.running:
 		return
 	var p: Player = game.player
@@ -141,18 +142,12 @@ func _draw() -> void:
 		return
 	if p.scoped():
 		_glass(area)
-	# Crosshair, which opens up with your real spread
-	var open := 1.0 - smoothstep(0.1, 0.6, p.aim)
-	if open > 0.0 and not p.running and not p.gun.is_empty() and p._free_hands() and not game.bag_open:
-		var gap := area.y * tan(deg_to_rad(p.stats.hip_spread + p.stats.pattern + p.velocity.length() / Tune.PLAYER.walk * p.stats.move_spread + p._bloom)) / (2.0 * tan(deg_to_rad(p.camera.fov * 0.5)))
-		# It follows the barrel, which is where the shot goes.
-		var point := mid + Vector2(-p.wander.x, -p.wander.y) * area.y / (2.0 * tan(deg_to_rad(p.camera.fov * 0.5)))
-		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-			draw_line(point + d * gap, point + d * (gap + 7), Color(INK, 0.6 * open), 2.0)
 	if _marker > 0.0:
 		var c := BAD if _marker_kill else (Color(0.45, 0.66, 0.85) if _marker_stopped else INK)
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			draw_line(mid + d * 7, mid + d * 14, c, 2.0)
+	if game.fellow != null and not game.bag_open:
+		_name_tag(game.fellow, p.camera)
 	for hit in _wounds:
 		var to: Vector3 = hit.from - p.global_position
 		var a := -(atan2(-to.x, -to.z) - p.yaw) - PI / 2
@@ -170,7 +165,7 @@ func _draw() -> void:
 	_bar(low + Vector2(0, 6), 230, 4, p.stamina / Tune.PLAYER.stamina, Color(0.45, 0.55, 0.42))
 	# Bottom right: the gun
 	var right := Vector2(area.x - 30, area.y - 30)
-	if not p.gun.is_empty():
+	if not p.gun.is_empty() and not game.bag_open:
 		_text(right + Vector2(0, -26), "%d / %d" % [p.mag, p.spare], 34, BAD if p.mag <= p.stats.mag * 0.2 else INK, 2)
 		_text(right, "%s, %s rounds" % [Data.name_of(p.gun.id), Data.all.ammo[p.gun.loaded.type].name.to_lower()], 16, DIM, 2)
 		var other: Variant = p.bag.kit["second" if p.slot == "gun" else "gun"]
@@ -210,13 +205,25 @@ func _draw() -> void:
 	if game.leaving > 0.0:
 		_text(mid + Vector2(0, 150), "Leaving in %.1f" % maxf(0.0, Tune.EXTRACT_TIME - game.leaving), 24, GOOD, 1)
 		_bar(mid + Vector2(-110, 162), 220, 6, game.leaving / Tune.EXTRACT_TIME, GOOD)
-	elif game.searching != null:
-		_text(Vector2(mid.x, area.y - 62), "Searching. Move to stop", 17, INK, 1)
-		_bar(Vector2(mid.x - 80, area.y - 50), 160, 5, p.work.get("t", 1.0), INK)
 	elif game.near != null:
 		_text(mid + Vector2(0, 150), "[E]  %s" % Bag.title(game.near), 18, INK, 1)
 		if game.near is Door:
 			_text(mid + Vector2(0, 172), "Locked. Opens with the %s" % Data.name_of(game.near.key()).to_lower(), 14, DIM, 1)
+
+## Says over a scavenger's head whether they still take you for one of their own.
+func _name_tag(who: Enemy, eye: Camera3D) -> void:
+	var over := who.eyes() + Vector3.UP * 0.42
+	if eye.is_position_behind(over):
+		return
+	var at := eye.unproject_position(over) * size / Vector2(get_viewport().get_visible_rect().size)
+	at.y = maxf(at.y, 120.0)
+	var c := Color(0.62, 0.9, 0.42) if who.calm else BAD.lightened(0.3)
+	var text := "SCAV, FRIENDLY" if who.calm else "SCAV, HOSTILE"
+	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	draw_rect(Rect2(at + Vector2(-wide / 2 - 9, -31), Vector2(wide + 18, 23)), Color(0.03, 0.035, 0.03, 0.72))
+	draw_rect(Rect2(at + Vector2(-wide / 2 - 9, -10), Vector2(wide + 18, 2)), c)
+	draw_string(_font, at + Vector2(-wide / 2, -14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-5, -6), at + Vector2(5, -6), at]), c)
 
 func _gear(at: Vector2, table: Dictionary, id: String, left: float) -> void:
 	if id == "":

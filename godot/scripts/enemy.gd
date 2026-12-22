@@ -187,8 +187,11 @@ func _build() -> void:
 	for side in 2:
 		_limbs.append(Models.limb("thigh%d" % look, THIGH, 0.15, trousers, knee if tough else Callable()))
 		_limbs.append(Models.limb("shin%d" % look, SHIN, 0.12, trousers * 0.92, boot))
+	# Every scavenger wears the same green rag on both arms, so they know their own.
+	var band := func(b: Blocks) -> void:
+		b.box(Vector3(0, -0.13, 0), Vector3(0.132, 0.085, 0.132), Color(0.23, 0.4, 0.15))
 	for side in 2:
-		_limbs.append(Models.limb("arm%d" % look, ARM, 0.115, coat))
+		_limbs.append(Models.limb("arm%d" % look, ARM, 0.115, coat, band if plain else Callable()))
 		_limbs.append(Models.limb("fore%d" % look, ARM, 0.095, coat * 0.95, hand))
 	for limb in _limbs:
 		add_child(limb)
@@ -749,14 +752,9 @@ func _bone(limb: Node3D, from: Vector3, to: Vector3, front: Vector3) -> void:
 
 # ---- Being searched -------------------------------------------------------
 
-## Where hands go on the body: into the coat, at the belt and inside the jacket, and the two places that hold the coat open.
-func search_spots() -> Dictionary:
-	var t := _hips.global_transform
-	# Work on whichever side is up.
-	var up := -1.0 if t.basis.z.y <= 0.0 else 1.0
-	var at := func(x: float, y: float, z: float) -> Vector3: return t * Vector3(x, y, z * up)
-	return { look = t * Vector3(0, 0.25, 0), right = [at.call(0.1, 0.36, 0.13), at.call(-0.15, 0.03, 0.09), at.call(-0.05, 0.28, 0.13)],
-		left = [at.call(-0.13, 0.42, 0.15), at.call(-0.17, 0.42, 0.15) + Vector3.UP * 0.07] }
+## Where to look while the body is being searched.
+func look_spot() -> Vector3:
+	return _hips.global_transform * Vector3(0, 0.25, 0)
 
 ## Rocks a little while someone goes through the pockets.
 func nudge(much: float) -> void:

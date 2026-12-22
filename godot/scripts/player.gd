@@ -111,7 +111,6 @@ var _flash: MeshInstance3D
 var _left: Node3D
 var _right: Node3D
 var _roll_of_cloth: Node3D
-var _found: Node3D
 var _bomb: Node3D
 var _lamp := OmniLight3D.new()
 var _torch := SpotLight3D.new()
@@ -192,12 +191,6 @@ func _build_hands() -> void:
 		_arms[3].add_child(turn)
 		_wraps.append(turn)
 	# Something found, on its way to a pocket.
-	_found = Models.part("found", func(b: Blocks) -> void:
-		b.box(Vector3.ZERO, Vector3(0.075, 0.045, 0.055), Color(0.33, 0.35, 0.25))
-		b.box(Vector3(0, 0.004, 0), Vector3(0.078, 0.014, 0.058), Color(0.5, 0.45, 0.3)))
-	_found.position = Vector3(-0.02, -0.075, -0.045)
-	_right.add_child(_found)
-	_found.visible = false
 	_bomb = grenade()
 	_left.add_child(_bomb)
 	_bomb.visible = false
@@ -777,9 +770,6 @@ func _view(dt: float) -> void:
 		var want := to - from
 		stoop.y = (atan2(want.y, Vector2(want.x, want.z).length()) - pitch) * reach * 0.85
 		stoop.x = angle_difference(yaw, atan2(-want.x, -want.z)) * reach * 0.85
-		if not work.is_empty():
-			# The head follows the hands a little.
-			stoop += Vector2(sin(breath * 1.3) * 0.02, sin(breath * 2.1) * 0.012)
 	_wander(dt, going, ease_aim, breath)
 	var drift := wander if scoped() else Vector2.ZERO
 	camera.position = Vector3(bob.x * 0.018 * steady, height + bob.y * 0.022 * steady - _land, 0) + Basis(Vector3.UP, -yaw) * (lag + lean)
@@ -817,8 +807,8 @@ func _view(dt: float) -> void:
 	var away := sin(clampf(_swap / Tune.PLAYER.swap, 0.0, 1.0) * PI)
 	at += Vector3(0.02, -0.42, 0.1) * away
 	turn += Vector3(-0.9, 0.2, 0.3) * away
-	# Slung to the side while both hands work.
-	at += Vector3(0.24, -0.34, 0.12) * reach
+	# Slung out of the way while you look something over.
+	at += Vector3(0.24, -0.75, 0.2) * reach
 	turn += Vector3(-0.95, -0.35, -0.6) * reach
 	var rest: Vector3 = _spec.hold
 	var hand := rest
@@ -914,14 +904,6 @@ func _view(dt: float) -> void:
 		var blend := clampf(minf(_throw / 0.15, (1.0 - _throw) / 0.2), 0.0, 1.0)
 		left = left.interpolate_with(Transform3D(Basis.from_euler(Vector3(0.7, 0.2, 0.3)), swing), blend)
 		_bomb.position = Vector3(0, 0.02, 0)
-	_found.visible = false
-	if reach > 0.0:
-		var hands := _searching(world, breath)
-		left = left.interpolate_with(hands[0], reach)
-		right = right.interpolate_with(hands[1], reach)
-		# Hands stop where the arms run out.
-		left.origin = Vector3(-0.24, -0.26, -0.12) + (left.origin - Vector3(-0.24, -0.26, -0.12)).limit_length(0.6)
-		right.origin = Vector3(0.22, -0.28, -0.08) + (right.origin - Vector3(0.22, -0.28, -0.08)).limit_length(0.56)
 	if busy > 0.0:
 		var tug := _bump(heal_t, 2.45, 0.22)
 		left = left.interpolate_with(Transform3D(Basis.from_euler(Vector3(0.35, -1.25, 0.2)), Vector3(0.1 - 0.02 * tug, -0.1 + sin(heal_t * 7.0) * 0.004, -0.43)), busy)
@@ -958,42 +940,6 @@ func _wander(dt: float, going: float, ease_aim: float, breath: float) -> void:
 	step += Vector2(sin(breath * 3.7), cos(breath * 4.9)) * float(s.walk) * going * 0.2
 	_swing = _swing.lerp(Vector2(_look.x, _look.y).limit_length(60.0) / 60.0 * float(s.turn), minf(1.0, dt * 9.0))
 	wander = wander.lerp((still + step + _swing) * deg_to_rad(much), minf(1.0, dt * 12.0))
-
-## Both hands at work on a body or a box. One holds it open while the other goes in, feels about,
-## comes out with something, tucks it away and goes back for more.
-func _searching(world: Transform3D, breath: float) -> Array[Transform3D]:
-	var w := _last_work
-	# Past 1, the hands go back for one more thing at a time.
-	var t: float = w.t if w.t <= 1.0 else 0.55 + (w.t - 1.0)
-	var from := world.affine_inverse()
-	var r: Array = w.right.map(func(p: Vector3) -> Vector3: return from * p)
-	var l: Array = w.left.map(func(p: Vector3) -> Vector3: return from * p)
-	var pocket := Vector3(-0.1, -0.42, -0.2)
-	var show := Vector3(0.06, -0.17, -0.4)
-	var over := Vector3(0, 0.12, 0.03)
-	var stops := [[0.0, r[0] + over], [0.1, r[0]], [0.27, r[0]], [0.33, r[0] + over], [0.42, pocket], [0.46, pocket], [0.55, r[1] + over], [0.6, r[1]], [0.72, r[1]], [0.77, r[1] + over], [0.84, show], [0.93, show], [1.0, r[2] + over * 0.4]]
-	var at: Vector3 = Enemy.keys(t, stops)
-	var inside := 1.0 if (t > 0.1 and t < 0.27) or (t > 0.6 and t < 0.72) else (0.35 if t >= 1.0 else 0.0)
-	if w.t >= 1.42:
-		# Nothing left to find: rest a hand on the edge.
-		at = r[2] + over * 0.8
-		inside = 0.0
-	_rub = move_toward(_rub, inside, 0.08)
-	# Fingers feeling about.
-	at += Vector3(sin(breath * 11.0) * 0.028, absf(sin(breath * 7.3)) * 0.018, cos(breath * 9.1) * 0.022) * _rub
-	_found.visible = _reach > 0.9 and ((t > 0.27 and t < 0.44) or (t > 0.72 and t < 0.95))
-	var dig := Vector3(-0.55 + sin(breath * 8.0) * 0.12 * _rub, 0.15, 0.25 + sin(breath * 10.0) * 0.16 * _rub)
-	var turn_right: Vector3 = Enemy.keys(t, [[0.0, dig], [0.3, dig], [0.42, Vector3(-0.2, 0.5, 0.7)], [0.55, dig], [0.76, dig], [0.85, Vector3(0.35, 0.25, -0.35)], [0.93, Vector3(0.35, 0.45, -0.5)], [1.0, dig]])
-	var hold: Vector3 = Enemy.keys(t, [[0.0, l[0] + over], [0.08, l[0]], [0.2, l[1]], [0.4, l[1]], [0.52, l[0]], [0.62, l[1]], [1.0, l[1]]])
-	hold.y += sin(breath * 5.0) * 0.004
-	# Moves blend, wherever the last one left off.
-	var soft := 1.0 - exp(-get_process_delta_time() * 14.0) if _reach > 0.5 else 1.0
-	_hand_at = _hand_at.lerp(at, soft)
-	at = _hand_at
-	return [Transform3D(Basis.from_euler(Vector3(-0.5, -0.15, -0.25)), hold), Transform3D(Basis.from_euler(turn_right), at - Basis.from_euler(turn_right) * Vector3(0, -0.075, 0))]
-
-var _rub := 0.0
-var _hand_at := Vector3.ZERO
 
 ## Rises to 1 at `peak` and falls away within `width` either side.
 static func _bump(t: float, peak: float, width: float) -> float:

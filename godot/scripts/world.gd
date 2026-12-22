@@ -65,6 +65,8 @@ var _paved: Array[Rect2] = []
 var _near := {}
 ## Roofs too small for the map.
 var _lids: Array[Rect2] = []
+## Every opening in a wall: { at (the middle of its sill), size (across, up), turn, thick }.
+var openings: Array[Dictionary] = []
 var _plan: ImageTexture
 var _indexed := 0
 ## Solid for finding a way, though they can be moved: locked doors.
@@ -233,9 +235,13 @@ func _wall(a: Vector3, b: Vector3, high: float, color: Color, holes: Array = [],
 		mid.y = (low + top) * 0.5
 		blocks.box(mid, w(to - from, top - low, thick), color, kind, turn)
 	var at := -thick * 0.5
+	# In order along the wall, or one piece would be built across the next hole.
+	holes = holes.duplicate()
+	holes.sort_custom(func(one: Array, two: Array) -> bool: return one[0] < two[0])
 	for hole: Array in holes:
 		var from: float = hole[0] - hole[1] * 0.5
 		var to: float = hole[0] + hole[1] * 0.5
+		openings.append({ at = a + (b - a).normalized() * float(hole[0]) + Vector3.UP * hole[2], size = Vector2(hole[1], hole[3] - hole[2]), turn = turn, thick = thick })
 		put.call(at, from, 0.0, high)
 		put.call(from, to, 0.0, hole[2])
 		put.call(from, to, hole[3], high)

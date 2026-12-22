@@ -77,6 +77,41 @@ func guns() -> void:
 		await _wait(40)
 		await _shot("gun_%s_load" % id)
 
+## The bag with a gun picked out, a scavenger on a scav run before and after a shot, the results and the settings.
+func raid() -> void:
+	_begin(_kit("kr5", { sight = "dot", muzzle = "brake", grip = "vgrip" }))
+	Carry.auto_put(p.bag.kit.pack_grid, Data.make("scope4"))
+	main.profile.examine("scope4")
+	for id: String in ["dot", "brake", "vgrip", "scope4", "plate3", "field"]:
+		main.profile.examine(id)
+	await _wait(30)
+	main.open_bag(null)
+	await _wait(6)
+	await _shot("raid_bag")
+	main.close_bag()
+	main.start(main.profile.scav_setup())
+	p.bot = { ready = true }
+	var e: Enemy = main.enemies.filter(func(x: Enemy) -> bool: return x.kind == "scav")[0]
+	for far: float in [5.0, 30.0]:
+		e.global_position = p.global_position - Basis(Vector3.UP, p.yaw) * Vector3(0, 0, far)
+		e._was = e.global_position
+		e.route = [e.global_position]
+		e._wait = 99.0
+		e.calm = true
+		await _wait(20)
+		await _shot("raid_scav_%d" % int(far))
+	e.calm = false
+	e._react = 99.0
+	await _wait(3)
+	await _shot("raid_scav_hostile")
+	main._end(true)
+	await _wait(4)
+	await _shot("raid_report")
+	main.menu.show_tab("raid")
+	main.screens.open("Settings")
+	await _wait(3)
+	await _shot("raid_settings")
+
 func search() -> void:
 	_begin(_kit("kr5", { sight = "dot" }))
 	for e: Enemy in main.enemies:
@@ -104,13 +139,9 @@ func _try(t: Node3D, title: String) -> void:
 	await _wait(20)
 	main.begin_search(t)
 	for i in 5:
-		var goal := 0.08 + i * 0.2
-		while p.work.get("t", 9.0) < goal:
-			await get_tree().process_frame
+		await _wait(35)
 		await _shot("%s_%d" % [title, i])
-	while not main.bag_open:
-		await get_tree().process_frame
-	await _wait(70)
+	await _wait(200)
 	await _shot(title + "_bag")
 	main.close_bag()
 	await _wait(20)
@@ -148,6 +179,31 @@ func places() -> void:
 				await _wait(24 if part.size() > 1 else 6)
 				await _shot("%s_%d" % [id.replace(":", "_"), i])
 				print("%s %d: %d draw calls, %dk triangles" % [id, i, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+
+## Looks through the doorway nearest each x,z given: doors <map> 112,59.5 86,-5
+func doors() -> void:
+	var asked := OS.get_cmdline_user_args().slice(2)
+	var setup: Dictionary = main.profile.raid_setup()
+	setup.kit = _kit("kr5")
+	setup.map = asked[0]
+	setup.weather = "clear"
+	main.start(setup)
+	p.bot = { ready = true }
+	p.set_physics_process(false)
+	for e: Enemy in main.enemies:
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+	for spot: String in asked.slice(1):
+		var at := Vector3(float(spot.get_slice(",", 0)), 0, float(spot.get_slice(",", 1)))
+		var gaps: Array = main.world.openings.filter(func(o: Dictionary) -> bool: return o.at.y < 0.3)
+		gaps.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_to(at) < b.at.distance_to(at))
+		for side: float in [-1.0, 1.0]:
+			var from: Vector3 = gaps[0].at + gaps[0].turn * Vector3(0.7, 0, side * 3.6)
+			p.global_position = from
+			p._was = from
+			var to: Vector3 = gaps[0].at - from
+			p.yaw = atan2(-to.x, -to.z)
+			await _wait(8)
+			await _shot("door_%s_%d" % [spot, int(side)])
 
 func chart() -> void:
 	main.load_map("docks")

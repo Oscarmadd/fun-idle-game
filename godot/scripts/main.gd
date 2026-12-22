@@ -8,16 +8,14 @@ const KEYS := {
 	first = [KEY_1], other = [KEY_2], rounds = [KEY_T], grenade = [KEY_G], bag = [KEY_TAB, KEY_I], chart = [KEY_M], gear = [KEY_N],
 	pause = [KEY_ESCAPE], fullscreen = [KEY_F11],
 }
-const CONTROLS := "WASD  move      Shift  run      C  crouch      Space  jump
-Left click  fire      Right click  aim      R  reload      T  change rounds
-1, 2 or the wheel  change guns      G  throw a grenade
-E  search a body or container      Tab  open your bag      M  map
-X  bandage, stops bleeding      Q  medkit, heals a lot      N  night gear
-Esc  pause and settings
-
-In the bag, drag things to move them, press R to turn them, and double-click to send them across. Click something you have never seen to examine it.
-
-Your gun sways, and shots go where the barrel points. Stand still, crouch, or fit a grip and a stock to steady it."
+## What each key does, for the settings and pause screens.
+const CONTROLS := [
+	["W A S D", "Move"], ["Shift", "Run"], ["C", "Crouch"], ["Space", "Jump"],
+	["Left click", "Fire"], ["Right click", "Aim"], ["R", "Reload"], ["T", "Change rounds"],
+	["1  2  Wheel", "Change guns"], ["G", "Throw a grenade"], ["E", "Search a body or container"], ["Tab", "Bag and attachments"],
+	["M", "Map"], ["N", "Night gear"], ["X", "Bandage, stops bleeding"], ["Q", "Medkit, heals a lot"],
+	["Esc", "Pause and settings"], ["F11", "Full screen on or off"],
+]
 
 var settings := { quality = 1, scale = 1.0, sensitivity = 1.0, fov = 75.0, volume = 0.8, limit = 0, window = 0 }
 ## Every map there is, in the order the menu lists them.
@@ -70,6 +68,11 @@ var _air := WorldEnvironment.new()
 var _scene := Camera3D.new()
 var _bombs: Array[Dictionary] = []
 var _rustle := 0.0
+## Seconds since the search began.
+var _looked := 0.0
+## The scavenger you are looking at on a scav run, and for how much longer their label stays up.
+var fellow: Enemy = null
+var _fellow_left := 0.0
 
 func _ready() -> void:
 	_keys()
@@ -364,6 +367,7 @@ func start(setup := {}) -> void:
 	dying = 0.0
 	near = null
 	searching = null
+	fellow = null
 	var toward: Vector3 = -start_at.at
 	player.reset(start_at.at, atan2(-toward.x, -toward.z), raid.kit, raid.effects)
 	player.bag.ground = put_down
@@ -374,7 +378,8 @@ func start(setup := {}) -> void:
 	meter.start()
 	resume()
 	if raid.scav:
-		hud.note("You look like one of them. Drifters won't shoot unless you do. Jobs don't count on this run")
+		hud.note("You're a scav. Jobs don't count on this run")
+		hud.note("Green armbands are friendly until you shoot one")
 
 var _warmed := false
 
@@ -448,7 +453,7 @@ func _pause() -> void:
 	running = false
 	player.active = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	screens.open("PAUSED", "", CONTROLS, true)
+	screens.open("Paused", true)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -661,6 +666,7 @@ func _process(dt: float) -> void:
 		return
 	_search(dt)
 	_look_around()
+	_recognize(dt)
 	if exits.any(func(e: Dictionary) -> bool: return Vector2(player.global_position.x - e.at.x, player.global_position.z - e.at.z).length() < World.EXIT_SIZE):
 		if floori(leaving) != floori(leaving + dt) or leaving == 0.0:
 			sfx.near("tick", -12.0, 0.0)
@@ -679,6 +685,30 @@ func _look_around() -> void:
 	if not now.id in tally.places:
 		tally.places.append(now.id)
 		hud.note(now.name)
+
+## On a scav run, picks out the scavenger you are looking at, if you can really see them.
+func _recognize(dt: float) -> void:
+	_fellow_left -= dt
+	if not raid.scav:
+		return
+	if fellow != null and (fellow.state == Enemy.DEAD or _fellow_left <= 0.0):
+		fellow = null
+	var from := player.eye()
+	var ahead := -player.camera.global_basis.z
+	var best := deg_to_rad(5.0) / maxf(1.0, player.zoom * player.aim)
+	for e in enemies:
+		if e.kind != "scav" or e.state == Enemy.DEAD:
+			continue
+		var to := e.eyes() - Vector3.UP * 0.35 - from
+		var far := to.length()
+		if far > Tune.KNOWN * view:
+			continue
+		# Up close they fill more of the view.
+		var off := maxf(0.0, ahead.angle_to(to) - atan2(0.7, far))
+		if off < best and e._clear(from, e.eyes()):
+			best = off
+			fellow = e
+			_fellow_left = 0.5
 
 # ---- Searching ------------------------------------------------------------
 
@@ -705,12 +735,16 @@ func begin_search(t: Node3D) -> void:
 		_unlock(t)
 		return
 	searching = t
-	player.work = t.search_spots()
-	player.work.t = 0.0
+	player.work = { look = t.look_spot() }
+	_looked = 0.0
 	_rustle = 0.0
 	if t is Box:
 		t.wanted = 1.0
 		sfx.near("handle", -8.0, 0.1, 0.8)
+		if t.loot.is_empty():
+			t.loot = Haul.box([] if randf() < Tune.SEARCH.bare else Data.open_container(t.type, profile.luck))
+			tally.containers += 1
+	open_bag(t)
 
 ## Turns the key, if you have it with you. Each key works a few times.
 func _unlock(d: Door) -> void:
@@ -736,39 +770,22 @@ func _search(dt: float) -> void:
 			_find_near()
 		return
 	near = null
+	_looked += dt
 	# Walking off ends it, once you have had a moment to come to a stop.
-	var moved: bool = player.work.t > 0.15 and Vector2(player.velocity.x, player.velocity.z).length() > 1.2
+	var moved: bool = _looked > 0.3 and Vector2(player.velocity.x, player.velocity.z).length() > 1.2
 	if moved or player.global_position.distance_to(searching.global_position) > Tune.SEARCH.reach + 1.0:
 		close_bag()
 		return
-	var fast: float = player.fx.get("searchSpeed", 1.0)
+	# Things turn up one at a time for as long as there is something to find.
+	var busy := bag.turn_up(dt)
+	searching.nudge(0.6 if busy else 0.0)
 	_rustle -= dt
-	if player.work.t < 1.0:
-		var full: float = Tune.SEARCH.body
-		if searching is Box:
-			full = Tune.SEARCH.door if Box.SHAPES[searching.type].opens == "door" else Tune.SEARCH.body * 0.85
-		# Coming back to something you already went through is quick.
-		player.work.t += dt / (full * fast * (0.35 if not searching.loot.is_empty() else 1.0))
-		searching.nudge(1.0)
-		if _rustle <= 0.0:
-			_rustle = randf_range(0.65, 0.95)
-			sfx.near("search", -9.0, 0.12)
-		if player.work.t >= 1.0:
-			_opened(searching)
-	elif bag_open:
-		# Hands keep bringing things out for as long as there is something to find.
-		var part := bag.turn_up(dt)
-		player.work.t = lerpf(1.0, 1.42, part) if part < 1.0 else 1.42
-		searching.nudge(0.6 if part < 1.0 else 0.0)
-
-func _opened(t: Node3D) -> void:
-	if t is Box and t.loot.is_empty():
-		t.loot = Haul.box([] if randf() < Tune.SEARCH.bare else Data.open_container(t.type, profile.luck))
-		tally.containers += 1
-	if not t.has_meta("seen"):
-		t.set_meta("seen", true)
+	if busy and _rustle <= 0.0:
+		_rustle = randf_range(0.65, 0.95)
+		sfx.near("search", -9.0, 0.12)
+	if not busy and not searching.has_meta("seen"):
+		searching.set_meta("seen", true)
 		tally.searched += 1
-	open_bag(t)
 
 func open_bag(t: Node3D) -> void:
 	if t == null and not player._free_hands():

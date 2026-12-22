@@ -7,6 +7,7 @@ signal changed
 signal said(text: String)
 
 const CELL := 44.0
+const PARTS := { sight = "Sight", muzzle = "Muzzle", magazine = "Magazine", grip = "Foregrip", stock = "Stock" }
 
 ## Whose gear it is: the Profile between raids, or the Haul during one.
 var whose: Object
@@ -27,6 +28,7 @@ var turning := {}
 var views: Array[View] = []
 var held := {}
 var _details: VBoxContainer
+var _bench: Control
 var _shown := 0
 var _ghost := Ghost.new()
 
@@ -131,10 +133,12 @@ func press(view: View, item: Dictionary, at: Vector2, twice: bool, fast: bool) -
 		return
 	if (twice or fast) and quick.is_valid():
 		held = {}
-		if knows(item.id) or not view.worn:
+		if view.gun != 0:
+			act(Carry.detach(whose, view.gun, view.place))
+		elif knows(item.id) or not view.worn:
 			act(quick.call(item.uid))
 		return
-	held = { item = item, rot = item.rot, off = at, start = view.get_global_mouse_position(), moving = false, worn = view.worn }
+	held = { gun = view.gun, slot = view.place, item = item, rot = item.rot, off = at, start = view.get_global_mouse_position(), moving = false, worn = view.worn }
 
 func _input(event: InputEvent) -> void:
 	if held.is_empty():
@@ -160,7 +164,7 @@ func _input(event: InputEvent) -> void:
 		_ghost.queue_redraw()
 		if was.moving:
 			_let_go(was)
-		else:
+		elif was.gun == 0:
 			select(was.item.uid)
 
 func over() -> View:
@@ -173,11 +177,24 @@ func over() -> View:
 func _let_go(was: Dictionary) -> void:
 	var v := over()
 	var uid: int = was.item.uid
+	if was.gun != 0:
+		_pull_off(was, v)
+		return
 	if v == null:
 		if drop.is_valid() and not _on_panel():
 			act(drop.call(was.item))
 		else:
 			refresh()
+		return
+	if v.gun != 0:
+		if not knows(was.item.id):
+			said.emit("Work out what it is first.")
+			study(was.item.id)
+		elif Data.kind(was.item.id) != "mod" or Data.all.mods[was.item.id].slot != v.place:
+			said.emit("That doesn't go there.")
+			refresh()
+		else:
+			act(Carry.attach(whose, uid, v.gun))
 		return
 	if v.worn:
 		if not knows(was.item.id):
@@ -195,6 +212,21 @@ func _let_go(was: Dictionary) -> void:
 	else:
 		act(Carry.move(whose, uid, v.place, at, was.rot))
 
+## An attachment dragged off its gun: into a grid, onto the ground, or back where it was.
+func _pull_off(was: Dictionary, v: View) -> void:
+	if v == null:
+		if not drop.is_valid() or _on_panel():
+			refresh()
+			return
+		var gun := item_of(was.gun)
+		var loose := Data.make(was.item.id)
+		gun.mods.erase(was.slot)
+		act(drop.call(loose))
+	elif v.worn:
+		refresh()
+	else:
+		act(Carry.detach(whose, was.gun, was.slot, v.place, v.cell_for(was), was.rot))
+
 ## Whether the mouse is over a window rather than the world behind it.
 func _on_panel() -> bool:
 	var c := _ghost.get_viewport().gui_get_hovered_control()
@@ -206,11 +238,68 @@ func details(to: Control) -> void:
 	_details = Ui.column(to, 7)
 	_details.custom_minimum_size.x = 290
 
+## Shows the attachments of the selected gun in a window of its own instead of among the details.
+func bench(to: PanelContainer) -> void:
+	_bench = to
+
+## The gun as it is fitted out, with a slot for every attachment. Each comes off by itself.
+func _fittings(to: Control, item: Dictionary, wide: float) -> void:
+	Ui.heading(to, "Attachments")
+	var picture := CenterContainer.new()
+	to.add_child(picture)
+	picture.add_child(GunView.new(item, Vector2(minf(wide, 560), minf(wide, 560) * 0.36)))
+	var many := HFlowContainer.new()
+	many.add_theme_constant_override("h_separation", 8)
+	many.add_theme_constant_override("v_separation", 12)
+	to.add_child(many)
+	var names: Array = PARTS.keys().filter(func(slot: String) -> bool: return Data.all.mods.keys().any(func(id: String) -> bool: return Data.all.mods[id].get("slot", "") == slot and Data.takes(item.id, id)))
+	var cell := minf(124, floorf((wide - 16) / 3))
+	for slot: String in names:
+		var one := Ui.column(many, 4)
+		one.custom_minimum_size.x = cell
+		Ui.label(one, PARTS[slot], 13, Ui.DIM)
+		var v := slot_view(one, slot, Vector2(cell, cell * 0.62))
+		v.gun = item.uid
+		var on: String = item.mods.get(slot, "")
+		var known := on != "" and knows(on)
+		var l := Ui.label(one, "Empty" if on == "" else (Data.name_of(on) if known else "Unknown"), 14, Ui.DIM if on == "" else Ui.INK, true)
+		l.tooltip_text = Data.items[on].use if known else ""
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.custom_minimum_size = Vector2(cell, 38)
+		var b := Ui.button(one, "Take off", func() -> void: act(Carry.detach(whose, item.uid, slot)), on == "")
+		b.add_theme_font_size_override("font_size", 14)
+	# Whatever is lying around that would go on it.
+	var spare := {}
+	for g: Dictionary in whose.grids().values():
+		for i: Dictionary in g.items:
+			if Data.kind(i.id) == "mod" and knows(i.id) and not i.get("hid", false) and Data.takes(item.id, i.id) and item.mods.get(Data.all.mods[i.id].slot, "") != i.id:
+				spare[i.id] = i
+	if spare.is_empty():
+		return
+	Ui.label(to, "You have these that fit", 13, Ui.DIM)
+	var fits := HFlowContainer.new()
+	to.add_child(fits)
+	for id: String in spare:
+		var b := Ui.button(fits, "Fit " + Data.name_of(id).to_lower(), func() -> void: act(Carry.attach(whose, spare[id].uid, item.uid)))
+		b.tooltip_text = Data.items[id].use
+		b.add_theme_font_size_override("font_size", 14)
+
 func show_details() -> void:
 	if _details == null:
 		return
 	Ui.clear(_details)
 	var item := item_of(selected)
+	var fitted: bool = item.has("mods") and not item.get("hid", false) and knows(item.id)
+	if _bench != null:
+		Ui.clear(_bench)
+		_bench.visible = fitted
+		if fitted:
+			var all := Ui.column(_bench, 10)
+			var line := Ui.row(all)
+			Ui.title(line, Data.name_of(item.id), 26, ink_for(item.id))
+			Ui.gap(line)
+			Ui.button(line, "Close", func() -> void: select(0))
+			_fittings(all, item, 640)
 	if item.is_empty() or item.get("hid", false):
 		Ui.label(_details, "Drag things to move them, and press R to turn them.\n\nDouble-click to send something across quickly.\n\nClick something new to work out what it is.", 14, Ui.DIM, true)
 		return
@@ -220,9 +309,12 @@ func show_details() -> void:
 		Ui.button(_details, "Examine", study.bind(item.id))
 		return
 	var info: Dictionary = Data.items[item.id]
-	Ui.label(_details, info.name, 22, ink_for(item.id), true)
+	Ui.title(_details, info.name, 24, ink_for(item.id)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Ui.label(_details, "%s   %s" % [Data.all.rarities[info.rarity].name, Data.all.kinds[info.kind]], 14, Ui.DIM)
-	Ui.picture(_details, item.id, Vector2(290, 90))
+	if fitted and _bench == null:
+		_fittings(_details, item, 340)
+	elif not fitted:
+		Ui.picture(_details, item.id, Vector2(290, 90))
 	Ui.label(_details, info.about, 15, Ui.INK, true)
 	for line in facts(item):
 		Ui.label(_details, line, 14, Ui.DIM, true)
@@ -238,8 +330,6 @@ func show_details() -> void:
 	if info.kind in Carry.SLOTS and (found.slot == "" or info.kind == "gun"):
 		var to := "Equip" if found.slot == "" else "Swap main and second"
 		Ui.button(_details, to, func() -> void: act(Carry.equip(whose, item.uid, "" if found.slot == "" else ("second" if found.slot == "gun" else "gun"))))
-	for slot: String in item.get("mods", {}):
-		Ui.button(_details, "Take off the %s" % Data.name_of(item.mods[slot]).to_lower(), func() -> void: act(Carry.detach(whose, item.uid, slot)))
 	if info.kind == "mod":
 		for slot: String in Carry.GUNS:
 			var gun: Variant = whose.kit[slot]
@@ -259,8 +349,6 @@ static func facts(item: Dictionary) -> Array[String]:
 		out.append("Damage %d%s, beats class %d armor" % [roundi(s.damage), pellets, s.pen])
 		out.append("%d rounds, %s, %d a minute" % [s.mag, "automatic" if item.id in Data.all.auto else "one shot a click", roundi(s.rate * 60)])
 		out.append("Takes %s, %d %s loaded" % [Data.name_of(Data.caliber(item) + "_std").to_lower(), item.loaded.n, Data.all.ammo[item.loaded.type].name.to_lower()])
-		for id: String in item.mods.values():
-			out.append("Fitted: %s" % Data.name_of(id))
 	if item.has("points"):
 		var full := Data.full_points(item.id)
 		var table: Dictionary = Body.ARMORS if Body.ARMORS.has(item.id) else Body.HELMETS
@@ -277,7 +365,7 @@ static func facts(item: Dictionary) -> Array[String]:
 
 ## Draws an item into `r`, turned if it lies that way.
 func paint(on: Control, item: Dictionary, r: Rect2, rot: bool, solid := true) -> void:
-	var font := ThemeDB.fallback_font
+	var font := Ui.font(true)
 	if item.get("hid", false):
 		on.draw_rect(r.grow(-1), Color(0.05, 0.052, 0.048))
 		on.draw_rect(r.grow(-1), Color(0.2, 0.2, 0.17), false, 1.0)
@@ -333,6 +421,8 @@ class View extends Control:
 	var board: Board
 	var place := ""
 	var worn := false
+	## Set on a slot for an attachment: the uid of the gun it is part of.
+	var gun := 0
 	## A label that hides along with an empty grid.
 	var title: Label
 
@@ -340,6 +430,9 @@ class View extends Control:
 		return board.whose.grids().get(place, {})
 
 	func item() -> Dictionary:
+		if gun != 0:
+			var on: String = board.item_of(gun).get("mods", {}).get(place, "")
+			return { id = on, uid = -1, x = 0, y = 0, rot = false } if on != "" else {}
 		var it: Variant = board.whose.kit.get(place)
 		return it if it != null else {}
 
@@ -389,11 +482,11 @@ class View extends Control:
 		var moving: bool = not held.is_empty() and held.moving
 		if worn:
 			var r := Rect2(Vector2.ZERO, size)
-			var fits: bool = moving and (Data.kind(held.item.id) == place or (place == "second" and Data.kind(held.item.id) == "gun"))
+			var fits: bool = moving and (Data.kind(held.item.id) == "mod" and Data.all.mods[held.item.id].slot == place if gun != 0 else Data.kind(held.item.id) == place or (place == "second" and Data.kind(held.item.id) == "gun"))
 			draw_rect(r, Color(0.055, 0.058, 0.052))
 			draw_rect(r, Ui.GOOD if fits else Color(0.24, 0.24, 0.2), false, 1.0)
 			var it := item()
-			if not it.is_empty() and not (moving and held.item.uid == it.uid):
+			if not it.is_empty() and not (moving and held.item.uid == it.uid and held.gun == gun and held.slot == place):
 				board.paint(self, it, r, false)
 			return
 		var g := grid()

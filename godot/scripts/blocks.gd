@@ -11,6 +11,9 @@ var _parent: Node3D
 var _rng := RandomNumberGenerator.new()
 ## Set this to put later shapes in one mesh at the origin instead of patches.
 var single := false
+## Tests set this to get a list of every box that is drawn.
+static var watched := false
+var drawn: Array[Dictionary] = []
 
 func _init(parent: Node3D = null) -> void:
 	_parent = parent
@@ -38,6 +41,8 @@ func face(st: SurfaceTool, points: Array[Vector3], color: Color, normal := Vecto
 
 ## `kind` is what it is made of, which decides the sparks and sounds. Leave it empty for no collision.
 func box(at: Vector3, size: Vector3, color: Color, kind := "", turn := Basis.IDENTITY) -> void:
+	if watched:
+		drawn.append({ at = at, size = size, turn = turn })
 	var st := _tool(at)
 	var h := size * 0.5
 	for axis in 3:

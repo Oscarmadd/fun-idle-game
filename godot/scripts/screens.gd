@@ -9,77 +9,65 @@ signal quit
 signal changed
 
 var game: Node
-var _title := Label.new()
-var _sub := Label.new()
-var _body := Label.new()
-var _go := Button.new()
-var _leave := Button.new()
-var _quit := Button.new()
+var _title: Label
+var _go: Button
+var _leave: Button
 var _paused := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = Ui.look()
-	var back := ColorRect.new()
-	back.color = Color(0.03, 0.035, 0.03, 0.62)
-	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(back)
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.024, 0.02, 0.72)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(center)
-	var panel := PanelContainer.new()
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = Color(0.085, 0.09, 0.08, 0.94)
-	paper.border_color = Color(0.3, 0.3, 0.25)
-	paper.set_border_width_all(1)
-	paper.set_content_margin_all(34)
-	panel.add_theme_stylebox_override("panel", paper)
-	center.add_child(panel)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 56)
-	panel.add_child(columns)
-	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 430
-	left.add_theme_constant_override("separation", 14)
-	columns.add_child(left)
-	_title.add_theme_font_size_override("font_size", 44)
-	left.add_child(_title)
-	_sub.add_theme_color_override("font_color", Color(0.62, 0.6, 0.52))
-	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left.add_child(_sub)
-	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.size_flags_vertical = SIZE_EXPAND_FILL
-	left.add_child(_body)
-	_go.pressed.connect(func() -> void:
+	var all := Ui.column(Ui.panel(center, Color(Ui.PAPER, 0.98), 32), 24)
+	_title = Ui.title(all, "", 36)
+	var columns := Ui.row(all, 56)
+	var left := Ui.column(columns, 12)
+	left.custom_minimum_size.x = 380
+	Ui.heading(left, "Game")
+	_choice(left, "Graphics", "quality", ["Low", "Medium", "High"])
+	_slider(left, "Sharpness", "scale", 0.5, 1.0, 0.05, func(v: float) -> String: return "%d%%" % roundi(v * 100))
+	_slider(left, "Mouse speed", "sensitivity", 0.2, 4.0, 0.05, func(v: float) -> String: return "%.2f" % v)
+	_slider(left, "Field of view", "fov", 60.0, 100.0, 1.0, func(v: float) -> String: return "%d" % roundi(v))
+	_slider(left, "Volume", "volume", 0.0, 1.0, 0.05, func(v: float) -> String: return "%d%%" % roundi(v * 100))
+	_choice(left, "Frame limit", "limit", ["None", "Match the screen"])
+	_choice(left, "Window", "window", ["Full screen", "Windowed"])
+	var right := Ui.column(columns, 12)
+	Ui.heading(right, "Controls")
+	var keys := GridContainer.new()
+	keys.columns = 4
+	keys.add_theme_constant_override("h_separation", 14)
+	keys.add_theme_constant_override("v_separation", 7)
+	right.add_child(keys)
+	for pair: Array in game.CONTROLS:
+		var cap := Ui.panel(keys, Color(0.19, 0.2, 0.175), 5)
+		cap.size_flags_horizontal = SIZE_FILL
+		var l := Ui.label(cap, pair[0], 14)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.custom_minimum_size.x = 84
+		Ui.label(keys, pair[1], 15, Ui.DIM).custom_minimum_size.x = 210
+	var tips := Ui.label(right, "In the bag, drag things to move them, press R to turn them, and double-click to send them across. Your gun sways, and shots go where the barrel points. Stand still, crouch, or fit a grip and a stock to steady it.", 14, Ui.DIM, true)
+	tips.custom_minimum_size.x = 620
+	var buttons := Ui.row(all, 10)
+	_go = Ui.main_button(buttons, "", func() -> void:
 		if _paused:
 			resume.emit()
 		else:
 			back.emit())
-	left.add_child(_go)
-	_leave.text = "Give up this raid and lose what you carry"
-	_leave.pressed.connect(func() -> void: leave.emit())
-	left.add_child(_leave)
-	_quit.text = "Quit the game"
-	_quit.pressed.connect(func() -> void: quit.emit())
-	left.add_child(_quit)
-	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 360
-	right.add_theme_constant_override("separation", 10)
-	columns.add_child(right)
-	_heading(right, "Settings")
-	_choice(right, "Graphics", "quality", ["Low", "Medium", "High"])
-	_slider(right, "Sharpness", "scale", 0.5, 1.0, 0.05, func(v: float) -> String: return "%d%%" % roundi(v * 100))
-	_slider(right, "Mouse speed", "sensitivity", 0.2, 4.0, 0.05, func(v: float) -> String: return "%.2f" % v)
-	_slider(right, "Field of view", "fov", 60.0, 100.0, 1.0, func(v: float) -> String: return "%d" % roundi(v))
-	_slider(right, "Volume", "volume", 0.0, 1.0, 0.05, func(v: float) -> String: return "%d%%" % roundi(v * 100))
-	_choice(right, "Frame limit", "limit", ["None", "Match the screen"])
-	_choice(right, "Window", "window", ["Full screen", "Windowed"])
+	_go.custom_minimum_size.x = 200
+	Ui.gap(buttons)
+	_leave = Ui.button(buttons, "Give up this raid and lose what you carry", func() -> void: leave.emit())
+	Ui.button(buttons, "Quit the game", func() -> void: quit.emit())
 
-func _heading(to: Control, text: String) -> void:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 24)
-	to.add_child(label)
+func _unhandled_key_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		_go.pressed.emit()
 
 func _row(to: Control, text: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -122,12 +110,9 @@ func _choice(to: Control, text: String, key: String, names: Array) -> void:
 		changed.emit())
 	row.add_child(b)
 
-func open(title: String, sub: String, body: String, paused := false) -> void:
-	_title.text = title
-	_sub.text = sub
-	_body.text = body
-	_go.text = "Resume" if paused else "Back"
+func open(title: String, paused := false) -> void:
+	_title.text = title.to_upper()
+	_go.text = "RESUME" if paused else "BACK"
 	_leave.visible = paused
 	_paused = paused
 	visible = true
-	_go.grab_focus()

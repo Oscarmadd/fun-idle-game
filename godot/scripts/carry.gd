@@ -221,15 +221,25 @@ static func attach(owner: Object, mod_uid: int, gun_uid: int) -> String:
 			put(mod.grid, mod.item, at[0], at[1], at[2])
 			return "There is no room for the old one."
 	gun.item.mods[slot] = mod.item.id
+	_overfull(owner, gun.item)
 	return ""
 
-static func detach(owner: Object, gun_uid: int, slot: String) -> String:
+## Hands back the rounds that no longer fit once a bigger magazine is gone.
+static func _overfull(owner: Object, gun: Dictionary) -> void:
+	var extra: int = gun.loaded.n - Data.gun_stats(gun).mag
+	if extra > 0 and owner.spill(Data.make(Data.caliber(gun) + "_" + gun.loaded.type, {}, extra)):
+		gun.loaded.n -= extra
+
+## Takes one attachment off. It goes wherever there is room, or exactly where `to`, `at` and `rot` say.
+static func detach(owner: Object, gun_uid: int, slot: String, to := "", at := Vector2i.ZERO, rot := false) -> String:
 	var gun := find(owner, gun_uid)
 	if gun.is_empty() or not gun.item.get("mods", {}).has(slot):
 		return ""
-	if not owner.spill(Data.make(gun.item.mods[slot])):
+	var mod := Data.make(gun.item.mods[slot])
+	if not (owner.spill(mod) if to == "" else put(owner.grids()[to], mod, at.x, at.y, rot)):
 		return "There is no room for that."
 	gun.item.mods.erase(slot)
+	_overfull(owner, gun.item)
 	return ""
 
 # ---- Rounds and supplies --------------------------------------------------

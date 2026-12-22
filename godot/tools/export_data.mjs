@@ -17,6 +17,7 @@ const [config, items, hideout, vendors, tasks, crafts, skills, market, profile] 
 
 /** Lines that only made sense from above. */
 const REWORD = [
+  [/drifter runs/g, 'scav runs'],
   [/ and zoom the camera right out/g, ''],
   [/ Fit a marksman scope to pull the camera right back\./g, ' Fit a marksman scope to make the most of it.'],
   [/See 60% farther, slightly slower to aim/g, 'Magnifies 4 times, slightly slower to aim'],

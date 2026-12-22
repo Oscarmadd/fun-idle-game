@@ -3916,7 +3916,7 @@
       "coffee": 3,
       "motor": 1
      },
-     "gives": "Crews can take richer jobs, and drifter runs come back 20% sooner",
+     "gives": "Crews can take richer jobs, and scav runs come back 20% sooner",
      "effect": {
       "scavWait": 0.8
      },

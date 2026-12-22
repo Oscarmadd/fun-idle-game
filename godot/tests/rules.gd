@@ -20,6 +20,7 @@ func _ready() -> void:
 	if args.size() < 2:
 		await _hands()
 		_sway()
+		await _fittings()
 		await _ground()
 		_money()
 		await _death()
@@ -28,6 +29,7 @@ func _ready() -> void:
 		await _night()
 		await _drifter()
 		await _maps()
+		_doorways()
 	print("RULES %s" % ("all fine" if wrong == 0 else "%d WRONG" % wrong))
 	get_tree().quit(1 if wrong > 0 else 0)
 
@@ -104,6 +106,38 @@ func _maps() -> void:
 		_check(task.goal.get("place", "fuel") in Data.all.places, "%s sends you nowhere" % task.name)
 
 ## Drifters leave you alone until you shoot one, and your own kit stays home.
+## No wall, shelf or box may stand in a doorway, and no wall may cross a window.
+func _doorways() -> void:
+	Blocks.watched = true
+	for id: String in main.MAPS:
+		var map: World = main.MAPS[id].new()
+		add_child(map)
+		map.build()
+		var things := map.blocks.drawn + map.blocks.solids
+		for spot: Array in map.boxes:
+			var tall: Vector3 = Box.SHAPES[spot[0]].size
+			things.append({ at = spot[1] + Vector3.UP * tall.y / 2, size = tall, turn = Basis(Vector3.UP, spot[2]) })
+		for o in map.openings:
+			var door: bool = o.at.y < 0.3
+			var high := minf(o.size.y, 2.1) - 0.3
+			var gap := Vector3(o.size.x - 0.24, high, o.thick + (1.5 if door else 0.24))
+			var from := Transform3D(o.turn, o.at + Vector3.UP * (0.18 + high / 2))
+			for t: Dictionary in things:
+				if t.at.distance_to(from.origin) < 30.0 and _overlap(from, gap, Transform3D(t.turn, t.at), t.size):
+					_check(false, "something %s stands in the %s at %s on %s" % [t.size, "doorway" if door else "window", o.at, id])
+					break
+		map.queue_free()
+	Blocks.watched = false
+
+func _overlap(a: Transform3D, a_size: Vector3, b: Transform3D, b_size: Vector3) -> bool:
+	for axis: Vector3 in [a.basis.x, a.basis.y, a.basis.z, b.basis.x, b.basis.y, b.basis.z]:
+		var reach := 0.0
+		for i in 3:
+			reach += (absf(axis.dot(a.basis[i])) * a_size[i] + absf(axis.dot(b.basis[i])) * b_size[i]) / 2
+		if absf((b.origin - a.origin).dot(axis)) > reach - 0.01:
+			return false
+	return true
+
 func _drifter() -> void:
 	_start("kr5")
 	var mine: Dictionary = main.profile.kit
@@ -187,6 +221,29 @@ func _sway() -> void:
 			most[i] += p.wander.length() / 1200.0
 	print("sway aiming, degrees: still %.2f, walking %.2f; with grip and stock x%.2f" % [rad_to_deg(most[0]), rad_to_deg(most[1]), steady.sway / plain.sway])
 	_check(most[1] > most[0] * 1.5, "walking makes the aim worse")
+
+## Every attachment comes off by itself in a raid, and rounds that no longer fit go back in the bag.
+func _fittings() -> void:
+	_start("kr5")
+	var gun: Dictionary = p.gun
+	for id: String in ["dot", "brake", "bigmag", "vgrip", "padstock"]:
+		gun.mods[Data.all.mods[id].slot] = id
+	Carry.wear_pack(p.bag.kit, Data.make("field"))
+	p.refit()
+	gun.loaded.n = p.stats.mag
+	var rounds: int = gun.loaded.n + Carry.count(p.bag, "rifle_std")
+	for slot: String in ["grip", "magazine", "sight", "stock", "muzzle"]:
+		var others: int = gun.mods.size()
+		var id: String = gun.mods[slot]
+		main.open_bag(null)
+		_check(main.bag.board.selected == gun.uid, "the bag opened without showing the gun in hand")
+		main.bag.board.act(Carry.detach(p.bag, gun.uid, slot))
+		_check(gun.mods.size() == others - 1 and not gun.mods.has(slot), "%s did not come off by itself" % id)
+		_check(p.bag.kit.pack_grid.items.any(func(i: Dictionary) -> bool: return i.id == id) or p.bag.kit.pockets.items.any(func(i: Dictionary) -> bool: return i.id == id), "%s did not end up in the bag" % id)
+		main.close_bag()
+		await _wait(0.1)
+	_check(gun.loaded.n <= p.stats.mag and gun.loaded.n + Carry.count(p.bag, "rifle_std") == rounds, "rounds were made or lost with the big magazine")
+	_check(p.gun == gun and Data.gun_stats(gun).view == Data.all.mods.iron.view, "the gun still has its sight")
 
 func _ground() -> void:
 	_start("kr5")

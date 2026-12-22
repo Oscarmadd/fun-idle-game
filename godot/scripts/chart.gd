@@ -8,7 +8,7 @@ const LINE := Color(0.24, 0.21, 0.17)
 var game: Node
 ## Without this it only shows the ground, for the menu.
 var live := true
-var _font := ThemeDB.fallback_font
+var _font := Ui.font(true)
 
 func _process(_dt: float) -> void:
 	if live and visible:
@@ -23,6 +23,7 @@ func _spot(at: Vector3) -> Vector2:
 
 func _word(at: Vector2, text: String, height: int, color := LINE) -> void:
 	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
+	draw_string_outline(_font, at - Vector2(wide / 2, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 5, Color(PAPER, 0.85))
 	draw_string(_font, at - Vector2(wide / 2, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, color)
 
 func _draw() -> void:

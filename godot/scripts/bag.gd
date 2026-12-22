@@ -11,6 +11,9 @@ var _loot_side: Control
 var _note := Label.new()
 var _note_left := 0.0
 var _full: Button
+var _state: Label
+## Seconds before the first thing turns up, or before you can tell it is empty.
+var _wait := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -27,6 +30,9 @@ func open(what: Node3D) -> void:
 	board.quick = _across
 	board.drop = func(item: Dictionary) -> String:
 		var found := Carry.find(board.whose, item.uid)
+		if found.is_empty():
+			game.put_down(item)
+			return ""
 		if found.slot == "pack" and not board.whose.kit.pack_grid.items.is_empty():
 			return "Empty the backpack first."
 		if found.slot == "pack":
@@ -42,26 +48,37 @@ func open(what: Node3D) -> void:
 	add_child(board)
 	board.said.connect(say)
 	board.changed.connect(func() -> void: game.player.refit())
-	var left := Ui.panel(self, Color(Ui.PAPER, 0.9))
+	var left := Ui.panel(self, Color(Ui.PAPER, 0.92))
 	left.mouse_filter = MOUSE_FILTER_STOP
 	left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE, PRESET_MODE_MINSIZE, 24)
 	left.custom_minimum_size.x = 380
 	board.gear(Ui.scroll(left))
-	_loot_side = Ui.panel(self, Color(Ui.PAPER, 0.9))
+	var bench := Ui.panel(self, Color(Ui.PAPER, 0.95), 20)
+	bench.mouse_filter = MOUSE_FILTER_STOP
+	bench.set_anchors_and_offsets_preset(PRESET_CENTER_TOP, PRESET_MODE_MINSIZE, 24)
+	bench.grow_horizontal = GROW_DIRECTION_BOTH
+	bench.visible = false
+	bench.custom_minimum_size.x = 700
+	board.bench(bench)
+	_loot_side = Ui.panel(self, Color(Ui.PAPER, 0.92))
 	_loot_side.mouse_filter = MOUSE_FILTER_STOP
 	_loot_side.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE, PRESET_MODE_MINSIZE, 24)
 	_loot_side.grow_horizontal = GROW_DIRECTION_BEGIN
 	var right := Ui.scroll(_loot_side, 330)
 	if thing != null:
-		_loot_name = Ui.label(right, title(thing), 22)
+		_loot_name = Ui.title(right, title(thing), 26)
+		_state = Ui.label(right, "", 15, Ui.DIM)
 		board.grid_view(right, "loot")
 		_full = Ui.button(right, "Take everything", _take_all)
+		_wait = 0.0 if thing.has_meta("seen") else (Tune.SEARCH.empty if thing.loot.items.is_empty() else Tune.SEARCH.first)
 	board.details(right)
 	_note = Ui.label(self, "", 18)
 	_note.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 70)
 	_note.grow_horizontal = GROW_DIRECTION_BOTH
 	_note.grow_vertical = GROW_DIRECTION_BEGIN
 	visible = true
+	if thing == null and board.whose.kit[game.player.slot] != null:
+		board.selected = board.whose.kit[game.player.slot].uid
 	board.refresh()
 
 static func title(what: Node3D) -> String:
@@ -102,16 +119,22 @@ func _take_all() -> void:
 	board.changed.emit()
 	board.act(wrong)
 
-## Turns up one hidden thing at a time. Returns how far along the current one is, or 1 when there is nothing left to find.
-func turn_up(dt: float) -> float:
+## Turns up one hidden thing at a time. False once there is nothing left to find.
+func turn_up(dt: float) -> bool:
 	if thing == null:
-		return 1.0
+		return false
+	dt /= float(game.player.fx.get("searchSpeed", 1.0))
+	if _wait > 0.0:
+		_wait -= dt
+		_state.text = "Searching"
+		return true
 	for item: Dictionary in board.whose.loot.items:
 		if not item.get("hid", false):
 			continue
+		_state.text = "Searching"
 		if board.turning.get("uid", 0) != item.uid:
 			board.turning = { uid = item.uid, part = 0.0 }
-		board.turning.part += dt / (float(Tune.REVEAL[Data.items[item.id].rarity]) * float(game.player.fx.get("searchSpeed", 1.0)))
+		board.turning.part += dt / float(Tune.REVEAL[Data.items[item.id].rarity])
 		if board.turning.part >= 1.0:
 			item.erase("hid")
 			board.turning = {}
@@ -119,10 +142,10 @@ func turn_up(dt: float) -> float:
 			if Data.items[item.id].rarity in ["epic", "legendary"]:
 				game.sfx.near("tick", -6.0)
 			board.refresh()
-			return 1.0
-		return board.turning.part
+		return true
 	board.turning = {}
-	return 1.0
+	_state.text = "Nothing in here" if board.whose.loot.items.is_empty() else "That's everything"
+	return false
 
 func _process(dt: float) -> void:
 	if not visible:

@@ -52,7 +52,7 @@ func _ready() -> void:
 		shot_at += main.shots_taken
 		kills += main.kill_list.size()
 		worth += main.menu.report.get("worth", 0)
-		print("raid %d: %s, %ds, kills %d of %d, health %d, shot at %d times, hit for %d, %d/%d rounds hit, searched %d, brought home %s" % [i, "died" if p.health <= 0.0 else ("left" if main.leaving >= Tune.EXTRACT_TIME else "STUCK at %s" % p.global_position), main.clock, main.kill_list.size(), people, p.health, main.shots_taken, damage, p.hits, p.shots, main.tally.searched, Data.cash(main.menu.report.get("worth", 0))])
+		print("raid %d: %s, %ds, kills %d of %d, health %d, shot at %d times, hit for %d, %d/%d rounds hit, searched %d, brought home %s" % [i, "died" if p.health <= 0.0 else ("left" if main.leaving >= Tune.EXTRACT_TIME else "STUCK at %s with %d + %d rounds" % [p.global_position, p.mag, p.spare]), main.clock, main.kill_list.size(), people, p.health, main.shots_taken, damage, p.hits, p.shots, main.tally.searched, Data.cash(main.menu.report.get("worth", 0))])
 		var dear: Array = main.menu.report.get("items", []).duplicate()
 		dear.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Data.value(a) > Data.value(b))
 		print("    " + ", ".join(dear.slice(0, 5).map(func(d: Dictionary) -> String: return "%s %s" % [Data.name_of(d.id), Data.cash(Data.value(d))])))
@@ -144,7 +144,7 @@ func _play(dt: float) -> void:
 
 ## Waits for everything to turn up, then takes it.
 func _loot() -> void:
-	if main.bag_open and p.bag.loot.items.all(func(i: Dictionary) -> bool: return not i.get("hid", false)):
+	if main.searching.has_meta("seen") and p.bag.loot.items.all(func(i: Dictionary) -> bool: return not i.get("hid", false)):
 		main.bag._take_all()
 		main.close_bag()
 
