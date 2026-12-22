@@ -14,7 +14,13 @@ import { MARKUP, VENDORS } from '../src/vendors.js';
 import { collect, offer, sendCrew, startCraft } from '../src/workshop.js';
 
 const NOW = 1.7e12;
-const fresh = () => new Profile(null, NOW);
+/** A new player with a few things already in the stash to work with. */
+const fresh = () => {
+  const p = new Profile(null, NOW);
+  const spare = [makeItem('longbow', { sight: 'scope8' }), ...['kestrel', 'vest2', 'cap2', 'sling', 'brake', 'fastmag', 'bolts', 'planks', 'pills', 'rifle_std', 'heavy_std', 'pistol_std', 'pistol_std'].map((id) => makeItem(id))];
+  for (const item of spare) autoPut(p.stash, item);
+  return p;
+};
 const inStash = (p, id) => p.stash.items.find((i) => i.id === id);
 const add = (p, id, mods) => { const item = makeItem(id, mods); assert.ok(autoPut(p.stash, item)); return item; };
 const result = (p, survived, extra = {}) => ({ survived, time: 100, kit: p.kit, lootValue: 0, stats: { killList: [], containers: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, vaults: 0, damage: 0, ...extra } });
@@ -465,4 +471,14 @@ test('nothing done on a drifter run counts towards a job', () => {
     p.tasks.done.push(...p.openJobs.map((t) => t.id));
   }
   assert.equal(p.tasks.done.length, TASKS.length);
+});
+
+test('a new player starts with an empty stash and can still go out', () => {
+  const p = new Profile(null, NOW);
+  assert.deepEqual(p.stash.items, []);
+  assert.equal(p.money, 25000);
+  assert.equal(p.raidSetup(1).kit.gun.id, 'kr5');
+  p.finishRaid(result(p, false));
+  assert.equal(p.kit.gun, null);
+  assert.equal(p.raidSetup(2).kit.gun.id, 'pm9', 'after losing it all there is a loaned pistol');
 });

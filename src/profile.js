@@ -82,14 +82,13 @@ export class Profile {
     return [...this.stash.items, ...WORN.map((s) => this.kit[s]).filter(Boolean), ...this.kit.packGrid.items, ...this.kit.pockets.items, ...this.kit.pouch.items, ...this.market.listings.map((l) => l.item), ...this.market.mine.map((l) => l.item), ...this.claims.map((c) => c.item), ...Object.values(this.base.jobs).flatMap((j) => j.items ?? [])];
   }
 
+  /** A new player owns what they are wearing. The stash starts empty. */
   #firstKit() {
     this.kit.gun = makeItem('kr5', { sight: 'dot' });
     this.kit.armor = makeItem('vest2');
     this.kit.gun.loaded = { type: 'std', n: 30 };
     wearPack(this.kit, makeItem('field'));
     for (let i = 0; i < 3; i++) autoPut(this.kit.pockets, makeItem('rifle_std'));
-    const spare = [makeItem('longbow', { sight: 'scope8' }), makeItem('kestrel'), makeItem('vest2'), makeItem('cap2'), makeItem('sling'), makeItem('brake'), makeItem('fastmag'), makeItem('bolts'), makeItem('planks'), makeItem('pills'), makeItem('rifle_std'), makeItem('heavy_std'), makeItem('pistol_std'), makeItem('pistol_std')];
-    for (const item of spare) autoPut(this.stash, item);
   }
 
   #growStash() {
