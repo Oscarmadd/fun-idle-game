@@ -96,7 +96,7 @@ export const MEDICAL = {
   healTime: 3.6,
   bandageTime: 2.2,
   bleedDamage: 1.1,
-  bleedChance: 0.32,
+  bleedChance: 0.1,
 };
 
 export const SPEED = { walk: 40, sneak: 23, run: 62 };
