@@ -184,6 +184,16 @@ func warm(at: Vector3) -> void:
 	spark.global_position = at
 	get_tree().create_timer(0.4).timeout.connect(spark.queue_free)
 
+func blast(at: Vector3) -> void:
+	flash(at, 9.0)
+	for i in 26:
+		var d := Vector3(randf_range(-1, 1), randf_range(0.1, 1.3), randf_range(-1, 1)).normalized()
+		_bit(at, d * randf_range(3.0, 10.0), Vector3.ONE * randf_range(0.02, 0.07), Color(2.4, 1.3, 0.5) if i < 10 else Color(0.3, 0.26, 0.19), randf_range(0.4, 1.1))
+	for i in 9:
+		var d := Vector3(randf_range(-1, 1), randf_range(0.1, 0.9), randf_range(-1, 1))
+		puff(at + d * 0.3, d * randf_range(1.0, 2.6), 0.6, randf_range(2.2, 3.8), Color(0.3, 0.28, 0.24, 0.65), randf_range(0.9, 1.9))
+	puff(at, Vector3.UP, 0.8, 3.0, Color(1.0, 0.75, 0.4, 0.9), 0.14)
+
 func drip(at: Vector3) -> void:
 	_bit(at, Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), Vector3.ONE * 0.025, Color(0.24, 0.035, 0.03), 4.0)
 

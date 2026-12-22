@@ -1,6 +1,6 @@
 # Greyline, first person
 
-A small test of Greyline as a first-person game in Godot 4.8: one area, one gun and four people who shoot back, with a frame counter. The browser version in the rest of this repository is separate and unchanged.
+Greyline as a first-person game in Godot 4.8. Get ready in the menus, raid the fuel stop, and carry out what you find. The browser version in the rest of this repository is separate, and its prices, jobs and items are copied here by `tools/export_data.mjs`.
 
 ## Play
 
@@ -9,7 +9,18 @@ A small test of Greyline as a first-person game in Godot 4.8: one area, one gun 
 
 Or run `Greyline.exe` if you have it. To make one, install the export templates in Godot, then use **Project > Export > Windows**.
 
-The controls are on the start screen. Each finished run adds a line to `perf_log.txt` here, or beside the exe, with the frame rate, settings and graphics card.
+| Key | Does |
+| --- | --- |
+| W A S D, Shift, C, Space | Move, run, crouch, jump |
+| Mouse | Fire and aim |
+| 1, 2, mouse wheel | Change guns |
+| R, T | Reload, change the kind of rounds |
+| Q, X, G | Medkit, bandage, grenade |
+| E | Search a body or container |
+| Tab | Backpack |
+| Esc | Pause and settings |
+
+The game saves itself in Godot's user folder. Each finished run adds a line to `perf_log.txt` here, or beside the exe, with the frame rate, settings and graphics card.
 
 ## Work on it
 
@@ -23,9 +34,23 @@ The controls are on the start screen. Each finished run adds a line to `perf_log
 | `scripts/body.gd` | Body parts, armor, helmets and bleeding, for everyone |
 | `scripts/ragdoll.gd` | How bodies fall |
 | `scripts/blocks.gd`, `models.gd`, `looks.gd` | Shapes, guns and paint, all made in code |
+| `scripts/data.gd`, `carry.gd`, `haul.gd` | Items, grids, and what someone carries |
+| `scripts/profile.gd`, `market.gd`, `workshop.gd` | Everything kept between raids: money, jobs, skills, flea market, hideout |
+| `scripts/menu.gd`, `bag.gd`, `board.gd`, `ui.gd` | The menus, the raid backpack, and dragging items about |
+| `scripts/box.gd` | Containers that open, and things on the ground |
+| `scripts/guns.gd` | How every gun and attachment looks and works |
+| `data/game.json` | Made by `tools/export_data.mjs` from the browser version. Don't edit it |
+| `data/more.json` | Guns and attachments only this version has |
 | `scripts/fx.gd`, `sfx.gd` | Sparks, smoke, tracers and sound |
 | `scripts/hud.gd`, `screens.gd`, `meter.gd` | Everything written on screen, and the frame counter |
-| `tools/make_sounds.py` | Makes the shots, near misses, wind and raid-end chords |
+| `tools/make_sounds.py` | Makes the near misses, wind and raid-end chords |
 | `tools/cut_sounds.py` | Cuts the recordings in `tools/recordings/` into the other files in `sounds/` (sources: `sounds/SOURCES.md`) |
 
-`godot --headless --fixed-fps 60 --path . res://tests/raids.tscn -- 10` has a bot play 10 raids and prints how they went. It gets out alive about three times in four.
+## Check it
+
+| Command | Does |
+| --- | --- |
+| `godot --headless --fixed-fps 60 --path . res://tests/raids.tscn -- 10` | A bot plays 10 raids, looting as it goes, and prints how they went. It gets out alive about two times in three |
+| `godot --headless --fixed-fps 60 --path . res://tests/rules.tscn` | Tries loading, swapping, grenades, sway, trading, dying and saving |
+| `godot --path . res://tests/look.tscn -- <folder> menus` | Takes pictures of the menus, or with `guns` or `search`, of those |
+| `godot --path . --script res://tools/gun_icons.gd` | Redraws the gun icons after a gun's shape changes |

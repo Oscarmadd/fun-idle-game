@@ -15,6 +15,8 @@ var seen := 0.0
 var error := Vector2.ZERO
 var stuck := 0.0
 var damage := 0.0
+var prize: Node3D
+var facing := 0.0
 
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
@@ -28,10 +30,11 @@ func _ready() -> void:
 	var shot_at := 0
 	var kills := 0
 	var died := 0
+	var worth := 0
 	for i in count:
 		seed(i + (int(args[1]) if args.size() > 1 else 0) * 1000)
 		_begin()
-		while main.running and main.clock < 420.0:
+		while main.running and main.clock < 600.0:
 			await get_tree().physics_frame
 			_play(1.0 / 60.0)
 		if p.health <= 0.0:
@@ -39,18 +42,25 @@ func _ready() -> void:
 		elif main.leaving >= Tune.EXTRACT_TIME:
 			won += 1
 		shot_at += main.shots_taken
-		kills += main.kills
-		print("raid %d: %s, %ds, kills %d, health %d, shot at %d times, hit for %d, %d/%d rounds hit, medkits left %d" % [i, "died" if p.health <= 0.0 else ("left" if main.leaving >= Tune.EXTRACT_TIME else "STUCK at %s" % p.global_position), main.clock, main.kills, p.health, main.shots_taken, damage, p.hits, p.shots, p.medkits])
+		kills += main.kill_list.size()
+		worth += main.menu.report.get("worth", 0)
+		print("raid %d: %s, %ds, kills %d, health %d, shot at %d times, hit for %d, %d/%d rounds hit, searched %d, brought home %s" % [i, "died" if p.health <= 0.0 else ("left" if main.leaving >= Tune.EXTRACT_TIME else "STUCK at %s" % p.global_position), main.clock, main.kill_list.size(), p.health, main.shots_taken, damage, p.hits, p.shots, main.tally.searched, Data.cash(main.menu.report.get("worth", 0))])
 		main.running = false
-	print("TOTAL left %d, died %d, of %d. Kills %.1f a raid" % [won, died, count, float(kills) / count])
+	print("TOTAL left %d, died %d, of %d. Kills %.1f and worth %d a raid" % [won, died, count, float(kills) / count, worth / count])
 	get_tree().quit(0 if shot_at > 0 and kills > 0 and won + died == count else 1)
 
 func _begin() -> void:
+	# Everybody starts with the same fresh kit.
+	main.profile = Profile.new()
+	main.profile.quiet = true
+	main.profile.first()
+	main.menu.report = {}
 	main.start()
 	p.bot = { ready = true }
 	path.clear()
 	stop = 0
 	target = null
+	prize = null
 	damage = 0.0
 	stuck = 0.0
 	if not p.hurt.is_connected(_ouch):
@@ -78,6 +88,7 @@ func _play(dt: float) -> void:
 				seen = 0.0
 				error = Vector2(randf_range(-0.05, 0.05), randf_range(-0.03, 0.03))
 	if target != null:
+		main.close_bag()
 		seen += dt
 		var to := target.global_position + Vector3.UP * lerpf(1.32, 0.85, target._low) - p.eye()
 		error = error.lerp(Vector2.from_angle(randf() * TAU) * 0.006, dt * 3.0)
@@ -94,13 +105,56 @@ func _play(dt: float) -> void:
 			p.heal("bandage")
 		if p.mag < 12:
 			p.reload()
-		if main.near_body != null:
-			bot.search = true
+		if main.searching != null:
+			_loot()
+		elif main.near != null and not main.near.has_meta("bot") and p._free_hands():
+			main.near.set_meta("bot", true)
+			main.begin_search(main.near)
 		elif p.healing <= 0.0 and p.reloading <= 0.0:
 			_walk(bot, dt)
 	p.bot = bot
 
+## Waits for everything to turn up, then takes it.
+func _loot() -> void:
+	if main.bag_open and p.bag.loot.items.all(func(i: Dictionary) -> bool: return not i.get("hid", false)):
+		main.bag._take_all()
+		main.close_bag()
+
+## The nearest body or container worth a detour.
+func _prize() -> Node3D:
+	var best: Node3D = null
+	var things: Array[Node3D] = []
+	things.append_array(main.boxes)
+	things.append_array(main.enemies.filter(func(e: Enemy) -> bool: return e.state == Enemy.DEAD))
+	for t in things:
+		var d := t.global_position.distance_to(p.global_position)
+		if d < 14.0 and not t.has_meta("bot") and (best == null or d < best.global_position.distance_to(p.global_position)):
+			best = t
+	return best
+
 func _walk(bot: Dictionary, dt: float) -> void:
+	if prize == null and path.is_empty():
+		prize = _prize()
+		if prize != null:
+			var front := prize.global_basis.z if prize is Box else Vector3.ZERO
+			path = main.world.path(p.global_position, prize.global_position + front * 0.95)
+			step = 0
+			if path.is_empty():
+				prize.set_meta("bot", true)
+				prize = null
+	if prize != null and (step >= path.size() or stuck > 3.5):
+		# Turn to face it, and give up on it if it can't be reached from here.
+		var to := prize.global_position - p.global_position
+		p.yaw = lerp_angle(p.yaw, atan2(-to.x, -to.z), minf(1.0, dt * 9.0))
+		p.pitch = lerpf(p.pitch, -0.7, dt * 6.0)
+		facing += dt
+		if facing > 0.8 or prize.has_meta("bot"):
+			prize.set_meta("bot", true)
+			prize = null
+			facing = 0.0
+			stuck = 0.0
+			path.clear()
+		return
 	if path.is_empty():
 		path = main.world.path(p.global_position, ROUTE[stop])
 		step = 0

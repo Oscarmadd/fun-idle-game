@@ -1,8 +1,9 @@
 class_name Screens
 extends Control
-## The start, pause and results screens.
+## The pause screen and the settings.
 
-signal play
+signal back
+signal leave
 signal resume
 signal quit
 signal changed
@@ -12,22 +13,13 @@ var _title := Label.new()
 var _sub := Label.new()
 var _body := Label.new()
 var _go := Button.new()
+var _leave := Button.new()
 var _quit := Button.new()
 var _paused := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var look := Theme.new()
-	look.default_font_size = 18
-	look.set_color("font_color", "Label", Hud.INK)
-	for state: String in ["normal", "hover", "pressed", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = { normal = Color(0.2, 0.21, 0.18), hover = Color(0.3, 0.32, 0.25), pressed = Color(0.15, 0.16, 0.13), focus = Color(0, 0, 0, 0) }[state]
-		box.border_color = Color(0.5, 0.5, 0.4)
-		box.set_border_width_all(1)
-		box.set_content_margin_all(10)
-		look.set_stylebox(state, "Button", box)
-	theme = look
+	theme = Ui.look()
 	var back := ColorRect.new()
 	back.color = Color(0.03, 0.035, 0.03, 0.62)
 	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -62,9 +54,12 @@ func _ready() -> void:
 		if _paused:
 			resume.emit()
 		else:
-			play.emit())
+			back.emit())
 	left.add_child(_go)
-	_quit.text = "Quit"
+	_leave.text = "Give up this raid and lose what you carry"
+	_leave.pressed.connect(func() -> void: leave.emit())
+	left.add_child(_leave)
+	_quit.text = "Quit the game"
 	_quit.pressed.connect(func() -> void: quit.emit())
 	left.add_child(_quit)
 	var right := VBoxContainer.new()
@@ -127,11 +122,12 @@ func _choice(to: Control, text: String, key: String, names: Array) -> void:
 		changed.emit())
 	row.add_child(b)
 
-func open(title: String, sub: String, body: String, button: String, paused := false) -> void:
+func open(title: String, sub: String, body: String, paused := false) -> void:
 	_title.text = title
 	_sub.text = sub
 	_body.text = body
-	_go.text = button
+	_go.text = "Resume" if paused else "Back"
+	_leave.visible = paused
 	_paused = paused
 	visible = true
 	_go.grab_focus()

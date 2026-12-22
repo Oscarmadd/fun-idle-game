@@ -1,5 +1,6 @@
-"""Makes the shots, near misses, wind and raid-end chords from noise and tones.
-Needs numpy: python3 make_sounds.py. Every other sound is cut from a recording by cut_sounds.py."""
+"""Makes the near misses, wind and raid-end chords from noise and tones.
+Needs numpy: python3 make_sounds.py. Add "shots" to make the first gunshots again, before there were recordings. Every other sound is cut from a recording by cut_sounds.py."""
+import sys
 import wave
 from pathlib import Path
 
@@ -136,14 +137,14 @@ def far_shot():
 
 OUT.mkdir(exist_ok=True)
 OLD = old_shot()
-for i, pitch in enumerate((1.0, 0.96, 1.05)):
-    punch(f"shot{i}", pitch)
-far_shot()
+if "shots" in sys.argv:
+    # The game used these until it had recordings. Copies are in tools/old_shots.
+    for i, pitch in enumerate((1.0, 0.96, 1.05)):
+        punch(f"shot{i}", pitch)
+    far_shot()
 
 t = span(0.3)
 save("hurt", noise(0.3, 50, 600, 0.6) * fade(t, 0.07, 0.002) + tone(t, 95, 45, 0.04) * fade(t, 0.09) * 1.2, 0.9)
-t = span(0.22)
-save("whiz", room(noise(0.22, 500, 5000, 0.3) * fade(t, 0.004, 0.0002) + noise(0.22, 400, 2200, 0.4) * np.exp(-(((t - 0.04) / 0.03) ** 2)) * 0.35), 0.7)
 
 
 def swell(seconds, notes, bend):
@@ -168,6 +169,25 @@ with wave.open(str(OUT / "wind.wav"), "wb") as w:
     w.setframerate(RATE)
     w.writeframes((s * 32767).astype("<i2").tobytes())
 
+
+def whiz(name, length, high, crack):
+    """A round going past: a snap as it arrives, then a hiss that drops in pitch as it leaves."""
+    t = span(length)
+    bend = high * 0.32 + high * 0.68 / (1 + np.exp((t - 0.05) / 0.016))
+    hiss = np.zeros_like(t)
+    # Noise carried on a falling pitch, so it slides the way a passing thing does.
+    for i in range(5):
+        wander = np.interp(t, np.linspace(0, length, 60), rng.standard_normal(60)) * 0.05
+        hiss += np.sin(2 * np.pi * np.cumsum(bend * (0.72 + 0.14 * i) * (1 + wander)) / RATE + rng.uniform(0, 6.28))
+    hiss = hiss / 5 * (0.55 + 0.45 * noise(length, 300, 6000, 0.2)) + noise(length, 700, 5200, 0.3) * 0.5
+    hiss *= np.exp(-(((t - 0.05) / np.where(t < 0.05, 0.022, length * 0.26)) ** 2))
+    snap = noise(length, 900, 7000) * fade(np.maximum(0, t - 0.04), 0.003, 0.0001) * (t >= 0.04) * crack
+    save(name, room(snap + hiss * 0.75, 0.1), 0.85)
+
+
+whiz("whiz0", 0.34, 2600, 1.0)
+whiz("whiz1", 0.42, 2000, 0.7)
+whiz("whiz2", 0.3, 3100, 1.2)
 
 if __name__ == "__main__":
     # Tinny sounds sit high. Anything well above 2500 Hz deserves another listen.

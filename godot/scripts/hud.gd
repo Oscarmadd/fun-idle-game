@@ -16,6 +16,7 @@ var _marker_stopped := false
 var _notes: Array[Dictionary] = []
 var _red := 0.0
 var _vignette: GradientTexture2D
+var _scope: GradientTexture2D
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -27,6 +28,16 @@ func _ready() -> void:
 	_vignette.gradient = Gradient.new()
 	_vignette.gradient.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1)])
 	_vignette.gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+
+	_scope = GradientTexture2D.new()
+	_scope.width = 512
+	_scope.height = 512
+	_scope.fill = GradientTexture2D.FILL_RADIAL
+	_scope.fill_from = Vector2(0.5, 0.5)
+	_scope.fill_to = Vector2(1.0, 0.5)
+	_scope.gradient = Gradient.new()
+	_scope.gradient.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 1)])
+	_scope.gradient.offsets = PackedFloat32Array([0.0, 0.86, 0.97])
 
 func reset() -> void:
 	_wounds.clear()
@@ -42,6 +53,22 @@ func mark(kill: bool, stopped := false) -> void:
 	_marker_stopped = stopped
 	_marker = 0.35 if kill else 0.16
 	_marker_kill = kill
+
+func _glass(area: Vector2) -> void:
+	var mid := area * 0.5
+	var r := area.y * 0.47
+	draw_texture_rect(_scope, Rect2(mid - Vector2(r, r), Vector2(r, r) * 2.0), false)
+	for side: Rect2 in [Rect2(0, 0, mid.x - r + 1, area.y), Rect2(mid.x + r - 1, 0, area.x, area.y), Rect2(0, 0, area.x, mid.y - r + 1), Rect2(0, mid.y + r - 1, area.x, area.y)]:
+		draw_rect(side, Color.BLACK)
+	var line := Color(0.02, 0.02, 0.02, 0.9)
+	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN]:
+		draw_line(mid + d * r * 0.3, mid + d * r, line, 5.0)
+		draw_line(mid + d * 6, mid + d * r * 0.3, line, 1.5)
+		for i in 4:
+			var at := mid + d * r * (0.06 + i * 0.06)
+			var across := Vector2(d.y, d.x) * 5
+			draw_line(at - across, at + across, line, 1.5)
+	draw_circle(mid, 2.0, Color(0.85, 0.12, 0.08))
 
 func note(text: String) -> void:
 	_notes.append({ text = text, left = 3.5 })
@@ -69,6 +96,8 @@ func _bar(at: Vector2, wide: float, tall: float, full: float, color: Color) -> v
 	draw_rect(Rect2(at, Vector2(wide * clampf(full, 0.0, 1.0), tall)), color)
 
 func _draw() -> void:
+	if game.menu.visible:
+		return
 	var area := size
 	var mid := area * 0.5
 	draw_texture_rect(_vignette, Rect2(Vector2.ZERO, area), false, Color(0, 0, 0, 0.22))
@@ -88,12 +117,16 @@ func _draw() -> void:
 	if game.dying > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, area), Color(0, 0, 0, smoothstep(1.2, 0.0, game.dying) * 0.75))
 		return
+	if p.scoped():
+		_glass(area)
 	# Crosshair, which opens up with your real spread
 	var open := 1.0 - smoothstep(0.1, 0.6, p.aim)
-	if open > 0.0 and not p.running and p.reloading <= 0.0 and p.healing <= 0.0:
-		var gap := area.y * tan(deg_to_rad(Tune.GUN.hip_spread + p.velocity.length() * 0.3 + p._bloom)) / (2.0 * tan(deg_to_rad(p.camera.fov * 0.5)))
+	if open > 0.0 and not p.running and not p.gun.is_empty() and p._free_hands() and not game.bag_open:
+		var gap := area.y * tan(deg_to_rad(p.stats.hip_spread + p.stats.pattern + p.velocity.length() / Tune.PLAYER.walk * p.stats.move_spread + p._bloom)) / (2.0 * tan(deg_to_rad(p.camera.fov * 0.5)))
+		# It follows the barrel, which is where the shot goes.
+		var point := mid + Vector2(-p.wander.x, -p.wander.y) * area.y / (2.0 * tan(deg_to_rad(p.camera.fov * 0.5)))
 		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-			draw_line(mid + d * gap, mid + d * (gap + 7), Color(INK, 0.6 * open), 2.0)
+			draw_line(point + d * gap, point + d * (gap + 7), Color(INK, 0.6 * open), 2.0)
 	if _marker > 0.0:
 		var c := BAD if _marker_kill else (Color(0.45, 0.66, 0.85) if _marker_stopped else INK)
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
@@ -102,25 +135,32 @@ func _draw() -> void:
 		var to: Vector3 = hit.from - p.global_position
 		var a := -(atan2(-to.x, -to.z) - p.yaw) - PI / 2
 		draw_arc(mid, 120, a - 0.28, a + 0.28, 14, Color(0.8, 0.16, 0.1, minf(1.0, hit.left)), 6.0)
-	# Bottom left: you, part by part
-	_figure(Vector2(34, area.y - 176), p.body)
-	var low := Vector2(140, area.y - 40)
+	# Bottom left: you, part by part. The bag pushes it over.
+	var aside := 420.0 if game.bag_open else 0.0
+	_figure(Vector2(34 + aside, area.y - 176), p.body)
+	var low := Vector2(140 + aside, area.y - 40)
 	_text(low + Vector2(0, -78), "Health %d" % ceili(p.health), 20, BAD if p.health < 40.0 else INK)
 	if p.body.bleeding > 0:
 		_text(low + Vector2(120, -78), "Bleeding, press X", 18, Color(BAD.lightened(0.25), 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008)))
 	_gear(low + Vector2(0, -54), Body.HELMETS, p.body.helmet, p.body.helmet_left)
 	_gear(low + Vector2(0, -32), Body.ARMORS, p.body.armor, p.body.armor_left)
-	_text(low + Vector2(0, -8), "[X] Bandages %d    [Q] Medkits %d" % [p.bandages, p.medkits], 16, INK if p.bandages + p.medkits > 0 else DIM)
+	_text(low + Vector2(0, -8), "[X] Bandages %d    [Q] Medkits %d    [G] Grenades %d" % [p.bandages, p.medkits, p.grenades], 16, INK if p.bandages + p.medkits > 0 else DIM)
 	_bar(low + Vector2(0, 6), 230, 4, p.stamina / Tune.PLAYER.stamina, Color(0.45, 0.55, 0.42))
 	# Bottom right: the gun
 	var right := Vector2(area.x - 30, area.y - 30)
-	_text(right + Vector2(0, -26), "%d / %d" % [p.mag, p.spare], 34, BAD if p.mag <= 6 else INK, 2)
-	_text(right, "KR-5 carbine", 16, DIM, 2)
+	if not p.gun.is_empty():
+		_text(right + Vector2(0, -26), "%d / %d" % [p.mag, p.spare], 34, BAD if p.mag <= p.stats.mag * 0.2 else INK, 2)
+		_text(right, "%s, %s rounds" % [Data.name_of(p.gun.id), Data.all.ammo[p.gun.loaded.type].name.to_lower()], 16, DIM, 2)
+		var other: Variant = p.bag.kit["second" if p.slot == "gun" else "gun"]
+		if other != null:
+			_text(right + Vector2(0, -66), "[%d] %s" % [2 if p.slot == "gun" else 1, Data.name_of(other.id)], 15, DIM, 2)
+	if game.bag_open:
+		return
 	if p.reloading > 0.0:
 		_text(mid + Vector2(0, 90), "Reloading", 17, DIM, 1)
 	if p.healing > 0.0:
 		_text(mid + Vector2(0, 90), "Using a %s" % p.using, 17, INK, 1)
-		_bar(mid + Vector2(-80, 100), 160, 5, 1.0 - p.healing / Tune.PLAYER.heal_time, GOOD)
+		_bar(mid + Vector2(-80, 100), 160, 5, 1.0 - p.healing / p.heal_full, GOOD)
 	# Top: compass with the way out
 	var wide := 420.0
 	draw_rect(Rect2(mid.x - wide / 2, 20, wide, 24), Color(0, 0, 0, 0.35))
@@ -139,16 +179,17 @@ func _draw() -> void:
 	var ex := mid.x + way * wide / 2
 	draw_colored_polygon(PackedVector2Array([Vector2(ex - 6, 48), Vector2(ex + 6, 48), Vector2(ex, 57)]), GOOD)
 	_text(Vector2(ex, 74), "Exit %dm" % roundi(out.length()), 14, GOOD, 1)
-	_text(Vector2(30, 36), "Hostiles left: %d" % game.alive(), 17)
+	_text(Vector2(30, 36), "%d:%02d left" % [int(Data.all.limit - game.clock) / 60, int(Data.all.limit - game.clock) % 60], 17)
 	for i in _notes.size():
 		_text(Vector2(30, 66 + i * 22), _notes[i].text, 16, Color(INK, minf(1.0, _notes[i].left)))
 	if game.leaving > 0.0:
 		_text(mid + Vector2(0, 150), "Leaving in %.1f" % maxf(0.0, Tune.EXTRACT_TIME - game.leaving), 24, GOOD, 1)
 		_bar(mid + Vector2(-110, 162), 220, 6, game.leaving / Tune.EXTRACT_TIME, GOOD)
-	elif game.near_body != null:
-		_text(mid + Vector2(0, 150), "Hold E to search", 18, INK, 1)
-		if game.near_body.searched > 0.0:
-			_bar(mid + Vector2(-80, 162), 160, 5, game.near_body.searched / 1.2, INK)
+	elif game.searching != null:
+		_text(Vector2(mid.x, area.y - 62), "Searching. Move to stop", 17, INK, 1)
+		_bar(Vector2(mid.x - 80, area.y - 50), 160, 5, p.work.get("t", 1.0), INK)
+	elif game.near != null:
+		_text(mid + Vector2(0, 150), "[E]  %s" % Bag.title(game.near), 18, INK, 1)
 
 func _gear(at: Vector2, table: Dictionary, id: String, left: float) -> void:
 	if id == "":

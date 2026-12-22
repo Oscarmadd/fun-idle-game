@@ -12,6 +12,7 @@ const ARMORS := {
 	vest2 = { name = "Soft vest", grade = 2.0, points = 40.0, slow = 1.0 },
 	plate3 = { name = "Plate carrier", grade = 3.0, points = 60.0, slow = 0.96 },
 	heavy4 = { name = "Assault armor", grade = 4.0, points = 80.0, slow = 0.9 },
+	fort5 = { name = "Bulwark armor", grade = 5.0, points = 105.0, slow = 0.84 },
 }
 const HELMETS := {
 	cap2 = { name = "Bump helmet", grade = 2.0, points = 18.0 },
@@ -26,10 +27,16 @@ var armor_left := 0.0
 var helmet := ""
 var helmet_left := 0.0
 var bleeding := 0
+## Bosses take more killing. It counts half for the head.
+var tough := 1.0
 
-func _init(with_armor := "", with_helmet := "") -> void:
+## For you alone: one round never kills you outright if you were unhurt there.
+var spared := false
+
+func _init(with_armor := "", with_helmet := "", toughness := 1.0) -> void:
+	tough = toughness
 	for part: String in PARTS:
-		hp[part] = PARTS[part].hp
+		hp[part] = full(part)
 	wear(with_armor, with_helmet)
 
 func wear(with_armor: String, with_helmet: String) -> void:
@@ -37,6 +44,9 @@ func wear(with_armor: String, with_helmet: String) -> void:
 	armor_left = ARMORS[armor].points if armor != "" else 0.0
 	helmet = with_helmet
 	helmet_left = HELMETS[helmet].points if helmet != "" else 0.0
+
+func full(part: String) -> float:
+	return PARTS[part].hp * (lerpf(1.0, tough, 0.5) if part == "head" else tough)
 
 func dead() -> bool:
 	return hp.head <= 0.0 or hp.chest <= 0.0
@@ -46,18 +56,21 @@ func health() -> float:
 	if dead():
 		return 0.0
 	var left := 0.0
-	var full := 0.0
+	var most := 0.0
 	for part: String in PARTS:
 		left += hp[part]
-		full += PARTS[part].hp
-	return maxf(1.0, 100.0 * left / full)
+		most += full(part)
+	return maxf(1.0, 100.0 * left / most)
 
 func lost(kind: String) -> int:
 	return int(hp[kind + "_l"] <= 0.0) + int(hp[kind + "_r"] <= 0.0)
 
-## Damage left after flying `far` metres, as a share.
-static func carry(far: float) -> float:
-	return lerpf(1.0, Tune.FAR_DAMAGE, smoothstep(Tune.NEAR, Tune.FAR, far))
+## Damage left after flying `far` metres from this gun, as a share.
+static func carry(gun: Dictionary, far: float) -> float:
+	return lerpf(1.0, Tune.FAR_DAMAGE, smoothstep(gun.near, gun.far, far))
+
+static func bite(gun: Dictionary, far: float) -> float:
+	return gun.pen * lerpf(1.0, Tune.FAR_PEN, smoothstep(gun.near, gun.far, far))
 
 ## Chance for a round to get through, from its penetration against the armor's class and wear.
 static func chance(pen: float, grade: float, worn: float) -> float:
@@ -84,6 +97,8 @@ func hit(part: String, damage: float, pen: float) -> Dictionary:
 		out.dealt = damage * 0.12
 	elif randf() < Tune.BLEED_CHANCE:
 		bleeding = mini(3, bleeding + 1)
+	if spared and hp[part] >= full(part) * 0.9:
+		out.dealt = minf(out.dealt, hp[part] * 0.85)
 	wound(part, out.dealt)
 	out.dead = dead()
 	return out
@@ -112,8 +127,8 @@ func bleed(dt: float) -> void:
 func mend(amount: float) -> void:
 	bleeding = 0
 	var parts := hp.keys()
-	parts.sort_custom(func(a: String, b: String) -> bool: return hp[a] / PARTS[a].hp < hp[b] / PARTS[b].hp)
+	parts.sort_custom(func(a: String, b: String) -> bool: return hp[a] / full(a) < hp[b] / full(b))
 	for part: String in parts:
-		var dose := minf(amount, PARTS[part].hp - hp[part])
+		var dose := minf(amount, full(part) - hp[part])
 		hp[part] += dose
 		amount -= dose

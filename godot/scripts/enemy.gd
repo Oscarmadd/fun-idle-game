@@ -9,16 +9,20 @@ const SHIN := 0.46
 const ARM := 0.31
 
 var game: Node
-var kind := "scavenger"
+var kind := "scav"
 var info: Dictionary
+## The gun they carry, how it handles for them, and where its parts are.
+var gun: Dictionary
+var stats: Dictionary
+var spec: Dictionary
 var state := PATROL
 var body := Body.new()
 var route: Array = []
 ## Rises while they can see you. At 1 they are sure.
 var notice := 0.0
 var sees := false
-var loot := 0
-var looted := false
+## What they had on them, laid out once they are dead.
+var loot := {}
 var searched := 0.0
 
 var _space: PhysicsDirectSpaceState3D
@@ -67,10 +71,17 @@ var _was := Vector3.ZERO
 func setup(from: Node, post: Dictionary) -> void:
 	game = from
 	kind = post.kind
-	info = Tune.ENEMIES[kind]
-	body = Body.new(info.armor.pick_random(), info.helmet.pick_random())
+	info = Data.all.enemies[kind]
+	var wears: Dictionary = Tune.WEARS[kind]
+	body = Body.new(wears.armor.pick_random(), wears.helmet.pick_random(), maxf(1.0, info.hp / 100.0))
+	var weapon: String = info.guns.pick_random()
+	gun = Data.make(weapon, Data.random_mods(0.1 if kind == "scav" else 0.25, weapon))
+	if gun.id == "longbow":
+		gun.mods.sight = "scope8"
+	stats = Tune.handling(Data.gun_stats(gun))
+	spec = Guns.spec(gun.id)
+	_mag = stats.mag
 	route = post.route
-	loot = randi_range(14, 26)
 	position = route[0]
 	_at = position
 	_was = position
@@ -92,14 +103,17 @@ func _ready() -> void:
 # ---- Body -----------------------------------------------------------------
 
 func _build() -> void:
-	var tough := kind == "deserter"
-	var look := randi() % 3 if not tough else 3
-	var coat: Color = [Color(0.27, 0.23, 0.17), Color(0.21, 0.24, 0.26), Color(0.31, 0.27, 0.23), Color(0.235, 0.265, 0.18)][look]
-	var trousers: Color = [Color(0.18, 0.18, 0.17), Color(0.23, 0.20, 0.15), Color(0.17, 0.19, 0.22), Color(0.2, 0.22, 0.155)][look]
+	# Three kinds of drifter, then one look for everybody with a job.
+	var look: int = randi() % 3 if kind == "scav" else 2 + ["deserter", "guard", "rival", "crew", "boss", "butcher", "vesna", "heron"].find(kind) + 1
+	var tough := look >= 3
+	var coat: Color = [Color(0.27, 0.23, 0.17), Color(0.21, 0.24, 0.26), Color(0.31, 0.27, 0.23), Color(0.235, 0.265, 0.18), Color(0.2, 0.23, 0.27), Color(0.13, 0.135, 0.14),
+		Color(0.29, 0.26, 0.2), Color(0.16, 0.17, 0.2), Color(0.34, 0.31, 0.28), Color(0.36, 0.34, 0.31), Color(0.25, 0.28, 0.24)][look]
+	var trousers: Color = [Color(0.18, 0.18, 0.17), Color(0.23, 0.20, 0.15), Color(0.17, 0.19, 0.22), Color(0.2, 0.22, 0.155), Color(0.16, 0.18, 0.21), Color(0.16, 0.16, 0.15),
+		Color(0.14, 0.14, 0.14), Color(0.13, 0.14, 0.17), Color(0.2, 0.14, 0.11), Color(0.21, 0.23, 0.27), Color(0.2, 0.2, 0.17)][look]
 	var skin := Color(0.56, 0.46, 0.39)
 	var rig := Color(0.17, 0.165, 0.13)
 	add_child(_hips)
-	var plain := look != 3
+	var plain := look < 3
 	_torso = Models.part("torso%d%s" % [look, body.armor], func(b: Blocks) -> void:
 		b.box(Vector3(0, -0.02, 0), Vector3(0.33, 0.18, 0.21), trousers)
 		b.box(Vector3(0, 0.08, 0), Vector3(0.35, 0.06, 0.23), rig * 0.8)
@@ -115,14 +129,15 @@ func _build() -> void:
 			if look == 0:
 				b.box(Vector3(0, 0.34, 0.21), Vector3(0.3, 0.38, 0.16), Color(0.3, 0.2, 0.15))
 		else:
-			b.box(Vector3(0, 0.36, 0.23), Vector3(0.27, 0.34, 0.12), coat * 0.75))
+			b.box(Vector3(0, 0.36, 0.23), Vector3(0.27, 0.34, 0.12), coat * 0.75)
+			_marks(b, kind))
 	_hips.add_child(_torso)
 	_head = Models.part("head%d%s" % [look, body.helmet], func(b: Blocks) -> void:
 		b.box(Vector3(0, -0.02, 0.01), Vector3(0.1, 0.1, 0.11), skin * 0.85)
 		b.box(Vector3(0, 0.12, 0), Vector3(0.165, 0.21, 0.195), skin)
 		b.box(Vector3(0, 0.1, -0.105), Vector3(0.03, 0.05, 0.03), skin * 0.95)
 		b.box(Vector3(0, 0.145, -0.098), Vector3(0.13, 0.025, 0.01), Color(0.07, 0.06, 0.05))
-		if look == 3:
+		if look >= 3:
 			b.box(Vector3(0, 0.06, -0.01), Vector3(0.18, 0.1, 0.205), Color(0.13, 0.14, 0.12))
 		elif look == 1:
 			b.box(Vector3(0, 0.12, 0.015), Vector3(0.19, 0.24, 0.19), Color(0.13, 0.14, 0.15))
@@ -139,7 +154,7 @@ func _build() -> void:
 			b.box(Vector3(0, 0.21, -0.14), Vector3(0.15, 0.018, 0.09), Color(0.2, 0.21, 0.15)))
 	_head.position = Vector3(0, 0.6, 0)
 	_torso.add_child(_head)
-	_gun = Models.carbine(tough)
+	_gun = Guns.build(gun.id, gun.mods)
 	add_child(_gun)
 	_mag_part = _gun.get_node("Mag")
 	_flash = MeshInstance3D.new()
@@ -156,7 +171,7 @@ func _build() -> void:
 	blob.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
 	glow.albedo_texture = blob
 	_flash.material_override = glow
-	_flash.position = Vector3(0, 0.028, -0.66)
+	_flash.position = Vector3(0, Guns.BORE, -Guns.muzzle(gun.id, gun.mods) - 0.03)
 	_flash.visible = false
 	_gun.add_child(_flash)
 	var boot := func(b: Blocks) -> void:
@@ -183,6 +198,19 @@ func _build() -> void:
 			_hitbox(_limbs[side * 2 + i], "leg" + end, Vector3(0.17, 0.48, 0.19), Vector3(0, -0.23, 0))
 			_hitbox(_limbs[4 + side * 2 + i], "arm" + end, Vector3(0.12, 0.33, 0.12), Vector3(0, -0.16, 0))
 
+## What tells the named ones apart: a warden's sash, a bloody apron, a red cross, a cape.
+static func _marks(b: Blocks, who: String) -> void:
+	match who:
+		"boss":
+			b.box(Vector3(0, 0.3, 0), Vector3(0.06, 0.55, 0.385), Color(0.55, 0.42, 0.12), "", Basis(Vector3.BACK, 0.6))
+		"butcher":
+			b.box(Vector3(0, 0.1, -0.2), Vector3(0.36, 0.62, 0.03), Color(0.42, 0.13, 0.1))
+		"vesna":
+			b.box(Vector3(0, 0.36, -0.2), Vector3(0.05, 0.16, 0.02), Color(0.6, 0.1, 0.08))
+			b.box(Vector3(0, 0.36, -0.2), Vector3(0.16, 0.05, 0.02), Color(0.6, 0.1, 0.08))
+		"heron":
+			b.box(Vector3(0, 0.22, 0.2), Vector3(0.44, 0.72, 0.05), Color(0.27, 0.29, 0.22))
+
 ## Each class of armor has its own shape and color, so you can tell what you are up against.
 static func _armor(b: Blocks, id: String) -> void:
 	match id:
@@ -201,8 +229,11 @@ static func _armor(b: Blocks, id: String) -> void:
 			for i in 3:
 				b.box(Vector3(-0.11 + i * 0.11, 0.19, -0.185), Vector3(0.09, 0.14, 0.06), c * 0.8)
 			b.box(Vector3(0.2, 0.44, 0.1), Vector3(0.05, 0.13, 0.06), Color(0.08, 0.08, 0.08))
-		"heavy4":
-			var c := Color(0.2, 0.215, 0.2)
+		"heavy4", "fort5":
+			var c := Color(0.2, 0.215, 0.2) if id == "heavy4" else Color(0.11, 0.11, 0.125)
+			if id == "fort5":
+				b.box(Vector3(0, 0.6, 0.0), Vector3(0.32, 0.12, 0.3), c * 1.5)
+				b.box(Vector3(0, -0.06, -0.13), Vector3(0.32, 0.26, 0.06), c * 1.3)
 			b.box(Vector3(0, 0.3, 0), Vector3(0.42, 0.42, 0.36), c)
 			b.box(Vector3(0, 0.36, -0.19), Vector3(0.32, 0.28, 0.04), c * 1.35)
 			b.box(Vector3(0, 0.08, -0.12), Vector3(0.24, 0.2, 0.1), c * 0.85)
@@ -260,8 +291,9 @@ func _notice(dt: float) -> void:
 		var d := to.length()
 		var off := absf(angle_difference(_facing, atan2(-to.x, -to.z)))
 		var cone := deg_to_rad(115.0 if state == FIGHT else 68.0)
-		if d < Tune.SIGHT and (off < cone or d < 2.5) and (_clear(eyes(), p.eye()) or _clear(eyes(), p.chest())):
-			var rate := lerpf(5.0, 0.55, clampf(d / Tune.SIGHT, 0.0, 1.0))
+		var reach: float = info.view / 330.0 * Tune.SIGHT * game.view
+		if d < reach and (off < cone or d < 2.5) and (_clear(eyes(), p.eye()) or _clear(eyes(), p.chest())):
+			var rate: float = lerpf(5.0, 0.55, clampf(d / reach, 0.0, 1.0)) * p.fx.get("spotting", 1.0)
 			if p.crouched:
 				rate *= 0.55
 			if Vector2(p.velocity.x, p.velocity.z).length() < 0.5:
@@ -281,7 +313,7 @@ func _notice(dt: float) -> void:
 		_last_seen = p.global_position
 		_since_seen = 0.0
 		if state != FIGHT:
-			_react = info.react * randf_range(0.8, 1.25)
+			_react = float(info.react) * randf_range(0.8, 1.25)
 			_settled = 0.0
 			state = FIGHT
 			_path.clear()
@@ -329,7 +361,7 @@ func hit(part: String, damage: float, pen: float, along: Vector3) -> Dictionary:
 	_since_seen = 0.0
 	if state != FIGHT:
 		state = FIGHT
-		_react = maxf(_react, info.react * 0.7)
+		_react = maxf(_react, float(info.react) * 0.7)
 		game.call_help(self, _last_seen)
 	_plan = minf(_plan, 0.15)
 	return out
@@ -370,6 +402,13 @@ func _die(along: Vector3, part: String) -> void:
 		_doll.push(Ragdoll.HIP_R, flat * 0.8)
 	_mag_part.visible = true
 	_mag_part.position = Vector3.ZERO
+	var worn := []
+	for pair: Array in [[body.armor, body.armor_left], [body.helmet, body.helmet_left]]:
+		if pair[0] != "" and pair[1] > 0.0:
+			var item := Data.make(pair[0])
+			item.points = pair[1]
+			worn.append(item)
+	loot = Haul.box(Data.search_body(kind, gun, worn))
 	game.fx.drop(_gun, velocity + flat * 0.8 + Vector3(randf_range(-0.6, 0.6), 0.7, randf_range(-0.6, 0.6)))
 	game.sfx.at("fall", global_position, -4.0, 3.0)
 	game.enemy_died(self)
@@ -420,9 +459,11 @@ func _fight(dt: float) -> void:
 	_plan -= dt
 	_react -= dt
 	_cool -= dt
+	if info.get("mends", 0) > 0 and _since_seen > 4.0 and body.health() < 90.0:
+		body.mend(info.mends * dt)
 	if _busy > 0.0 and _mag == 0:
 		if _busy < 0.1:
-			_mag = 30
+			_mag = stats.mag
 		_duck = true
 		return
 	if sees or _since_seen < 0.7:
@@ -438,7 +479,9 @@ func _fight(dt: float) -> void:
 			_shoot()
 		if _plan <= 0.0 and _path.is_empty():
 			_plan = randf_range(2.6, 5.0)
-			if randf() < 0.65:
+			if randf() < info.get("rush", 0.0) and global_position.distance_to(_last_seen) > 7.0:
+				_go(_last_seen)
+			elif randf() < 0.65:
 				_take_cover()
 			else:
 				_duck = randf() < 0.5
@@ -509,28 +552,32 @@ func _shoot() -> void:
 	if _cool > 0.0 or absf(angle_difference(rotation.y, _facing)) > 0.35:
 		return
 	if _left <= 0:
-		_left = info.burst + randi_range(-1, 2)
+		_left = maxi(1, stats.burst + (randi_range(-1, 2) if stats.burst > 1 else 0))
 		_cool = randf_range(0.45, 1.1)
 		return
 	_left -= 1
 	_mag -= 1
-	_cool = 1.0 / Tune.GUN.rate * 1.15
+	_cool = 1.15 / stats.rate
 	if _mag <= 0:
 		_mag = 0
 		_busy = 2.6
 	_kick = 1.0
-	_flash_time = 0.045
+	_flash_time = 0.0 if Guns.quiet(gun.id, gun.mods) else 0.045
 	_flash.rotation.z = randf() * TAU
 	# They start wide, then settle, and moving targets are harder.
 	var p: Player = game.player
-	var spread: float = info.spread + 2.8 * exp(-_settled * 1.3) + p.velocity.length() * 0.22 + _hurt * 1.5 + (1.2 if _speed > 0.0 else 0.0) + 1.5 * body.lost("arm")
+	var spread: float = info.shake * Tune.SHAKE + stats.aim_spread + 2.8 * exp(-_settled * 1.3) + p.velocity.length() * 0.22 + _hurt * 1.5 + (1.2 if _speed > 0.0 else 0.0) + 1.5 * body.lost("arm")
 	var from := eyes() + Vector3.DOWN * 0.12
 	var goal := p.chest() if _clear(from, p.chest()) else p.eye()
 	var along := (goal - from).normalized()
 	var x := along.cross(Vector3.UP).normalized()
 	var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * deg_to_rad(spread)
 	along = (along + x * off.x + x.cross(along) * off.y).normalized()
-	game.enemy_shot(self, from, along, _gun.global_transform * Vector3(0, 0.028, -0.62))
+	var lines: Array[Vector3] = []
+	for i in stats.pellets:
+		var o := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * deg_to_rad(stats.pattern)
+		lines.append((along + x * o.x + x.cross(along) * o.y).normalized())
+	game.enemy_shot(self, from, lines, _flash.global_position)
 
 var _flash_time := 0.0
 
@@ -610,9 +657,10 @@ func _pose() -> void:
 	_head.rotation = Vector3(_pitch * 0.6 + 0.1 * _low, -0.3 * _raise, 0) - _jolt * 0.7
 	# The gun: across the chest, or up at the shoulder.
 	var rest := Transform3D(Basis.from_euler(Vector3(-0.55, 0.95, 0.1)), Vector3(0.1, 0.27 + breath, -0.24))
-	var up := Transform3D(Basis.from_euler(Vector3(_pitch + _jolt.x * 0.6, _jolt.y * 0.5, 0)), Vector3(0.09, lerpf(0.62, 0.56, _low) + breath, -0.34 + _kick * 0.03))
+	var small: bool = gun.id in Guns.SMALL
+	var up := Transform3D(Basis.from_euler(Vector3(_pitch + _jolt.x * 0.6, _jolt.y * 0.5, 0)), Vector3(0.09, lerpf(0.62, 0.56, _low) + breath, (-0.5 if small else -0.34) + _kick * 0.03))
 	var hold := rest.interpolate_with(up, _raise)
-	var left := Vector3(-0.02, -0.02, -0.27)
+	var left: Vector3 = spec.hold + Vector3(-0.02, -0.02, 0.0)
 	# Out of rounds: tip the gun, swap the magazine and get it back up.
 	var swapping := _mag == 0 and _busy > 0.0
 	_mag_part.visible = true
@@ -620,14 +668,14 @@ func _pose() -> void:
 		var t := 2.6 - _busy
 		var tip: float = keys(t, [[0.0, 0.0], [0.35, 1.0], [2.1, 1.0], [2.5, 0.0]])
 		hold = hold * Transform3D(Basis.from_euler(Vector3(0.35, 0.2, -0.6) * tip), Vector3(0, -0.12, 0.05) * tip)
-		var on_mag := Vector3(-0.01, -0.13, -0.13)
+		var on_mag: Vector3 = spec.mag
 		left = keys(t, [[0.1, left], [0.45, on_mag], [0.6, on_mag], [0.95, Vector3(-0.2, -0.45, 0.2)], [1.25, Vector3(-0.2, -0.45, 0.2)], [1.65, on_mag + Vector3(0, -0.08, 0)], [1.8, on_mag], [2.0, on_mag], [2.4, left]])
 		_mag_part.visible = t < 1.0 or t > 1.25
 		_mag_part.position = left - on_mag if t > 0.6 and t < 1.8 else Vector3.ZERO
 	else:
 		_mag_part.position = Vector3.ZERO
-	var gun := Transform3D(b, _hips.global_position) * hold
-	_gun.global_transform = gun
+	var place := Transform3D(b, _hips.global_position) * hold
+	_gun.global_transform = place
 	for side in 2:
 		var s := -1.0 if side == 0 else 1.0
 		var swing := _stride + (0.0 if side == 0 else PI)
@@ -637,7 +685,7 @@ func _pose() -> void:
 		foot += b * Vector3(0, 0, s * 0.1 * (1.0 - going))
 		Models.reach(_limbs[side * 2], _limbs[side * 2 + 1], THIGH, SHIN, root, _at + foot, -b.z + b.x * s * 0.25)
 		var shoulder := _torso.global_transform * Vector3(s * 0.235, 0.45, 0)
-		var grip := gun * (left if side == 0 else Vector3(0.0, -0.08, 0.04))
+		var grip := place * (left if side == 0 else Vector3(0.0, -0.08, 0.04))
 		Models.reach(_limbs[4 + side * 2], _limbs[5 + side * 2], ARM, ARM, shoulder, grip, b * Vector3(s * 0.7, -1.0, 0.25))
 
 ## Draws the falling body from its points.
@@ -664,3 +712,19 @@ func _flop(part_way: float) -> void:
 
 func _bone(limb: Node3D, from: Vector3, to: Vector3, front: Vector3) -> void:
 	limb.global_transform = Transform3D(Models.hang(to - from, front), from)
+
+# ---- Being searched -------------------------------------------------------
+
+## Where hands go on the body: into the coat, at the belt and inside the jacket, and the two places that hold the coat open.
+func search_spots() -> Dictionary:
+	var t := _hips.global_transform
+	# Work on whichever side is up.
+	var up := -1.0 if t.basis.z.y <= 0.0 else 1.0
+	var at := func(x: float, y: float, z: float) -> Vector3: return t * Vector3(x, y, z * up)
+	return { look = t * Vector3(0, 0.25, 0), right = [at.call(0.1, 0.36, 0.13), at.call(-0.15, 0.03, 0.09), at.call(-0.05, 0.28, 0.13)],
+		left = [at.call(-0.13, 0.42, 0.15), at.call(-0.17, 0.42, 0.15) + Vector3.UP * 0.07] }
+
+## Rocks a little while someone goes through the pockets.
+func nudge(much: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	_torso.rotation = Vector3(sin(t * 5.3) * 0.02, sin(t * 3.7) * 0.05, sin(t * 4.4) * 0.03) * much

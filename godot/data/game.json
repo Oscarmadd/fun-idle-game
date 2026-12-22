@@ -1,0 +1,7434 @@
+{
+ "guns": {
+  "pm9": {
+   "damage": 30,
+   "pen": 1,
+   "rate": 4,
+   "mag": 10,
+   "reload": 1.8,
+   "spread": 0.055,
+   "pellets": 1,
+   "range": 130,
+   "aim": 0.45,
+   "recoil": 0.02,
+   "burst": 2,
+   "noise": 260
+  },
+  "breaker": {
+   "damage": 17,
+   "pen": 1,
+   "rate": 1.1,
+   "mag": 6,
+   "reload": 3,
+   "spread": 0.085,
+   "pellets": 8,
+   "range": 90,
+   "aim": 0.5,
+   "recoil": 0.05,
+   "burst": 1,
+   "noise": 380
+  },
+  "kestrel": {
+   "damage": 27,
+   "pen": 1,
+   "rate": 12,
+   "mag": 30,
+   "reload": 2.1,
+   "spread": 0.045,
+   "pellets": 1,
+   "range": 150,
+   "aim": 0.45,
+   "recoil": 0.008,
+   "burst": 5,
+   "noise": 300
+  },
+  "kr5": {
+   "damage": 40,
+   "pen": 3,
+   "rate": 10,
+   "mag": 30,
+   "reload": 2.4,
+   "spread": 0.03,
+   "pellets": 1,
+   "range": 230,
+   "aim": 0.65,
+   "recoil": 0.011,
+   "burst": 3,
+   "noise": 420
+  },
+  "harrow": {
+   "damage": 56,
+   "pen": 3,
+   "rate": 3,
+   "mag": 10,
+   "reload": 2.6,
+   "spread": 0.012,
+   "pellets": 1,
+   "range": 380,
+   "aim": 0.95,
+   "recoil": 0.018,
+   "burst": 1,
+   "noise": 450
+  },
+  "mauler": {
+   "damage": 42,
+   "pen": 3,
+   "rate": 11,
+   "mag": 75,
+   "reload": 5.2,
+   "spread": 0.036,
+   "pellets": 1,
+   "range": 240,
+   "aim": 1.05,
+   "recoil": 0.006,
+   "burst": 8,
+   "noise": 500
+  },
+  "wisp": {
+   "damage": 34,
+   "pen": 3,
+   "rate": 14,
+   "mag": 30,
+   "reload": 2,
+   "spread": 0.036,
+   "pellets": 1,
+   "range": 170,
+   "aim": 0.4,
+   "recoil": 0.007,
+   "burst": 5,
+   "noise": 120
+  },
+  "vk308": {
+   "damage": 60,
+   "pen": 4,
+   "rate": 6,
+   "mag": 20,
+   "reload": 2.7,
+   "spread": 0.023,
+   "pellets": 1,
+   "range": 300,
+   "aim": 0.85,
+   "recoil": 0.02,
+   "burst": 2,
+   "noise": 480
+  },
+  "longbow": {
+   "damage": 125,
+   "pen": 5,
+   "rate": 0.65,
+   "mag": 5,
+   "reload": 3.4,
+   "spread": 0.004,
+   "pellets": 1,
+   "range": 560,
+   "aim": 1.35,
+   "recoil": 0.03,
+   "burst": 1,
+   "noise": 560
+  }
+ },
+ "rounds": {
+  "pm9": "pistol",
+  "kestrel": "pistol",
+  "breaker": "shell",
+  "kr5": "rifle",
+  "wisp": "rifle",
+  "mauler": "rifle",
+  "vk308": "heavy",
+  "harrow": "heavy",
+  "longbow": "heavy"
+ },
+ "ammo": {
+  "std": {
+   "name": "Standard",
+   "note": "Does what the gun says",
+   "damage": 1,
+   "pen": 0
+  },
+  "hp": {
+   "name": "Hollow-point",
+   "note": "50% more damage, but 1 class worse against armor",
+   "damage": 1.5,
+   "pen": -1
+  },
+  "ap": {
+   "name": "Armor-piercing",
+   "note": "Beats armor 2 classes higher, and 20% more damage",
+   "damage": 1.2,
+   "pen": 2
+  }
+ },
+ "mods": {
+  "iron": {
+   "view": 215
+  },
+  "dot": {
+   "slot": "sight",
+   "view": 235,
+   "aim": 0.78
+  },
+  "scope4": {
+   "slot": "sight",
+   "view": 350,
+   "aim": 1.1,
+   "spread": 0.85
+  },
+  "scope8": {
+   "slot": "sight",
+   "view": 580,
+   "aim": 1.2,
+   "spread": 0.7
+  },
+  "brake": {
+   "slot": "muzzle",
+   "recoil": 0.6
+  },
+  "suppressor": {
+   "slot": "muzzle",
+   "recoil": 0.85,
+   "noise": 0.3
+  },
+  "bigmag": {
+   "slot": "magazine",
+   "mag": 1.5,
+   "reload": 1.15
+  },
+  "fastmag": {
+   "slot": "magazine",
+   "reload": 0.7
+  }
+ },
+ "mod_slots": [
+  "sight",
+  "muzzle",
+  "magazine"
+ ],
+ "armors": {
+  "vest2": {
+   "class": 2,
+   "points": 40,
+   "slow": 1
+  },
+  "plate3": {
+   "class": 3,
+   "points": 60,
+   "slow": 0.96
+  },
+  "heavy4": {
+   "class": 4,
+   "points": 80,
+   "slow": 0.9
+  },
+  "fort5": {
+   "class": 5,
+   "points": 105,
+   "slow": 0.84
+  }
+ },
+ "helmets": {
+  "cap2": {
+   "class": 2,
+   "points": 18
+  },
+  "helm3": {
+   "class": 3,
+   "points": 30
+  },
+  "helm4": {
+   "class": 4,
+   "points": 40
+  }
+ },
+ "packs": {
+  "sling": {
+   "w": 4,
+   "h": 3
+  },
+  "field": {
+   "w": 5,
+   "h": 5
+  },
+  "hauler": {
+   "w": 6,
+   "h": 7
+  },
+  "trek": {
+   "w": 7,
+   "h": 8
+  }
+ },
+ "pouches": [
+  {
+   "w": 2,
+   "h": 2
+  },
+  {
+   "w": 3,
+   "h": 2
+  },
+  {
+   "w": 3,
+   "h": 3
+  }
+ ],
+ "eyes": {
+  "torch": {
+   "night": 0.68,
+   "bright": true
+  },
+  "nvg": {
+   "night": 0.96
+  },
+  "thermal": {
+   "night": 1,
+   "seesThrough": true
+  }
+ },
+ "weather": {
+  "clear": {
+   "name": "Overcast",
+   "note": "Nothing in the way",
+   "weight": 40,
+   "view": 1,
+   "hear": 1,
+   "rain": 0
+  },
+  "rain": {
+   "name": "Rain",
+   "note": "Shots carry 25% less far",
+   "weight": 32,
+   "view": 0.95,
+   "hear": 0.75,
+   "rain": 90
+  },
+  "fog": {
+   "name": "Fog",
+   "note": "Everyone sees 35% less far",
+   "weight": 14,
+   "view": 0.65,
+   "hear": 0.9,
+   "rain": 0
+  },
+  "storm": {
+   "name": "Storm",
+   "note": "See 20% less far, and shots carry 40% less far",
+   "weight": 14,
+   "view": 0.8,
+   "hear": 0.6,
+   "rain": 200
+  }
+ },
+ "night": {
+  "view": 0.5,
+  "enemyView": 0.68,
+  "extraLoot": 0.35,
+  "xp": 1.25
+ },
+ "supplies": {
+  "bandage": 4,
+  "medkit": 2,
+  "grenade": 2
+ },
+ "medical": {
+  "healAmount": 60,
+  "bandageAmount": 12,
+  "healTime": 3.6,
+  "bandageTime": 2.2,
+  "bleedDamage": 1.1,
+  "bleedChance": 0.1
+ },
+ "enemies": {
+  "scav": {
+   "name": "Scavenger",
+   "hp": 80,
+   "armor": 0,
+   "react": 0.75,
+   "shake": 8,
+   "guns": [
+    "pm9",
+    "pm9",
+    "breaker",
+    "kestrel"
+   ],
+   "view": 300
+  },
+  "deserter": {
+   "name": "Deserter",
+   "hp": 100,
+   "armor": 2,
+   "react": 0.65,
+   "shake": 6.5,
+   "guns": [
+    "kestrel",
+    "kr5",
+    "breaker"
+   ],
+   "view": 330
+  },
+  "guard": {
+   "name": "Checkpoint guard",
+   "hp": 105,
+   "armor": 3,
+   "react": 0.55,
+   "shake": 5.4,
+   "guns": [
+    "kr5",
+    "kr5",
+    "vk308"
+   ],
+   "view": 350
+  },
+  "rival": {
+   "name": "Rival operator",
+   "hp": 110,
+   "armor": 3,
+   "react": 0.5,
+   "shake": 5,
+   "guns": [
+    "kr5",
+    "kestrel",
+    "vk308",
+    "longbow"
+   ],
+   "view": 380
+  },
+  "boss": {
+   "name": "The Warden",
+   "hp": 230,
+   "armor": 4,
+   "react": 0.45,
+   "shake": 4.2,
+   "guns": [
+    "vk308"
+   ],
+   "view": 370
+  },
+  "butcher": {
+   "name": "The Butcher",
+   "hp": 250,
+   "armor": 4,
+   "react": 0.6,
+   "shake": 6,
+   "guns": [
+    "mauler"
+   ],
+   "view": 330,
+   "rush": 0.95
+  },
+  "vesna": {
+   "name": "Mother Vesna",
+   "hp": 190,
+   "armor": 3,
+   "react": 0.5,
+   "shake": 5,
+   "guns": [
+    "breaker",
+    "kestrel"
+   ],
+   "view": 330,
+   "mends": 6
+  },
+  "heron": {
+   "name": "The Heron",
+   "hp": 150,
+   "armor": 3,
+   "react": 0.7,
+   "shake": 5,
+   "guns": [
+    "longbow"
+   ],
+   "view": 520,
+   "rush": 0.05
+  },
+  "crew": {
+   "name": "Bodyguard",
+   "hp": 105,
+   "armor": 3,
+   "react": 0.6,
+   "shake": 6,
+   "guns": [
+    "kr5",
+    "kestrel",
+    "breaker"
+   ],
+   "view": 340
+  }
+ },
+ "bosses": {
+  "boss": {
+   "home": "checkpoint",
+   "chance": 0.28,
+   "crew": 0,
+   "drops": "badge",
+   "rumor": "The Warden’s car was seen at the checkpoint.",
+   "style": "A battle rifle, thick armor and his whole garrison."
+  },
+  "butcher": {
+   "home": "warehouse",
+   "chance": 0.18,
+   "crew": 2,
+   "drops": "hook",
+   "rumor": "Machine-gun fire from the freight warehouse last night.",
+   "style": "Heavy armor, a machine gun and no patience. He comes to you."
+  },
+  "vesna": {
+   "home": "clinic",
+   "chance": 0.18,
+   "crew": 2,
+   "drops": "vial",
+   "rumor": "Candles are burning in the clinic again.",
+   "style": "She patches herself up if you give her time."
+  },
+  "heron": {
+   "home": "radio",
+   "chance": 0.18,
+   "crew": 1,
+   "drops": "rangefinder",
+   "rumor": "Someone is sniping from the radio station.",
+   "style": "A marksman who never comes close."
+  }
+ },
+ "grenade": {
+  "damage": 130,
+  "radius": 56,
+  "fuse": 0.9
+ },
+ "legendary": {
+  "chance": 0.005,
+  "softPity": 120,
+  "hardPity": 200,
+  "firstBy": 25
+ },
+ "rarities": {
+  "common": {
+   "name": "Common",
+   "color": "#a9a595"
+  },
+  "uncommon": {
+   "name": "Uncommon",
+   "color": "#8fa56b"
+  },
+  "rare": {
+   "name": "Rare",
+   "color": "#6f9bb3"
+  },
+  "epic": {
+   "name": "Epic",
+   "color": "#a583b0"
+  },
+  "legendary": {
+   "name": "Legendary",
+   "color": "#d9a441"
+  }
+ },
+ "auto": [
+  "kestrel",
+  "kr5",
+  "mauler",
+  "wisp"
+ ],
+ "limit": 1800,
+ "items": {
+  "pm9": {
+   "name": "PM-9 pistol",
+   "kind": "gun",
+   "size": [
+    2,
+    1
+   ],
+   "value": 900,
+   "rarity": "common",
+   "about": "A tired service pistol. Fine up close, poor against armor.",
+   "use": "Equip as your main gun.",
+   "icon": [
+    64,
+    768,
+    128,
+    64
+   ]
+  },
+  "breaker": {
+   "name": "Breaker 12 shotgun",
+   "kind": "gun",
+   "size": [
+    4,
+    1
+   ],
+   "value": 5200,
+   "rarity": "common",
+   "about": "Pump-action. Brutal inside buildings, useless across a field.",
+   "use": "Equip for clearing rooms.",
+   "icon": [
+    192,
+    768,
+    256,
+    64
+   ]
+  },
+  "kestrel": {
+   "name": "Kestrel SMG",
+   "kind": "gun",
+   "size": [
+    3,
+    2
+   ],
+   "value": 8400,
+   "rarity": "uncommon",
+   "about": "Light and quick to aim. Struggles against class 3 armor.",
+   "use": "Equip for close to mid range.",
+   "icon": [
+    384,
+    320,
+    192,
+    128
+   ]
+  },
+  "kr5": {
+   "name": "KR-5 carbine",
+   "kind": "gun",
+   "size": [
+    4,
+    2
+   ],
+   "value": 16500,
+   "rarity": "uncommon",
+   "about": "The dependable all-rounder. Beats class 3 armor.",
+   "use": "Equip for most raids.",
+   "icon": [
+    576,
+    320,
+    256,
+    128
+   ]
+  },
+  "vk308": {
+   "name": "VK-308 battle rifle",
+   "kind": "gun",
+   "size": [
+    5,
+    2
+   ],
+   "value": 28000,
+   "rarity": "rare",
+   "about": "Heavy rounds that beat class 4 armor, with a hard kick.",
+   "use": "Equip for long fights against armored enemies.",
+   "icon": [
+    0,
+    512,
+    320,
+    128
+   ]
+  },
+  "longbow": {
+   "name": "Longbow bolt rifle",
+   "kind": "gun",
+   "size": [
+    5,
+    1
+   ],
+   "value": 36000,
+   "rarity": "rare",
+   "about": "One slow, precise shot at a time. Usually one is enough.",
+   "use": "Equip to engage from far away. Fit a marksman scope to make the most of it.",
+   "icon": [
+    448,
+    768,
+    320,
+    64
+   ]
+  },
+  "harrow": {
+   "name": "Harrow hunting rifle",
+   "kind": "gun",
+   "size": [
+    5,
+    1
+   ],
+   "value": 21000,
+   "rarity": "uncommon",
+   "about": "Semi-automatic, wooden and older than you are.",
+   "use": "Equip for patient fights at long range. Beats class 3 armor.",
+   "icon": [
+    0,
+    896,
+    320,
+    64
+   ]
+  },
+  "mauler": {
+   "name": "Mauler machine gun",
+   "kind": "gun",
+   "size": [
+    5,
+    2
+   ],
+   "value": 39000,
+   "rarity": "epic",
+   "about": "Seventy-five rounds and no manners. Takes an age to reload.",
+   "use": "Equip to keep several enemies pinned at once.",
+   "icon": [
+    320,
+    512,
+    320,
+    128
+   ]
+  },
+  "wisp": {
+   "name": "Wisp silenced carbine",
+   "kind": "gun",
+   "size": [
+    4,
+    2
+   ],
+   "value": 44000,
+   "rarity": "epic",
+   "about": "Its barrel is one long suppressor. You hear the bolt, not the shot.",
+   "use": "Equip to fight up close without waking the valley.",
+   "icon": [
+    640,
+    512,
+    256,
+    128
+   ]
+  },
+  "dot": {
+   "name": "Red dot sight",
+   "kind": "mod",
+   "size": [
+    1,
+    1
+   ],
+   "value": 2400,
+   "rarity": "uncommon",
+   "about": "Lines up faster than iron sights.",
+   "use": "Fits any sight slot. Aim 22% faster.",
+   "icon": [
+    320,
+    896,
+    64,
+    64
+   ]
+  },
+  "scope4": {
+   "name": "4x scope",
+   "kind": "mod",
+   "size": [
+    2,
+    1
+   ],
+   "value": 6200,
+   "rarity": "rare",
+   "about": "Clear glass for medium range.",
+   "use": "Fits any sight slot. Magnifies 4 times, slightly slower to aim.",
+   "icon": [
+    384,
+    896,
+    128,
+    64
+   ]
+  },
+  "scope8": {
+   "name": "8x marksman scope",
+   "kind": "mod",
+   "size": [
+    2,
+    1
+   ],
+   "value": 11500,
+   "rarity": "rare",
+   "about": "Built for the Longbow, but it fits anything.",
+   "use": "Fits any sight slot. Magnifies 8 times.",
+   "icon": [
+    512,
+    896,
+    128,
+    64
+   ]
+  },
+  "brake": {
+   "name": "Muzzle brake",
+   "kind": "mod",
+   "size": [
+    1,
+    1
+   ],
+   "value": 2900,
+   "rarity": "uncommon",
+   "about": "Vents gas sideways to tame the kick.",
+   "use": "Fits any muzzle slot. 40% less recoil.",
+   "icon": [
+    640,
+    896,
+    64,
+    64
+   ]
+  },
+  "suppressor": {
+   "name": "Suppressor",
+   "kind": "mod",
+   "size": [
+    2,
+    1
+   ],
+   "value": 8800,
+   "rarity": "rare",
+   "about": "Heavy, scorched and worth every gram.",
+   "use": "Fits any muzzle slot. Shots are heard from 70% less far away.",
+   "icon": [
+    704,
+    896,
+    128,
+    64
+   ]
+  },
+  "bigmag": {
+   "name": "Extended magazine",
+   "kind": "mod",
+   "size": [
+    1,
+    2
+   ],
+   "value": 3300,
+   "rarity": "uncommon",
+   "about": "More rounds, more weight.",
+   "use": "Fits any magazine slot. Holds 50% more, reloads a little slower.",
+   "icon": [
+    896,
+    512,
+    64,
+    128
+   ]
+  },
+  "fastmag": {
+   "name": "Taped magazines",
+   "kind": "mod",
+   "size": [
+    1,
+    1
+   ],
+   "value": 2100,
+   "rarity": "uncommon",
+   "about": "Two magazines and a lot of tape.",
+   "use": "Fits any magazine slot. Reload 30% faster.",
+   "icon": [
+    832,
+    896,
+    64,
+    64
+   ]
+  },
+  "vest2": {
+   "name": "Soft vest (class 2)",
+   "kind": "armor",
+   "size": [
+    2,
+    2
+   ],
+   "value": 4800,
+   "rarity": "common",
+   "about": "Stops pistol rounds, most of the time.",
+   "use": "Wear it. Protects chest and stomach.",
+   "icon": [
+    0,
+    640,
+    128,
+    128
+   ]
+  },
+  "plate3": {
+   "name": "Plate carrier (class 3)",
+   "kind": "armor",
+   "size": [
+    3,
+    3
+   ],
+   "value": 15500,
+   "rarity": "uncommon",
+   "about": "Steel plates front and back.",
+   "use": "Wear it. Protects chest and stomach.",
+   "icon": [
+    704,
+    0,
+    192,
+    192
+   ]
+  },
+  "heavy4": {
+   "name": "Assault armor (class 4)",
+   "kind": "armor",
+   "size": [
+    3,
+    3
+   ],
+   "value": 34000,
+   "rarity": "rare",
+   "about": "Stops carbine rounds, but you feel the weight.",
+   "use": "Wear it. Strong protection, 10% slower.",
+   "icon": [
+    0,
+    320,
+    192,
+    192
+   ]
+  },
+  "fort5": {
+   "name": "Bulwark armor (class 5)",
+   "kind": "armor",
+   "size": [
+    3,
+    4
+   ],
+   "value": 72000,
+   "rarity": "epic",
+   "about": "Ceramic plates on every side. It creaks.",
+   "use": "Wear it. The best protection there is, but 16% slower.",
+   "icon": [
+    256,
+    0,
+    192,
+    256
+   ]
+  },
+  "cap2": {
+   "name": "Bump helmet (class 2)",
+   "kind": "helmet",
+   "size": [
+    2,
+    2
+   ],
+   "value": 3600,
+   "rarity": "common",
+   "about": "Better than nothing.",
+   "use": "Wear it. Protects your head.",
+   "icon": [
+    128,
+    640,
+    128,
+    128
+   ]
+  },
+  "helm3": {
+   "name": "Combat helmet (class 3)",
+   "kind": "helmet",
+   "size": [
+    2,
+    2
+   ],
+   "value": 14000,
+   "rarity": "rare",
+   "about": "Dented once already, and it held.",
+   "use": "Wear it. Good head protection.",
+   "icon": [
+    256,
+    640,
+    128,
+    128
+   ]
+  },
+  "helm4": {
+   "name": "Assault helmet (class 4)",
+   "kind": "helmet",
+   "size": [
+    2,
+    2
+   ],
+   "value": 31000,
+   "rarity": "epic",
+   "about": "With a steel visor that only sticks sometimes.",
+   "use": "Wear it. The best head protection there is.",
+   "icon": [
+    384,
+    640,
+    128,
+    128
+   ]
+  },
+  "sling": {
+   "name": "Sling bag",
+   "kind": "pack",
+   "size": [
+    2,
+    2
+   ],
+   "value": 1500,
+   "rarity": "common",
+   "about": "Room for 12 squares of loot.",
+   "use": "Wear it to carry loot.",
+   "icon": [
+    512,
+    640,
+    128,
+    128
+   ]
+  },
+  "field": {
+   "name": "Field pack",
+   "kind": "pack",
+   "size": [
+    3,
+    3
+   ],
+   "value": 7400,
+   "rarity": "uncommon",
+   "about": "Room for 25 squares of loot.",
+   "use": "Wear it to carry more loot.",
+   "icon": [
+    192,
+    320,
+    192,
+    192
+   ]
+  },
+  "hauler": {
+   "name": "Hauler rucksack",
+   "kind": "pack",
+   "size": [
+    4,
+    4
+   ],
+   "value": 21000,
+   "rarity": "rare",
+   "about": "Room for 42 squares of loot.",
+   "use": "Wear it to carry the most loot.",
+   "icon": [
+    448,
+    0,
+    256,
+    256
+   ]
+  },
+  "trek": {
+   "name": "Expedition pack",
+   "kind": "pack",
+   "size": [
+    4,
+    5
+   ],
+   "value": 46000,
+   "rarity": "epic",
+   "about": "Room for 56 squares of loot, and a sleeping bag strap.",
+   "use": "Wear it to carry everything you can find.",
+   "icon": [
+    0,
+    0,
+    256,
+    320
+   ]
+  },
+  "torch": {
+   "name": "Headlamp",
+   "kind": "eyes",
+   "size": [
+    1,
+    1
+   ],
+   "value": 2600,
+   "rarity": "common",
+   "about": "Two hours of light, and everyone can see it.",
+   "use": "Wear it at night. See farther, but enemies spot you sooner.",
+   "icon": [
+    896,
+    896,
+    64,
+    64
+   ]
+  },
+  "nvg": {
+   "name": "Night vision goggles",
+   "kind": "eyes",
+   "size": [
+    2,
+    1
+   ],
+   "value": 27000,
+   "rarity": "rare",
+   "about": "Green, grainy and worth every coin.",
+   "use": "Wear it at night to see almost as far as by day.",
+   "icon": [
+    0,
+    960,
+    128,
+    64
+   ]
+  },
+  "thermal": {
+   "name": "Thermal goggles",
+   "kind": "eyes",
+   "size": [
+    2,
+    1
+   ],
+   "value": 82000,
+   "rarity": "epic",
+   "about": "Warm things glow. It feels like cheating.",
+   "use": "Wear it to see through darkness, fog and storms.",
+   "icon": [
+    128,
+    960,
+    128,
+    64
+   ]
+  },
+  "pistol_std": {
+   "name": "Pistol rounds",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 50,
+   "value": 450,
+   "rarity": "common",
+   "about": "Plain, dependable and never quite enough.",
+   "use": "Loads the PM-9 and Kestrel.",
+   "icon": [
+    256,
+    960,
+    64,
+    64
+   ]
+  },
+  "pistol_hp": {
+   "name": "Pistol hollow-points",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 50,
+   "value": 900,
+   "rarity": "uncommon",
+   "about": "Opens up on impact. Hates armor.",
+   "use": "Loads the PM-9 and Kestrel. Half as much damage again, but worse against armor.",
+   "icon": [
+    320,
+    960,
+    64,
+    64
+   ]
+  },
+  "pistol_ap": {
+   "name": "Pistol AP rounds",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 50,
+   "value": 2800,
+   "rarity": "rare",
+   "about": "Hardened tips, counted twice before they are sold.",
+   "use": "Loads the PM-9 and Kestrel. Goes through armor 2 classes heavier.",
+   "icon": [
+    384,
+    960,
+    64,
+    64
+   ]
+  },
+  "shell_std": {
+   "name": "Shotgun rounds",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 20,
+   "value": 400,
+   "rarity": "common",
+   "about": "Plain, dependable and never quite enough.",
+   "use": "Loads the Breaker 12.",
+   "icon": [
+    448,
+    960,
+    64,
+    64
+   ]
+  },
+  "shell_hp": {
+   "name": "Shotgun hollow-points",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 20,
+   "value": 1000,
+   "rarity": "uncommon",
+   "about": "Opens up on impact. Hates armor.",
+   "use": "Loads the Breaker 12. Half as much damage again, but worse against armor.",
+   "icon": [
+    512,
+    960,
+    64,
+    64
+   ]
+  },
+  "shell_ap": {
+   "name": "Shotgun slugs",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 20,
+   "value": 2700,
+   "rarity": "rare",
+   "about": "Hardened tips, counted twice before they are sold.",
+   "use": "Loads the Breaker 12. Goes through armor 2 classes heavier.",
+   "icon": [
+    576,
+    960,
+    64,
+    64
+   ]
+  },
+  "rifle_std": {
+   "name": "Rifle rounds",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 60,
+   "value": 900,
+   "rarity": "common",
+   "about": "Plain, dependable and never quite enough.",
+   "use": "Loads the KR-5, Wisp and Mauler.",
+   "icon": [
+    640,
+    960,
+    64,
+    64
+   ]
+  },
+  "rifle_hp": {
+   "name": "Rifle hollow-points",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 60,
+   "value": 1300,
+   "rarity": "uncommon",
+   "about": "Opens up on impact. Hates armor.",
+   "use": "Loads the KR-5, Wisp and Mauler. Half as much damage again, but worse against armor.",
+   "icon": [
+    704,
+    960,
+    64,
+    64
+   ]
+  },
+  "rifle_ap": {
+   "name": "Rifle AP rounds",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 60,
+   "value": 4200,
+   "rarity": "rare",
+   "about": "Hardened tips, counted twice before they are sold.",
+   "use": "Loads the KR-5, Wisp and Mauler. Goes through armor 2 classes heavier.",
+   "icon": [
+    768,
+    960,
+    64,
+    64
+   ]
+  },
+  "heavy_std": {
+   "name": "Heavy rifle rounds",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 40,
+   "value": 1200,
+   "rarity": "common",
+   "about": "Plain, dependable and never quite enough.",
+   "use": "Loads the VK-308, Harrow and Longbow.",
+   "icon": [
+    832,
+    960,
+    64,
+    64
+   ]
+  },
+  "heavy_hp": {
+   "name": "Heavy rifle hollow-points",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 40,
+   "value": 1700,
+   "rarity": "uncommon",
+   "about": "Opens up on impact. Hates armor.",
+   "use": "Loads the VK-308, Harrow and Longbow. Half as much damage again, but worse against armor.",
+   "icon": [
+    896,
+    960,
+    64,
+    64
+   ]
+  },
+  "heavy_ap": {
+   "name": "Heavy rifle AP rounds",
+   "kind": "ammo",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 40,
+   "value": 6800,
+   "rarity": "rare",
+   "about": "Hardened tips, counted twice before they are sold.",
+   "use": "Loads the VK-308, Harrow and Longbow. Goes through armor 2 classes heavier.",
+   "icon": [
+    960,
+    960,
+    64,
+    64
+   ]
+  },
+  "bandage": {
+   "name": "Bandages",
+   "kind": "supply",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 4,
+   "value": 200,
+   "rarity": "common",
+   "about": "Four clean rolls in waxed paper.",
+   "use": "Carry them in a raid and press X. Each one stops bleeding and heals a little.",
+   "icon": [
+    0,
+    1024,
+    64,
+    64
+   ]
+  },
+  "medkit": {
+   "name": "Medkit",
+   "kind": "supply",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 2,
+   "value": 450,
+   "rarity": "common",
+   "about": "Dressings, clamps and a needle, enough for two bad moments.",
+   "use": "Carry it in a raid and press Q. Heals a lot and stops bleeding. Works twice.",
+   "icon": [
+    64,
+    1024,
+    64,
+    64
+   ]
+  },
+  "grenade": {
+   "name": "Grenades",
+   "kind": "supply",
+   "size": [
+    1,
+    1
+   ],
+   "stack": 2,
+   "value": 800,
+   "rarity": "uncommon",
+   "about": "A pair, with the pins taped down for the walk.",
+   "use": "Carry them in a raid and press G to throw one.",
+   "icon": [
+    128,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_farm": {
+   "name": "Farm cellar key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 14000,
+   "rarity": "rare",
+   "about": "The tag is worn, but you can still read it.",
+   "use": "Opens the farm cellar. Carry it in a raid.",
+   "icon": [
+    192,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_motel": {
+   "name": "Motel strongroom key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 22000,
+   "rarity": "rare",
+   "about": "The tag is worn, but you can still read it.",
+   "use": "Opens the motel strongroom. Carry it in a raid.",
+   "icon": [
+    256,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_fuel": {
+   "name": "Fuel stop lock-up key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 20000,
+   "rarity": "rare",
+   "about": "The tag is worn, but you can still read it.",
+   "use": "Opens the fuel stop lock-up. Carry it in a raid.",
+   "icon": [
+    320,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_warehouse": {
+   "name": "Customs cage key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 30000,
+   "rarity": "epic",
+   "about": "The tag is worn, but you can still read it.",
+   "use": "Opens the customs cage. Carry it in a raid.",
+   "icon": [
+    384,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_sawmill": {
+   "name": "Foreman’s shed key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 14000,
+   "rarity": "rare",
+   "about": "The tag is worn, but you can still read it.",
+   "use": "Opens the foreman’s shed. Carry it in a raid.",
+   "icon": [
+    448,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_clinic": {
+   "name": "Pharmacy store key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 30000,
+   "rarity": "epic",
+   "about": "The tag is worn, but you can still read it.",
+   "use": "Opens the pharmacy store. Carry it in a raid.",
+   "icon": [
+    512,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_checkpoint": {
+   "name": "Checkpoint armory key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 42000,
+   "rarity": "epic",
+   "about": "The tag is worn, but you can still read it.",
+   "use": "Opens the checkpoint armory. Carry it in a raid.",
+   "icon": [
+    576,
+    1024,
+    64,
+    64
+   ]
+  },
+  "key_radio": {
+   "name": "Transmitter room key",
+   "kind": "key",
+   "size": [
+    1,
+    1
+   ],
+   "value": 32000,
+   "rarity": "epic",
+   "about": "The tag is worn, but you can still read it.",
+   "use": "Opens the transmitter room. Carry it in a raid.",
+   "icon": [
+    640,
+    1024,
+    64,
+    64
+   ]
+  },
+  "bolts": {
+   "name": "Box of bolts",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 420,
+   "rarity": "common",
+   "about": "Mixed sizes, mostly rusty.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    704,
+    1024,
+    64,
+    64
+   ]
+  },
+  "planks": {
+   "name": "Bundle of planks",
+   "kind": "material",
+   "size": [
+    2,
+    1
+   ],
+   "value": 500,
+   "rarity": "common",
+   "about": "Dry enough to build with.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    768,
+    1024,
+    128,
+    64
+   ]
+  },
+  "tape": {
+   "name": "Duct tape",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 380,
+   "rarity": "common",
+   "about": "Holds the hideout together.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    896,
+    1024,
+    64,
+    64
+   ]
+  },
+  "hose": {
+   "name": "Rubber hose",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 520,
+   "rarity": "common",
+   "about": "Cracked, but it still holds pressure.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    960,
+    1024,
+    64,
+    64
+   ]
+  },
+  "wires": {
+   "name": "Copper wiring",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 760,
+   "rarity": "uncommon",
+   "about": "Stripped from a wall.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    0,
+    1088,
+    64,
+    64
+   ]
+  },
+  "lamp": {
+   "name": "Work lamp",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 680,
+   "rarity": "uncommon",
+   "about": "Cracked glass, working bulb.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    64,
+    1088,
+    64,
+    64
+   ]
+  },
+  "battery": {
+   "name": "Car battery",
+   "kind": "material",
+   "size": [
+    2,
+    1
+   ],
+   "value": 2100,
+   "rarity": "uncommon",
+   "about": "Heavy, and it still has a charge.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    128,
+    1088,
+    128,
+    64
+   ]
+  },
+  "fuel": {
+   "name": "Jerry can",
+   "kind": "material",
+   "size": [
+    1,
+    2
+   ],
+   "value": 2600,
+   "rarity": "uncommon",
+   "about": "Twenty litres of somebody else’s diesel.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    640,
+    640,
+    64,
+    128
+   ]
+  },
+  "toolkit": {
+   "name": "Tool set",
+   "kind": "material",
+   "size": [
+    2,
+    1
+   ],
+   "value": 3400,
+   "rarity": "rare",
+   "about": "Complete, which is rare out here.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    256,
+    1088,
+    128,
+    64
+   ]
+  },
+  "circuit": {
+   "name": "Circuit board",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 2900,
+   "rarity": "rare",
+   "about": "Pulled from military radio gear.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    384,
+    1088,
+    64,
+    64
+   ]
+  },
+  "paint": {
+   "name": "Tin of paint",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 640,
+   "rarity": "common",
+   "about": "Army green. It is always army green.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    448,
+    1088,
+    64,
+    64
+   ]
+  },
+  "cement": {
+   "name": "Bag of cement",
+   "kind": "material",
+   "size": [
+    2,
+    2
+   ],
+   "value": 1500,
+   "rarity": "uncommon",
+   "about": "Heavy, dusty and mostly dry.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    704,
+    640,
+    128,
+    128
+   ]
+  },
+  "pipe": {
+   "name": "Steel pipe",
+   "kind": "material",
+   "size": [
+    2,
+    1
+   ],
+   "value": 980,
+   "rarity": "common",
+   "about": "Threaded at one end.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    512,
+    1088,
+    128,
+    64
+   ]
+  },
+  "cloth": {
+   "name": "Roll of canvas",
+   "kind": "material",
+   "size": [
+    2,
+    1
+   ],
+   "value": 720,
+   "rarity": "common",
+   "about": "Cut from a truck cover.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    640,
+    1088,
+    128,
+    64
+   ]
+  },
+  "fan": {
+   "name": "Cooling fan",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1300,
+   "rarity": "uncommon",
+   "about": "Spins, with some encouragement.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    768,
+    1088,
+    64,
+    64
+   ]
+  },
+  "fuse": {
+   "name": "Fuse box",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1250,
+   "rarity": "uncommon",
+   "about": "Two of the fuses are nails.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    832,
+    1088,
+    64,
+    64
+   ]
+  },
+  "gauge": {
+   "name": "Pressure gauge",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1700,
+   "rarity": "uncommon",
+   "about": "Reads high, but it reads high every time.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    896,
+    1088,
+    64,
+    64
+   ]
+  },
+  "motor": {
+   "name": "Electric motor",
+   "kind": "material",
+   "size": [
+    2,
+    1
+   ],
+   "value": 3900,
+   "rarity": "rare",
+   "about": "From a lift that no longer goes anywhere.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    0,
+    1152,
+    128,
+    64
+   ]
+  },
+  "filter": {
+   "name": "Filter cartridge",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1900,
+   "rarity": "uncommon",
+   "about": "Good for air, water and the end of a rifle.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    128,
+    1152,
+    64,
+    64
+   ]
+  },
+  "psu": {
+   "name": "Power supply",
+   "kind": "material",
+   "size": [
+    2,
+    1
+   ],
+   "value": 4600,
+   "rarity": "rare",
+   "about": "Still has its warranty sticker.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    192,
+    1152,
+    128,
+    64
+   ]
+  },
+  "gpu": {
+   "name": "Graphics card",
+   "kind": "material",
+   "size": [
+    2,
+    1
+   ],
+   "value": 32000,
+   "rarity": "epic",
+   "about": "Worth more than the building you found it in.",
+   "use": "Install it in the crypto farm, or sell it.",
+   "icon": [
+    320,
+    1152,
+    128,
+    64
+   ]
+  },
+  "parts": {
+   "name": "Gun parts",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1500,
+   "rarity": "uncommon",
+   "about": "Springs, pins and one good bolt carrier.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    448,
+    1152,
+    64,
+    64
+   ]
+  },
+  "powder": {
+   "name": "Gunpowder",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1350,
+   "rarity": "uncommon",
+   "about": "Keep it away from the stove.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    512,
+    1152,
+    64,
+    64
+   ]
+  },
+  "usb": {
+   "name": "USB stick",
+   "kind": "material",
+   "size": [
+    1,
+    1
+   ],
+   "value": 2300,
+   "rarity": "uncommon",
+   "about": "Holiday photos and something encrypted.",
+   "use": "Building material for the hideout.",
+   "icon": [
+    576,
+    1152,
+    64,
+    64
+   ]
+  },
+  "stew": {
+   "name": "Canned stew",
+   "kind": "food",
+   "size": [
+    1,
+    1
+   ],
+   "value": 560,
+   "rarity": "common",
+   "about": "The label has been gone for years.",
+   "use": "Food for the hideout, its kitchen and your crews.",
+   "icon": [
+    640,
+    1152,
+    64,
+    64
+   ]
+  },
+  "sugar": {
+   "name": "Bag of sugar",
+   "kind": "food",
+   "size": [
+    1,
+    1
+   ],
+   "value": 620,
+   "rarity": "common",
+   "about": "One solid lump.",
+   "use": "Food for the hideout, its kitchen and your crews.",
+   "icon": [
+    704,
+    1152,
+    64,
+    64
+   ]
+  },
+  "coffee": {
+   "name": "Ground coffee",
+   "kind": "food",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1050,
+   "rarity": "uncommon",
+   "about": "The real thing, not chicory.",
+   "use": "Food for the hideout, its kitchen and your crews.",
+   "icon": [
+    768,
+    1152,
+    64,
+    64
+   ]
+  },
+  "water": {
+   "name": "Clean water",
+   "kind": "food",
+   "size": [
+    1,
+    2
+   ],
+   "value": 1500,
+   "rarity": "uncommon",
+   "about": "Boiled, filtered and boiled again.",
+   "use": "Food for the hideout, its kitchen and your crews.",
+   "icon": [
+    832,
+    640,
+    64,
+    128
+   ]
+  },
+  "ration": {
+   "name": "Hot ration",
+   "kind": "food",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1900,
+   "rarity": "uncommon",
+   "about": "Wrapped in a towel to keep it warm.",
+   "use": "Feeds a salvage crew, or eat one before a raid for 25% more experience.",
+   "icon": [
+    832,
+    1152,
+    64,
+    64
+   ]
+  },
+  "moonshine": {
+   "name": "Moonshine",
+   "kind": "food",
+   "size": [
+    1,
+    2
+   ],
+   "value": 8200,
+   "rarity": "rare",
+   "about": "Clear, legal nowhere and accepted everywhere.",
+   "use": "Bribes, trades and medical cleaning. Or sell it.",
+   "icon": [
+    896,
+    640,
+    64,
+    128
+   ]
+  },
+  "saline": {
+   "name": "Saline bag",
+   "kind": "medical",
+   "size": [
+    1,
+    1
+   ],
+   "value": 900,
+   "rarity": "uncommon",
+   "about": "Sealed and in date.",
+   "use": "Medical supply for the hideout.",
+   "icon": [
+    896,
+    1152,
+    64,
+    64
+   ]
+  },
+  "pills": {
+   "name": "Painkillers",
+   "kind": "medical",
+   "size": [
+    1,
+    1
+   ],
+   "value": 620,
+   "rarity": "common",
+   "about": "Half a bottle.",
+   "use": "Medical supply for the hideout.",
+   "icon": [
+    960,
+    1152,
+    64,
+    64
+   ]
+  },
+  "surgery": {
+   "name": "Surgical kit",
+   "kind": "medical",
+   "size": [
+    2,
+    1
+   ],
+   "value": 4300,
+   "rarity": "rare",
+   "about": "Clean steel in a canvas roll.",
+   "use": "Medical supply for the hideout.",
+   "icon": [
+    0,
+    1216,
+    128,
+    64
+   ]
+  },
+  "reagent": {
+   "name": "Chemical reagent",
+   "kind": "medical",
+   "size": [
+    1,
+    1
+   ],
+   "value": 2400,
+   "rarity": "uncommon",
+   "about": "The skull on the label is not decoration.",
+   "use": "Medical supply for the hideout.",
+   "icon": [
+    128,
+    1216,
+    64,
+    64
+   ]
+  },
+  "stims": {
+   "name": "Combat stimulant",
+   "kind": "medical",
+   "size": [
+    1,
+    1
+   ],
+   "value": 9800,
+   "rarity": "epic",
+   "about": "One jab and nothing hurts for five minutes.",
+   "use": "Take one before a raid to take 20% less damage.",
+   "icon": [
+    192,
+    1216,
+    64,
+    64
+   ]
+  },
+  "smokes": {
+   "name": "Carton of cigarettes",
+   "kind": "valuable",
+   "size": [
+    1,
+    1
+   ],
+   "value": 650,
+   "rarity": "common",
+   "about": "The old currency.",
+   "use": "Only worth money. Sell it to a vendor or on the flea market.",
+   "icon": [
+    256,
+    1216,
+    64,
+    64
+   ]
+  },
+  "lighter": {
+   "name": "Engraved lighter",
+   "kind": "valuable",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1300,
+   "rarity": "uncommon",
+   "about": "“To M., for the road.”",
+   "use": "Only worth money. Sell it to a vendor or on the flea market.",
+   "icon": [
+    320,
+    1216,
+    64,
+    64
+   ]
+  },
+  "watch": {
+   "name": "Mechanical watch",
+   "kind": "valuable",
+   "size": [
+    1,
+    1
+   ],
+   "value": 3400,
+   "rarity": "rare",
+   "about": "Still ticking.",
+   "use": "Only worth money. Sell it to a vendor or on the flea market.",
+   "icon": [
+    384,
+    1216,
+    64,
+    64
+   ]
+  },
+  "drive": {
+   "name": "Encrypted drive",
+   "kind": "valuable",
+   "size": [
+    1,
+    1
+   ],
+   "value": 4600,
+   "rarity": "rare",
+   "about": "Somebody will want this back.",
+   "use": "Only worth money. Sell it to a vendor or on the flea market.",
+   "icon": [
+    448,
+    1216,
+    64,
+    64
+   ]
+  },
+  "gold": {
+   "name": "Gold chain",
+   "kind": "valuable",
+   "size": [
+    1,
+    1
+   ],
+   "value": 5600,
+   "rarity": "epic",
+   "about": "Heavier than it looks.",
+   "use": "Only worth money. Sell it to a vendor or on the flea market.",
+   "icon": [
+    512,
+    1216,
+    64,
+    64
+   ]
+  },
+  "dossier": {
+   "name": "Sealed dossier",
+   "kind": "valuable",
+   "size": [
+    1,
+    2
+   ],
+   "value": 9500,
+   "rarity": "epic",
+   "about": "Names, dates and photographs.",
+   "use": "Only worth money. Sell it to a vendor or on the flea market.",
+   "icon": [
+    960,
+    640,
+    64,
+    128
+   ]
+  },
+  "tag": {
+   "name": "Operator’s dog tag",
+   "kind": "valuable",
+   "size": [
+    1,
+    1
+   ],
+   "value": 1600,
+   "rarity": "uncommon",
+   "about": "Someone will be waiting for news.",
+   "use": "Hang it in the trophy hall, or trade it to a vendor who collects them.",
+   "icon": [
+    576,
+    1216,
+    64,
+    64
+   ]
+  },
+  "coin": {
+   "name": "Physical crypto coin",
+   "kind": "valuable",
+   "size": [
+    1,
+    1
+   ],
+   "value": 14000,
+   "rarity": "epic",
+   "about": "A joke that became worth more than money.",
+   "use": "Only worth money. Sell it to a vendor or on the flea market.",
+   "icon": [
+    640,
+    1216,
+    64,
+    64
+   ]
+  },
+  "badge": {
+   "name": "The Warden’s badge",
+   "kind": "trophy",
+   "size": [
+    1,
+    1
+   ],
+   "value": 45000,
+   "rarity": "epic",
+   "about": "Number 0001. Of course it is.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    704,
+    1216,
+    64,
+    64
+   ]
+  },
+  "hook": {
+   "name": "The Butcher’s hook",
+   "kind": "trophy",
+   "size": [
+    1,
+    2
+   ],
+   "value": 38000,
+   "rarity": "epic",
+   "about": "Polished daily. Better not to ask.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    0,
+    768,
+    64,
+    128
+   ]
+  },
+  "vial": {
+   "name": "Vesna’s relic vial",
+   "kind": "trophy",
+   "size": [
+    1,
+    1
+   ],
+   "value": 34000,
+   "rarity": "epic",
+   "about": "Nobody knows what is in it, including her.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    768,
+    1216,
+    64,
+    64
+   ]
+  },
+  "rangefinder": {
+   "name": "The Heron’s rangefinder",
+   "kind": "trophy",
+   "size": [
+    1,
+    1
+   ],
+   "value": 42000,
+   "rarity": "epic",
+   "about": "Forty-one notches along one side.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    832,
+    1216,
+    64,
+    64
+   ]
+  },
+  "icon": {
+   "name": "Silver-framed icon",
+   "kind": "trophy",
+   "size": [
+    1,
+    1
+   ],
+   "value": 95000,
+   "rarity": "legendary",
+   "about": "Taken from a cathedral that no longer stands.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    896,
+    1216,
+    64,
+    64
+   ]
+  },
+  "bonds": {
+   "name": "Pre-war bearer bonds",
+   "kind": "trophy",
+   "size": [
+    1,
+    1
+   ],
+   "value": 110000,
+   "rarity": "legendary",
+   "about": "Worthless or priceless, depending on who you ask.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    960,
+    1216,
+    64,
+    64
+   ]
+  },
+  "warden": {
+   "name": "The Warden’s ledger",
+   "kind": "trophy",
+   "size": [
+    1,
+    1
+   ],
+   "value": 125000,
+   "rarity": "legendary",
+   "about": "Every bribe in the valley, in neat handwriting.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    0,
+    1280,
+    64,
+    64
+   ]
+  },
+  "cell": {
+   "name": "Prototype power cell",
+   "kind": "trophy",
+   "size": [
+    1,
+    1
+   ],
+   "value": 140000,
+   "rarity": "legendary",
+   "about": "It is warm. It has been warm for eleven years.",
+   "use": "A collector’s piece. Keep it for your trophy count, or sell it for a fortune.",
+   "icon": [
+    64,
+    1280,
+    64,
+    64
+   ]
+  }
+ },
+ "kinds": {
+  "gun": "Weapon",
+  "mod": "Attachment",
+  "armor": "Body armor",
+  "helmet": "Helmet",
+  "pack": "Backpack",
+  "material": "Building material",
+  "medical": "Medical supply",
+  "food": "Food and drink",
+  "valuable": "Valuable",
+  "trophy": "Trophy",
+  "eyes": "Night gear",
+  "key": "Key",
+  "ammo": "Ammunition",
+  "supply": "Raid supply"
+ },
+ "key_uses": 3,
+ "containers": {
+  "crate": {
+   "name": "Supply crate",
+   "time": 3,
+   "rolls": [
+    2,
+    3
+   ],
+   "loot": {
+    "rifle_std": 2,
+    "shell_std": 1.5,
+    "bolts": 9,
+    "planks": 7,
+    "tape": 8,
+    "hose": 7,
+    "wires": 6,
+    "lamp": 5,
+    "battery": 3,
+    "smokes": 4,
+    "fuel": 2,
+    "pipe": 6,
+    "cloth": 7,
+    "paint": 4,
+    "cement": 3,
+    "fan": 2,
+    "bandage": 3
+   }
+  },
+  "toolbox": {
+   "name": "Toolbox",
+   "time": 2.6,
+   "rolls": [
+    1,
+    3
+   ],
+   "loot": {
+    "bolts": 9,
+    "tape": 7,
+    "wires": 7,
+    "hose": 5,
+    "toolkit": 3,
+    "battery": 3,
+    "circuit": 2,
+    "fuel": 2,
+    "pipe": 5,
+    "fuse": 4,
+    "gauge": 4,
+    "motor": 2,
+    "fan": 3,
+    "parts": 3,
+    "filter": 3
+   }
+  },
+  "medbox": {
+   "name": "Medical bag",
+   "time": 2.6,
+   "rolls": [
+    2,
+    3
+   ],
+   "loot": {
+    "bandage": 8,
+    "medkit": 5,
+    "pills": 9,
+    "saline": 7,
+    "surgery": 2.4,
+    "reagent": 3,
+    "cloth": 3,
+    "stims": 0.15
+   }
+  },
+  "drawers": {
+   "name": "Drawers",
+   "time": 2.4,
+   "rolls": [
+    1,
+    2
+   ],
+   "loot": {
+    "pistol_std": 2,
+    "shell_std": 1.5,
+    "key_farm": 0.12,
+    "key_sawmill": 0.12,
+    "key_motel": 0.1,
+    "key_fuel": 0.1,
+    "smokes": 8,
+    "pills": 5,
+    "tape": 4,
+    "lighter": 4,
+    "lamp": 4,
+    "watch": 2,
+    "drive": 1,
+    "gold": 0.7,
+    "usb": 2,
+    "coffee": 3,
+    "cloth": 3
+   }
+  },
+  "guncase": {
+   "name": "Weapon case",
+   "time": 3.6,
+   "rolls": [
+    2,
+    3
+   ],
+   "loot": {
+    "grenade": 6,
+    "pistol_std": 6,
+    "shell_std": 5,
+    "rifle_std": 7,
+    "heavy_std": 4,
+    "pistol_hp": 2,
+    "shell_hp": 2,
+    "rifle_hp": 3,
+    "pistol_ap": 1.5,
+    "shell_ap": 1.5,
+    "rifle_ap": 2,
+    "heavy_ap": 1,
+    "parts": 7,
+    "powder": 6,
+    "dot": 6,
+    "brake": 5,
+    "fastmag": 6,
+    "bigmag": 5,
+    "scope4": 3,
+    "suppressor": 1.6,
+    "scope8": 1.4,
+    "breaker": 4,
+    "kestrel": 3,
+    "kr5": 2,
+    "vk308": 0.7,
+    "longbow": 0.7,
+    "harrow": 1.6,
+    "mauler": 0.35,
+    "wisp": 0.3
+   }
+  },
+  "gearbox": {
+   "name": "Gear locker",
+   "time": 3.6,
+   "rolls": [
+    1,
+    1
+   ],
+   "loot": {
+    "vest2": 6,
+    "cap2": 6,
+    "sling": 4,
+    "field": 3,
+    "plate3": 2.4,
+    "helm3": 1.4,
+    "heavy4": 0.7,
+    "hauler": 0.8,
+    "fort5": 0.15,
+    "helm4": 0.3,
+    "trek": 0.25,
+    "torch": 3,
+    "nvg": 0.5,
+    "thermal": 0.08
+   }
+  },
+  "fridge": {
+   "name": "Fridge",
+   "time": 2.2,
+   "rolls": [
+    1,
+    3
+   ],
+   "loot": {
+    "stew": 9,
+    "sugar": 7,
+    "coffee": 5,
+    "water": 4,
+    "moonshine": 0.7,
+    "ration": 1
+   }
+  },
+  "computer": {
+   "name": "Computer",
+   "time": 3.4,
+   "rolls": [
+    1,
+    2
+   ],
+   "loot": {
+    "fan": 6,
+    "wires": 5,
+    "circuit": 5,
+    "usb": 5,
+    "psu": 3,
+    "drive": 2,
+    "gpu": 0.9
+   }
+  },
+  "vault": {
+   "name": "Strongbox",
+   "time": 4.5,
+   "rolls": [
+    1,
+    2
+   ],
+   "loot": {
+    "gold": 8,
+    "watch": 6,
+    "dossier": 7,
+    "coin": 4,
+    "gpu": 3,
+    "stims": 4,
+    "usb": 6,
+    "heavy_ap": 5,
+    "wisp": 1.4,
+    "mauler": 1.4,
+    "longbow": 1.6,
+    "helm4": 1.4,
+    "fort5": 0.7,
+    "trek": 1,
+    "nvg": 2,
+    "thermal": 0.5
+   }
+  },
+  "safe": {
+   "name": "Safe",
+   "time": 5.5,
+   "rolls": [
+    1,
+    2
+   ],
+   "loot": {
+    "key_warehouse": 0.2,
+    "key_clinic": 0.2,
+    "key_radio": 0.15,
+    "key_checkpoint": 0.1,
+    "watch": 5,
+    "drive": 5,
+    "gold": 4,
+    "dossier": 2.5,
+    "circuit": 3,
+    "lighter": 4
+   }
+  }
+ },
+ "groups": {
+  "bones": "The basics",
+  "work": "Workshops",
+  "life": "Living space",
+  "edge": "Raid support",
+  "earn": "Income"
+ },
+ "rooms": {
+  "storage": {
+   "name": "Storage",
+   "group": "bones",
+   "about": "Shelves, hooks and a door that locks.",
+   "levels": [
+    {
+     "money": 6000,
+     "minutes": 0,
+     "needs": {
+      "planks": 3,
+      "bolts": 3
+     },
+     "gives": "4 more rows of stash",
+     "effect": {
+      "rows": 4
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 20000,
+     "minutes": 20,
+     "needs": {
+      "planks": 4,
+      "bolts": 5,
+      "toolkit": 1
+     },
+     "gives": "10 more rows of stash",
+     "effect": {
+      "rows": 10
+     },
+     "after": {},
+     "rank": 5
+    },
+    {
+     "money": 70000,
+     "minutes": 90,
+     "needs": {
+      "planks": 6,
+      "pipe": 3,
+      "cement": 2,
+      "toolkit": 1
+     },
+     "gives": "16 more rows of stash",
+     "effect": {
+      "rows": 16
+     },
+     "after": {
+      "security": 1
+     },
+     "rank": 12
+    },
+    {
+     "money": 180000,
+     "minutes": 240,
+     "needs": {
+      "pipe": 6,
+      "cement": 4,
+      "motor": 2,
+      "toolkit": 2
+     },
+     "gives": "24 more rows of stash",
+     "effect": {
+      "rows": 24
+     },
+     "after": {
+      "security": 2
+     },
+     "rank": 22
+    }
+   ]
+  },
+  "generator": {
+   "name": "Generator",
+   "group": "bones",
+   "about": "Burns jerry cans and powers everything with a wire. Without it, workshops crawl along at a quarter of the speed.",
+   "levels": [
+    {
+     "money": 5000,
+     "minutes": 0,
+     "needs": {
+      "hose": 2,
+      "wires": 2,
+      "bolts": 1
+     },
+     "gives": "Power for the hideout. The tank holds 1 jerry can",
+     "effect": {
+      "tank": 1
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 24000,
+     "minutes": 30,
+     "needs": {
+      "hose": 3,
+      "motor": 1,
+      "battery": 1
+     },
+     "gives": "The tank holds 2 jerry cans",
+     "effect": {
+      "tank": 2
+     },
+     "after": {
+      "vents": 1
+     },
+     "rank": 6
+    },
+    {
+     "money": 80000,
+     "minutes": 120,
+     "needs": {
+      "motor": 2,
+      "gauge": 2,
+      "fuse": 2,
+      "battery": 2
+     },
+     "gives": "The tank holds 4 jerry cans",
+     "effect": {
+      "tank": 4
+     },
+     "after": {
+      "vents": 2
+     },
+     "rank": 14
+    }
+   ]
+  },
+  "vents": {
+   "name": "Ventilation",
+   "group": "bones",
+   "about": "Fans and ducts, so the workshops can run without choking anyone.",
+   "levels": [
+    {
+     "money": 4000,
+     "minutes": 0,
+     "needs": {
+      "fan": 1,
+      "tape": 1,
+      "bolts": 2
+     },
+     "gives": "Crafting is 5% faster",
+     "effect": {
+      "craftSpeed": 0.95
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 18000,
+     "minutes": 25,
+     "needs": {
+      "fan": 2,
+      "pipe": 2,
+      "hose": 2
+     },
+     "gives": "Crafting is 10% faster",
+     "effect": {
+      "craftSpeed": 0.9
+     },
+     "after": {
+      "generator": 1
+     },
+     "rank": 6
+    },
+    {
+     "money": 60000,
+     "minutes": 90,
+     "needs": {
+      "fan": 3,
+      "motor": 2,
+      "filter": 2
+     },
+     "gives": "Crafting is 20% faster",
+     "effect": {
+      "craftSpeed": 0.8
+     },
+     "after": {
+      "generator": 2
+     },
+     "rank": 14
+    }
+   ]
+  },
+  "security": {
+   "name": "Security",
+   "group": "bones",
+   "about": "A better door, a hidden safe, and people who owe you favours.",
+   "levels": [
+    {
+     "money": 9000,
+     "minutes": 10,
+     "needs": {
+      "bolts": 4,
+      "pipe": 1,
+      "wires": 1
+     },
+     "gives": "The safe pouch grows to 6 squares",
+     "effect": {
+      "pouch": 1
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 40000,
+     "minutes": 60,
+     "needs": {
+      "cement": 3,
+      "pipe": 2,
+      "fuse": 1
+     },
+     "gives": "Each piece of gear you die in has a 12% chance to be brought back",
+     "effect": {
+      "pouch": 1,
+      "recover": 0.12
+     },
+     "after": {
+      "lights": 1
+     },
+     "rank": 9
+    },
+    {
+     "money": 130000,
+     "minutes": 240,
+     "needs": {
+      "cement": 4,
+      "circuit": 3,
+      "motor": 1,
+      "usb": 2
+     },
+     "gives": "The safe pouch grows to 9 squares, and gear has a 20% chance to come back",
+     "effect": {
+      "pouch": 2,
+      "recover": 0.2
+     },
+     "after": {
+      "intel": 2,
+      "lights": 2
+     },
+     "rank": 18
+    }
+   ]
+  },
+  "lights": {
+   "name": "Lighting",
+   "group": "bones",
+   "about": "The difference between a home and a hole in the ground.",
+   "levels": [
+    {
+     "money": 3500,
+     "minutes": 0,
+     "needs": {
+      "lamp": 1,
+      "wires": 1
+     },
+     "gives": "Skills grow 5% faster while powered",
+     "effect": {
+      "skillGain": 1.05
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 15000,
+     "minutes": 20,
+     "needs": {
+      "lamp": 3,
+      "wires": 3,
+      "fuse": 1
+     },
+     "gives": "Skills grow 10% faster while powered",
+     "effect": {
+      "skillGain": 1.1
+     },
+     "after": {
+      "generator": 1
+     },
+     "rank": 6
+    },
+    {
+     "money": 55000,
+     "minutes": 60,
+     "needs": {
+      "lamp": 4,
+      "circuit": 1,
+      "fuse": 2
+     },
+     "gives": "Skills grow 20% faster while powered",
+     "effect": {
+      "skillGain": 1.2
+     },
+     "after": {
+      "generator": 2
+     },
+     "rank": 15
+    }
+   ],
+   "power": true
+  },
+  "heating": {
+   "name": "Heating",
+   "group": "bones",
+   "about": "Nobody shoots straight with cold hands, or takes a hit well either.",
+   "levels": [
+    {
+     "money": 4500,
+     "minutes": 0,
+     "needs": {
+      "pipe": 1,
+      "planks": 2,
+      "hose": 1
+     },
+     "gives": "You take 3% less damage",
+     "effect": {
+      "damage": 0.97
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 21000,
+     "minutes": 30,
+     "needs": {
+      "pipe": 3,
+      "gauge": 1,
+      "cement": 1
+     },
+     "gives": "You take 6% less damage",
+     "effect": {
+      "damage": 0.94
+     },
+     "after": {
+      "vents": 1
+     },
+     "rank": 7
+    },
+    {
+     "money": 75000,
+     "minutes": 120,
+     "needs": {
+      "pipe": 5,
+      "motor": 1,
+      "gauge": 2,
+      "fuel": 1
+     },
+     "gives": "You take 10% less damage",
+     "effect": {
+      "damage": 0.9
+     },
+     "after": {
+      "vents": 2,
+      "generator": 2
+     },
+     "rank": 16
+    }
+   ]
+  },
+  "workbench": {
+   "name": "Workbench",
+   "group": "work",
+   "about": "Guns come apart here, and some go back together better.",
+   "levels": [
+    {
+     "money": 5000,
+     "minutes": 0,
+     "needs": {
+      "planks": 2,
+      "bolts": 3,
+      "tape": 1
+     },
+     "gives": "Craft attachments and gun parts",
+     "effect": {},
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 26000,
+     "minutes": 30,
+     "needs": {
+      "toolkit": 1,
+      "bolts": 4,
+      "lamp": 1,
+      "parts": 1
+     },
+     "gives": "New recipes, and guns reload 6% faster",
+     "effect": {
+      "reload": 0.94
+     },
+     "after": {
+      "lights": 1
+     },
+     "rank": 7
+    },
+    {
+     "money": 90000,
+     "minutes": 120,
+     "needs": {
+      "toolkit": 2,
+      "motor": 1,
+      "parts": 3,
+      "fuse": 1
+     },
+     "gives": "New recipes, and guns reload 12% faster",
+     "effect": {
+      "reload": 0.88
+     },
+     "after": {
+      "lights": 2,
+      "armory": 1
+     },
+     "rank": 15
+    }
+   ]
+  },
+  "medbay": {
+   "name": "Medbay",
+   "group": "work",
+   "about": "Treats wounds and packs your medical supplies.",
+   "levels": [
+    {
+     "money": 4000,
+     "minutes": 0,
+     "needs": {
+      "pills": 2,
+      "saline": 1,
+      "planks": 1
+     },
+     "gives": "Craft bandages, medkits and medical supplies, and heal 5% faster",
+     "effect": {
+      "healSpeed": 0.95
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 22000,
+     "minutes": 25,
+     "needs": {
+      "saline": 3,
+      "lamp": 1,
+      "surgery": 1
+     },
+     "gives": "New recipes, heal 15% faster, and 1 in 10 medkits and bandages isn’t used up",
+     "effect": {
+      "healSpeed": 0.85,
+      "thrift": 0.1
+     },
+     "after": {
+      "water": 1
+     },
+     "rank": 6
+    },
+    {
+     "money": 80000,
+     "minutes": 120,
+     "needs": {
+      "surgery": 2,
+      "reagent": 2,
+      "fan": 1,
+      "battery": 1
+     },
+     "gives": "New recipes, heal 30% faster, and 1 in 4 medkits and bandages isn’t used up",
+     "effect": {
+      "healSpeed": 0.7,
+      "thrift": 0.25
+     },
+     "after": {
+      "water": 2,
+      "generator": 2
+     },
+     "rank": 14
+    }
+   ]
+  },
+  "washroom": {
+   "name": "Washroom",
+   "group": "work",
+   "about": "Doubles as a sewing room, a laundry and a place to think.",
+   "levels": [
+    {
+     "money": 3500,
+     "minutes": 0,
+     "needs": {
+      "pipe": 1,
+      "hose": 1,
+      "tape": 1
+     },
+     "gives": "Craft bags, filters and patched-up odds and ends",
+     "effect": {},
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 17000,
+     "minutes": 25,
+     "needs": {
+      "pipe": 2,
+      "paint": 1,
+      "cloth": 2
+     },
+     "gives": "New recipes, and bleeding hurts you 20% less",
+     "effect": {
+      "bleed": 0.8
+     },
+     "after": {
+      "water": 1
+     },
+     "rank": 6
+    },
+    {
+     "money": 58000,
+     "minutes": 90,
+     "needs": {
+      "pipe": 3,
+      "cloth": 4,
+      "motor": 1
+     },
+     "gives": "New recipes, and bleeding hurts you 50% less",
+     "effect": {
+      "bleed": 0.5
+     },
+     "after": {
+      "water": 2
+     },
+     "rank": 13
+    }
+   ]
+  },
+  "kitchen": {
+   "name": "Kitchen",
+   "group": "work",
+   "about": "Hot food, strong coffee and very few questions about the meat.",
+   "levels": [
+    {
+     "money": 4000,
+     "minutes": 0,
+     "needs": {
+      "pipe": 1,
+      "stew": 2,
+      "planks": 1
+     },
+     "gives": "Craft food, and earn 4% more experience",
+     "effect": {
+      "xpGain": 1.04
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 19000,
+     "minutes": 25,
+     "needs": {
+      "fan": 1,
+      "gauge": 1,
+      "stew": 3
+     },
+     "gives": "New recipes, and earn 8% more experience",
+     "effect": {
+      "xpGain": 1.08
+     },
+     "after": {
+      "water": 1,
+      "generator": 1
+     },
+     "rank": 7
+    },
+    {
+     "money": 62000,
+     "minutes": 90,
+     "needs": {
+      "motor": 1,
+      "gauge": 2,
+      "coffee": 3,
+      "water": 2
+     },
+     "gives": "New recipes, and earn 14% more experience",
+     "effect": {
+      "xpGain": 1.14
+     },
+     "after": {
+      "water": 2
+     },
+     "rank": 15
+    }
+   ]
+  },
+  "intel": {
+   "name": "Intelligence centre",
+   "group": "work",
+   "about": "Maps, stolen drives and a telephone that rings at odd hours.",
+   "levels": [
+    {
+     "money": 16000,
+     "minutes": 15,
+     "needs": {
+      "usb": 1,
+      "planks": 2,
+      "lamp": 1
+     },
+     "gives": "Craft with stolen data, and jobs pay 5% more",
+     "effect": {
+      "jobPay": 1.05
+     },
+     "after": {
+      "lights": 1
+     },
+     "rank": 8
+    },
+    {
+     "money": 65000,
+     "minutes": 120,
+     "needs": {
+      "usb": 3,
+      "circuit": 2,
+      "coffee": 2,
+      "psu": 1
+     },
+     "gives": "New recipes, and jobs pay 10% more",
+     "effect": {
+      "jobPay": 1.1
+     },
+     "after": {
+      "security": 1,
+      "lights": 2
+     },
+     "rank": 13
+    },
+    {
+     "money": 170000,
+     "minutes": 360,
+     "needs": {
+      "drive": 2,
+      "circuit": 4,
+      "psu": 2,
+      "dossier": 1
+     },
+     "gives": "New recipes, jobs pay 20% more and flea market fees drop by 40%",
+     "effect": {
+      "jobPay": 1.2,
+      "fee": 0.6
+     },
+     "after": {
+      "security": 2
+     },
+     "rank": 21
+    }
+   ]
+  },
+  "still": {
+   "name": "Moonshine still",
+   "group": "work",
+   "about": "Everyone in the valley is a customer.",
+   "levels": [
+    {
+     "money": 48000,
+     "minutes": 60,
+     "needs": {
+      "pipe": 4,
+      "hose": 4,
+      "gauge": 2,
+      "reagent": 1
+     },
+     "gives": "Brew moonshine from sugar and clean water",
+     "effect": {},
+     "after": {
+      "water": 2,
+      "kitchen": 2
+     },
+     "rank": 13
+    }
+   ]
+  },
+  "water": {
+   "name": "Water collector",
+   "group": "life",
+   "about": "Catches rain and river water, and makes most of it safe.",
+   "levels": [
+    {
+     "money": 6000,
+     "minutes": 5,
+     "needs": {
+      "hose": 2,
+      "pipe": 1,
+      "tape": 1
+     },
+     "gives": "Collects 1 clean water every 3 hours",
+     "effect": {},
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 25000,
+     "minutes": 40,
+     "needs": {
+      "hose": 3,
+      "filter": 1,
+      "pipe": 2
+     },
+     "gives": "Collects 1 clean water every 2 hours",
+     "effect": {},
+     "after": {
+      "heating": 1
+     },
+     "rank": 7
+    },
+    {
+     "money": 78000,
+     "minutes": 120,
+     "needs": {
+      "filter": 3,
+      "motor": 1,
+      "gauge": 2
+     },
+     "gives": "Collects 1 clean water every hour",
+     "effect": {},
+     "after": {
+      "heating": 2
+     },
+     "rank": 15
+    }
+   ]
+  },
+  "rest": {
+   "name": "Rest area",
+   "group": "life",
+   "about": "A sofa, a radio and one good blanket.",
+   "levels": [
+    {
+     "money": 4000,
+     "minutes": 0,
+     "needs": {
+      "planks": 2,
+      "cloth": 1
+     },
+     "gives": "Medkits heal 8% more",
+     "effect": {
+      "healAmount": 1.08
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 16000,
+     "minutes": 20,
+     "needs": {
+      "cloth": 3,
+      "coffee": 2,
+      "lamp": 1
+     },
+     "gives": "Medkits heal 16% more",
+     "effect": {
+      "healAmount": 1.16
+     },
+     "after": {
+      "heating": 1,
+      "generator": 1
+     },
+     "rank": 7
+    },
+    {
+     "money": 52000,
+     "minutes": 60,
+     "needs": {
+      "cloth": 5,
+      "coffee": 3,
+      "paint": 2
+     },
+     "gives": "Medkits heal 30% more",
+     "effect": {
+      "healAmount": 1.3
+     },
+     "after": {
+      "heating": 2,
+      "kitchen": 1
+     },
+     "rank": 14
+    }
+   ]
+  },
+  "wall": {
+   "name": "Cracked wall",
+   "group": "life",
+   "about": "There is a draught coming from behind it. There shouldn’t be.",
+   "levels": [
+    {
+     "money": 2000,
+     "minutes": 10,
+     "needs": {
+      "toolkit": 1
+     },
+     "gives": "You can hear an empty room behind the bricks",
+     "effect": {},
+     "after": {},
+     "rank": 4
+    },
+    {
+     "money": 8000,
+     "minutes": 30,
+     "needs": {
+      "toolkit": 1,
+      "battery": 1
+     },
+     "gives": "The hole is big enough to climb through",
+     "effect": {},
+     "after": {},
+     "rank": 7
+    },
+    {
+     "money": 20000,
+     "minutes": 60,
+     "needs": {
+      "cement": 3,
+      "pipe": 2,
+      "paint": 1
+     },
+     "gives": "The room behind is safe to use. A gym would fit",
+     "effect": {},
+     "after": {
+      "lights": 1
+     },
+     "rank": 10
+    }
+   ]
+  },
+  "gym": {
+   "name": "Gym",
+   "group": "life",
+   "about": "Sandbags, scrap iron and a bar that is nearly straight.",
+   "levels": [
+    {
+     "money": 22000,
+     "minutes": 30,
+     "needs": {
+      "pipe": 3,
+      "cloth": 2,
+      "bolts": 4
+     },
+     "gives": "You move 3% faster",
+     "effect": {
+      "pace": 1.03
+     },
+     "after": {
+      "wall": 3
+     },
+     "rank": 10
+    },
+    {
+     "money": 70000,
+     "minutes": 90,
+     "needs": {
+      "pipe": 5,
+      "cloth": 3,
+      "motor": 1
+     },
+     "gives": "You move 7% faster",
+     "effect": {
+      "pace": 1.07
+     },
+     "after": {
+      "rest": 2
+     },
+     "rank": 17
+    }
+   ]
+  },
+  "library": {
+   "name": "Library",
+   "group": "life",
+   "about": "Field manuals, water-damaged novels and one very good atlas.",
+   "levels": [
+    {
+     "money": 45000,
+     "minutes": 90,
+     "needs": {
+      "planks": 6,
+      "lamp": 2,
+      "coffee": 3
+     },
+     "gives": "Earn 10% more experience",
+     "effect": {
+      "xpGain": 1.1
+     },
+     "after": {
+      "rest": 3
+     },
+     "rank": 16
+    }
+   ]
+  },
+  "filter": {
+   "name": "Air filter",
+   "group": "life",
+   "about": "Clean air. You forget what it does until it stops.",
+   "levels": [
+    {
+     "money": 85000,
+     "minutes": 120,
+     "needs": {
+      "filter": 4,
+      "motor": 2,
+      "fan": 2,
+      "gauge": 1
+     },
+     "gives": "Skills grow 25% faster while powered",
+     "effect": {
+      "skillGain": 1.25
+     },
+     "after": {
+      "vents": 3,
+      "generator": 3
+     },
+     "rank": 18
+    }
+   ],
+   "power": true
+  },
+  "hall": {
+   "name": "Trophy hall",
+   "group": "life",
+   "about": "Proof that you were there, and that they weren’t careful.",
+   "levels": [
+    {
+     "money": 12000,
+     "minutes": 10,
+     "needs": {
+      "planks": 3,
+      "tag": 3
+     },
+     "gives": "Skills grow 5% faster",
+     "effect": {
+      "skillGain": 1.05
+     },
+     "after": {},
+     "rank": 8
+    },
+    {
+     "money": 42000,
+     "minutes": 60,
+     "needs": {
+      "planks": 4,
+      "tag": 8,
+      "paint": 2
+     },
+     "gives": "Skills grow 10% faster",
+     "effect": {
+      "skillGain": 1.1
+     },
+     "after": {
+      "lights": 2
+     },
+     "rank": 15
+    },
+    {
+     "money": 120000,
+     "minutes": 180,
+     "needs": {
+      "tag": 18,
+      "lamp": 4,
+      "gold": 1
+     },
+     "gives": "Skills grow 20% faster",
+     "effect": {
+      "skillGain": 1.2
+     },
+     "after": {
+      "lights": 3
+     },
+     "rank": 23
+    }
+   ]
+  },
+  "range": {
+   "name": "Shooting range",
+   "group": "edge",
+   "about": "A long corridor with a very short future.",
+   "levels": [
+    {
+     "money": 8000,
+     "minutes": 5,
+     "needs": {
+      "planks": 3,
+      "powder": 1,
+      "lamp": 1
+     },
+     "gives": "Your guns are 4% more accurate",
+     "effect": {
+      "spread": 0.96
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 30000,
+     "minutes": 45,
+     "needs": {
+      "planks": 4,
+      "powder": 3,
+      "fan": 1
+     },
+     "gives": "Your guns are 8% more accurate",
+     "effect": {
+      "spread": 0.92
+     },
+     "after": {
+      "workbench": 1
+     },
+     "rank": 9
+    },
+    {
+     "money": 95000,
+     "minutes": 120,
+     "needs": {
+      "powder": 5,
+      "motor": 2,
+      "circuit": 1
+     },
+     "gives": "Your guns are 15% more accurate",
+     "effect": {
+      "spread": 0.85
+     },
+     "after": {
+      "workbench": 2,
+      "lights": 2
+     },
+     "rank": 17
+    }
+   ]
+  },
+  "radio": {
+   "name": "Radio room",
+   "group": "edge",
+   "about": "Listens to the valley while you are out there.",
+   "levels": [
+    {
+     "money": 8000,
+     "minutes": 0,
+     "needs": {
+      "wires": 3,
+      "lamp": 1,
+      "battery": 1
+     },
+     "gives": "Enemies notice you 8% slower while powered",
+     "effect": {
+      "spotting": 1.08
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 32000,
+     "minutes": 45,
+     "needs": {
+      "circuit": 2,
+      "wires": 4,
+      "battery": 1
+     },
+     "gives": "Enemies notice you 18% slower while powered",
+     "effect": {
+      "spotting": 1.18
+     },
+     "after": {
+      "generator": 1
+     },
+     "rank": 9
+    },
+    {
+     "money": 100000,
+     "minutes": 150,
+     "needs": {
+      "circuit": 3,
+      "psu": 1,
+      "fuse": 3
+     },
+     "gives": "Enemies notice you 30% slower while powered",
+     "effect": {
+      "spotting": 1.3
+     },
+     "after": {
+      "generator": 2,
+      "intel": 1
+     },
+     "rank": 18
+    }
+   ],
+   "power": true
+  },
+  "armory": {
+   "name": "Weapon rack",
+   "group": "edge",
+   "about": "Everything loaded, oiled and pointing the same way.",
+   "levels": [
+    {
+     "money": 10000,
+     "minutes": 5,
+     "needs": {
+      "planks": 2,
+      "bolts": 4,
+      "parts": 1
+     },
+     "gives": "Your grenades hit 10% harder and wider",
+     "effect": {
+      "blast": 1.1
+     },
+     "after": {},
+     "rank": 4
+    },
+    {
+     "money": 38000,
+     "minutes": 45,
+     "needs": {
+      "pipe": 2,
+      "parts": 2,
+      "powder": 2
+     },
+     "gives": "Your grenades hit 20% harder and wider",
+     "effect": {
+      "blast": 1.2
+     },
+     "after": {
+      "workbench": 1,
+      "security": 1
+     },
+     "rank": 11
+    },
+    {
+     "money": 110000,
+     "minutes": 150,
+     "needs": {
+      "pipe": 3,
+      "parts": 4,
+      "powder": 4,
+      "cement": 2
+     },
+     "gives": "Your grenades hit 35% harder and wider",
+     "effect": {
+      "blast": 1.35
+     },
+     "after": {
+      "security": 2
+     },
+     "rank": 19
+    }
+   ]
+  },
+  "gear": {
+   "name": "Gear rack",
+   "group": "edge",
+   "about": "Armor stands, spare plates and a lot of thread.",
+   "levels": [
+    {
+     "money": 7000,
+     "minutes": 0,
+     "needs": {
+      "planks": 2,
+      "cloth": 2,
+      "tape": 1
+     },
+     "gives": "Armor repairs cost 25% less",
+     "effect": {
+      "repair": 0.75
+     },
+     "after": {},
+     "rank": 1
+    },
+    {
+     "money": 28000,
+     "minutes": 30,
+     "needs": {
+      "cloth": 4,
+      "pipe": 1,
+      "bolts": 5
+     },
+     "gives": "Armor repairs cost 50% less",
+     "effect": {
+      "repair": 0.5
+     },
+     "after": {
+      "washroom": 1
+     },
+     "rank": 8
+    },
+    {
+     "money": 85000,
+     "minutes": 120,
+     "needs": {
+      "cloth": 6,
+      "toolkit": 2,
+      "pipe": 3
+     },
+     "gives": "Armor repairs cost 70% less, and you search 10% faster",
+     "effect": {
+      "repair": 0.3,
+      "searchSpeed": 0.9
+     },
+     "after": {
+      "washroom": 2,
+      "security": 2
+     },
+     "rank": 16
+    }
+   ]
+  },
+  "crew": {
+   "name": "Salvage crew",
+   "group": "edge",
+   "about": "Three people and a handcart. Pay them and they come back with something, eventually.",
+   "levels": [
+    {
+     "money": 30000,
+     "minutes": 30,
+     "needs": {
+      "planks": 3,
+      "stew": 3,
+      "usb": 1
+     },
+     "gives": "Send a crew out for loot",
+     "effect": {},
+     "after": {
+      "intel": 1
+     },
+     "rank": 10
+    },
+    {
+     "money": 90000,
+     "minutes": 120,
+     "needs": {
+      "battery": 2,
+      "fuel": 2,
+      "coffee": 3,
+      "motor": 1
+     },
+     "gives": "Crews can take richer jobs, and drifter runs come back 20% sooner",
+     "effect": {
+      "scavWait": 0.8
+     },
+     "after": {
+      "intel": 2,
+      "kitchen": 2
+     },
+     "rank": 18
+    }
+   ]
+  },
+  "shrine": {
+   "name": "Old shrine",
+   "group": "edge",
+   "about": "It was here before the bunker. Leave something on it and see what is there in the morning.",
+   "levels": [
+    {
+     "money": 66000,
+     "minutes": 60,
+     "needs": {
+      "cement": 2,
+      "lamp": 3,
+      "gold": 1
+     },
+     "gives": "Offer items and get something different back",
+     "effect": {},
+     "after": {
+      "wall": 3,
+      "intel": 1
+     },
+     "rank": 17
+    }
+   ]
+  },
+  "solar": {
+   "name": "Solar panels",
+   "group": "earn",
+   "about": "On the roof, under a net, pointing at the clouds.",
+   "levels": [
+    {
+     "money": 140000,
+     "minutes": 180,
+     "needs": {
+      "psu": 3,
+      "circuit": 4,
+      "battery": 3,
+      "wires": 6
+     },
+     "gives": "Fuel lasts twice as long",
+     "effect": {
+      "burn": 0.5
+     },
+     "after": {
+      "generator": 3
+     },
+     "rank": 20
+    }
+   ]
+  },
+  "crypto": {
+   "name": "Crypto farm",
+   "group": "earn",
+   "about": "Turns electricity into money by way of a great deal of noise. Runs on graphics cards.",
+   "levels": [
+    {
+     "money": 60000,
+     "minutes": 60,
+     "needs": {
+      "psu": 1,
+      "fan": 2,
+      "circuit": 2,
+      "wires": 4
+     },
+     "gives": "Mines coins with up to 2 graphics cards",
+     "effect": {
+      "cards": 2
+     },
+     "after": {
+      "intel": 2,
+      "generator": 2
+     },
+     "rank": 14
+    },
+    {
+     "money": 150000,
+     "minutes": 180,
+     "needs": {
+      "psu": 2,
+      "fan": 4,
+      "circuit": 3,
+      "fuse": 3
+     },
+     "gives": "Room for up to 6 graphics cards",
+     "effect": {
+      "cards": 6
+     },
+     "after": {
+      "generator": 3,
+      "vents": 3
+     },
+     "rank": 20
+    },
+    {
+     "money": 320000,
+     "minutes": 480,
+     "needs": {
+      "psu": 5,
+      "fan": 8,
+      "circuit": 6,
+      "motor": 3
+     },
+     "gives": "Room for up to 12 graphics cards",
+     "effect": {
+      "cards": 12
+     },
+     "after": {
+      "solar": 1,
+      "intel": 3
+     },
+     "rank": 26
+    }
+   ],
+   "power": true
+  }
+ },
+ "effects": {
+  "rows": 0,
+  "thrift": 0,
+  "bleed": 1,
+  "blast": 1,
+  "recover": 0,
+  "pouch": 0,
+  "tank": 0,
+  "cards": 0,
+  "healSpeed": 1,
+  "healAmount": 1,
+  "repair": 1,
+  "spread": 1,
+  "reload": 1,
+  "spotting": 1,
+  "pace": 1,
+  "searchSpeed": 1,
+  "damage": 1,
+  "craftSpeed": 1,
+  "skillGain": 1,
+  "xpGain": 1,
+  "jobPay": 1,
+  "fee": 1,
+  "burn": 1,
+  "scavWait": 1
+ },
+ "farms": {
+  "water": {
+   "item": "water",
+   "cap": 4
+  },
+  "crypto": {
+   "item": "coin",
+   "cap": 3
+  }
+ },
+ "can_hours": 4,
+ "vendors": {
+  "gunsmith": {
+   "name": "Anton Reyk",
+   "job": "Gunsmith",
+   "about": "Guns, sights and everything you screw onto them.",
+   "buys": {
+    "gun": 0.33,
+    "mod": 0.33,
+    "ammo": 0.33
+   },
+   "stock": [
+    [
+     "pm9",
+     1,
+     5
+    ],
+    [
+     "breaker",
+     1,
+     3
+    ],
+    [
+     "grenade",
+     1,
+     6
+    ],
+    [
+     "kestrel",
+     1,
+     3
+    ],
+    [
+     "dot",
+     1,
+     3
+    ],
+    [
+     "fastmag",
+     1,
+     3
+    ],
+    [
+     "parts",
+     1,
+     4
+    ],
+    [
+     "kr5",
+     2,
+     3
+    ],
+    [
+     "brake",
+     2,
+     3
+    ],
+    [
+     "bigmag",
+     2,
+     3
+    ],
+    [
+     "scope4",
+     2,
+     2
+    ],
+    [
+     "powder",
+     2,
+     4
+    ],
+    [
+     "suppressor",
+     3,
+     2
+    ],
+    [
+     "vk308",
+     3,
+     2
+    ],
+    [
+     "longbow",
+     3,
+     1,
+     {
+      "mods": {
+       "sight": "scope8"
+      }
+     }
+    ],
+    [
+     "scope8",
+     3,
+     1
+    ],
+    [
+     "pistol_std",
+     1,
+     10
+    ],
+    [
+     "shell_std",
+     1,
+     10
+    ],
+    [
+     "rifle_std",
+     1,
+     10
+    ],
+    [
+     "heavy_std",
+     1,
+     8
+    ],
+    [
+     "pistol_hp",
+     1,
+     4
+    ],
+    [
+     "shell_hp",
+     1,
+     4
+    ],
+    [
+     "rifle_hp",
+     1,
+     4
+    ],
+    [
+     "pistol_ap",
+     1,
+     3
+    ],
+    [
+     "heavy_hp",
+     2,
+     4
+    ],
+    [
+     "shell_ap",
+     2,
+     3
+    ],
+    [
+     "rifle_ap",
+     2,
+     3
+    ],
+    [
+     "heavy_ap",
+     3,
+     3
+    ]
+   ]
+  },
+  "medic": {
+   "name": "Dr. Ilse Marrow",
+   "job": "Medic",
+   "about": "Medical supplies, bought and sold without questions.",
+   "buys": {
+    "medical": 0.37
+   },
+   "stock": [
+    [
+     "bandage",
+     1,
+     10
+    ],
+    [
+     "medkit",
+     1,
+     8
+    ],
+    [
+     "pills",
+     1,
+     6
+    ],
+    [
+     "saline",
+     1,
+     4
+    ],
+    [
+     "cap2",
+     1,
+     2
+    ],
+    [
+     "water",
+     1,
+     2
+    ],
+    [
+     "reagent",
+     2,
+     3
+    ],
+    [
+     "filter",
+     2,
+     2
+    ],
+    [
+     "surgery",
+     3,
+     2
+    ],
+    [
+     "stims",
+     3,
+     1
+    ],
+    [
+     "key_clinic",
+     3,
+     1
+    ]
+   ]
+  },
+  "quartermaster": {
+   "name": "Bram Okafor",
+   "job": "Quartermaster",
+   "about": "Armor, bags and building materials.",
+   "buys": {
+    "armor": 0.33,
+    "helmet": 0.33,
+    "pack": 0.33,
+    "material": 0.33,
+    "supply": 0.33
+   },
+   "stock": [
+    [
+     "vest2",
+     1,
+     4
+    ],
+    [
+     "cap2",
+     1,
+     4
+    ],
+    [
+     "sling",
+     1,
+     4
+    ],
+    [
+     "bolts",
+     1,
+     8
+    ],
+    [
+     "planks",
+     1,
+     6
+    ],
+    [
+     "tape",
+     1,
+     6
+    ],
+    [
+     "hose",
+     1,
+     4
+    ],
+    [
+     "pipe",
+     1,
+     4
+    ],
+    [
+     "fuel",
+     1,
+     3
+    ],
+    [
+     "field",
+     2,
+     3
+    ],
+    [
+     "plate3",
+     2,
+     3
+    ],
+    [
+     "wires",
+     2,
+     4
+    ],
+    [
+     "lamp",
+     2,
+     3
+    ],
+    [
+     "cement",
+     2,
+     4
+    ],
+    [
+     "helm3",
+     3,
+     2
+    ],
+    [
+     "battery",
+     3,
+     2
+    ],
+    [
+     "heavy4",
+     3,
+     1
+    ],
+    [
+     "hauler",
+     3,
+     1
+    ]
+   ]
+  },
+  "fixer": {
+   "name": "Wren",
+   "job": "Fixer",
+   "about": "Buys anything. Sells what others won’t.",
+   "buys": {
+    "valuable": 0.33,
+    "trophy": 0.33,
+    "gun": 0.27,
+    "mod": 0.27,
+    "armor": 0.27,
+    "helmet": 0.27,
+    "pack": 0.27,
+    "material": 0.27,
+    "medical": 0.27,
+    "food": 0.27,
+    "ammo": 0.27,
+    "supply": 0.27,
+    "eyes": 0.27,
+    "key": 0.33
+   },
+   "stock": [
+    [
+     "smokes",
+     1,
+     5
+    ],
+    [
+     "coffee",
+     1,
+     3
+    ],
+    [
+     "toolkit",
+     2,
+     2
+    ],
+    [
+     "circuit",
+     2,
+     2
+    ],
+    [
+     "usb",
+     2,
+     2
+    ],
+    [
+     "drive",
+     3,
+     1
+    ],
+    [
+     "dossier",
+     3,
+     1
+    ],
+    [
+     "key_farm",
+     1,
+     1
+    ],
+    [
+     "key_motel",
+     2,
+     1
+    ],
+    [
+     "key_warehouse",
+     3,
+     1
+    ]
+   ]
+  },
+  "electrician": {
+   "name": "Ines Calder",
+   "job": "Electrician",
+   "about": "Anything with a wire in it. Would rather swap than sell.",
+   "buys": {
+    "material": 0.37,
+    "eyes": 0.37
+   },
+   "stock": [
+    [
+     "wires",
+     1,
+     6
+    ],
+    [
+     "lamp",
+     1,
+     4
+    ],
+    [
+     "fuse",
+     1,
+     4
+    ],
+    [
+     "fan",
+     1,
+     4
+    ],
+    [
+     "battery",
+     1,
+     2,
+     {
+      "trade": {
+       "wires": 2,
+       "bolts": 2
+      }
+     }
+    ],
+    [
+     "circuit",
+     2,
+     3
+    ],
+    [
+     "motor",
+     2,
+     2
+    ],
+    [
+     "gauge",
+     2,
+     3
+    ],
+    [
+     "psu",
+     2,
+     1,
+     {
+      "trade": {
+       "circuit": 2,
+       "wires": 2
+      }
+     }
+    ],
+    [
+     "usb",
+     2,
+     2
+    ],
+    [
+     "gpu",
+     3,
+     1,
+     {
+      "trade": {
+       "psu": 3,
+       "circuit": 6,
+       "fan": 6
+      }
+     }
+    ],
+    [
+     "coin",
+     3,
+     1
+    ],
+    [
+     "torch",
+     1,
+     3
+    ],
+    [
+     "nvg",
+     2,
+     1
+    ],
+    [
+     "key_radio",
+     3,
+     1
+    ]
+   ]
+  },
+  "outfitter": {
+   "name": "Pavel Dunn",
+   "job": "Outfitter",
+   "about": "Tailor by trade. Lines his coats with whatever stops bullets.",
+   "buys": {
+    "armor": 0.37,
+    "helmet": 0.37,
+    "pack": 0.37
+   },
+   "opens": {
+    "level": 4
+   },
+   "stock": [
+    [
+     "cloth",
+     1,
+     8
+    ],
+    [
+     "paint",
+     1,
+     5
+    ],
+    [
+     "sling",
+     1,
+     3
+    ],
+    [
+     "vest2",
+     1,
+     3
+    ],
+    [
+     "field",
+     1,
+     2,
+     {
+      "trade": {
+       "cloth": 5,
+       "tape": 3
+      }
+     }
+    ],
+    [
+     "plate3",
+     2,
+     2,
+     {
+      "trade": {
+       "vest2": 2,
+       "pipe": 3
+      }
+     }
+    ],
+    [
+     "helm3",
+     2,
+     2
+    ],
+    [
+     "hauler",
+     2,
+     1
+    ],
+    [
+     "heavy4",
+     2,
+     1
+    ],
+    [
+     "helm4",
+     3,
+     1
+    ],
+    [
+     "trek",
+     3,
+     1
+    ],
+    [
+     "fort5",
+     3,
+     1
+    ]
+   ]
+  },
+  "hunter": {
+   "name": "Old Hesk",
+   "job": "Hunter",
+   "about": "Lives past the tree line. Trades in meat, fuel and patience.",
+   "buys": {
+    "food": 0.37,
+    "gun": 0.3
+   },
+   "opens": {
+    "level": 7
+   },
+   "stock": [
+    [
+     "stew",
+     1,
+     8
+    ],
+    [
+     "sugar",
+     1,
+     6
+    ],
+    [
+     "ration",
+     1,
+     3
+    ],
+    [
+     "fuel",
+     1,
+     4
+    ],
+    [
+     "harrow",
+     1,
+     2
+    ],
+    [
+     "water",
+     1,
+     4
+    ],
+    [
+     "planks",
+     1,
+     8
+    ],
+    [
+     "powder",
+     2,
+     5
+    ],
+    [
+     "scope4",
+     2,
+     2
+    ],
+    [
+     "longbow",
+     2,
+     1,
+     {
+      "trade": {
+       "harrow": 1,
+       "scope4": 1,
+       "moonshine": 1
+      }
+     }
+    ],
+    [
+     "stims",
+     3,
+     1,
+     {
+      "trade": {
+       "moonshine": 1
+      }
+     }
+    ],
+    [
+     "trek",
+     3,
+     1,
+     {
+      "trade": {
+       "hauler": 1,
+       "cloth": 8,
+       "ration": 4
+      }
+     }
+    ],
+    [
+     "heavy_std",
+     1,
+     10
+    ],
+    [
+     "shell_std",
+     1,
+     10
+    ],
+    [
+     "heavy_hp",
+     1,
+     4
+    ],
+    [
+     "key_sawmill",
+     1,
+     1
+    ],
+    [
+     "heavy_ap",
+     2,
+     4
+    ]
+   ]
+  },
+  "smuggler": {
+   "name": "Mirko Vale",
+   "job": "Smuggler",
+   "about": "Runs a boat nobody has seen. Pays best for small shiny things.",
+   "buys": {
+    "valuable": 0.4,
+    "trophy": 0.37,
+    "key": 0.37
+   },
+   "opens": {
+    "level": 10
+   },
+   "stock": [
+    [
+     "smokes",
+     1,
+     8
+    ],
+    [
+     "coffee",
+     1,
+     6
+    ],
+    [
+     "fuel",
+     1,
+     3
+    ],
+    [
+     "suppressor",
+     1,
+     2
+    ],
+    [
+     "kestrel",
+     1,
+     2,
+     {
+      "mods": {
+       "sight": "dot",
+       "magazine": "bigmag"
+      }
+     }
+    ],
+    [
+     "motor",
+     2,
+     2,
+     {
+      "trade": {
+       "smokes": 4,
+       "coffee": 2
+      }
+     }
+    ],
+    [
+     "wisp",
+     2,
+     1
+    ],
+    [
+     "moonshine",
+     2,
+     2
+    ],
+    [
+     "gpu",
+     2,
+     1
+    ],
+    [
+     "scope8",
+     2,
+     1,
+     {
+      "trade": {
+       "watch": 4
+      }
+     }
+    ],
+    [
+     "mauler",
+     3,
+     1
+    ],
+    [
+     "gold",
+     3,
+     1
+    ],
+    [
+     "rifle_ap",
+     1,
+     5
+    ],
+    [
+     "key_fuel",
+     1,
+     1
+    ],
+    [
+     "nvg",
+     2,
+     1
+    ]
+   ]
+  },
+  "contractor": {
+   "name": "Captain Sofie Lund",
+   "job": "Contractor",
+   "about": "Officially here to observe. Pays for dog tags in equipment that was never here.",
+   "buys": {
+    "mod": 0.37,
+    "gun": 0.35
+   },
+   "opens": {
+    "level": 13,
+    "job": "f3"
+   },
+   "stock": [
+    [
+     "kr5",
+     1,
+     2,
+     {
+      "trade": {
+       "tag": 6
+      }
+     }
+    ],
+    [
+     "plate3",
+     1,
+     2,
+     {
+      "trade": {
+       "tag": 6
+      }
+     }
+    ],
+    [
+     "stims",
+     1,
+     1,
+     {
+      "trade": {
+       "tag": 4
+      }
+     }
+    ],
+    [
+     "vk308",
+     2,
+     1,
+     {
+      "trade": {
+       "tag": 10
+      }
+     }
+    ],
+    [
+     "heavy4",
+     2,
+     1,
+     {
+      "trade": {
+       "tag": 13
+      }
+     }
+    ],
+    [
+     "helm4",
+     2,
+     1,
+     {
+      "trade": {
+       "tag": 11
+      }
+     }
+    ],
+    [
+     "mauler",
+     3,
+     1,
+     {
+      "trade": {
+       "tag": 14
+      }
+     }
+    ],
+    [
+     "wisp",
+     3,
+     1,
+     {
+      "trade": {
+       "tag": 15
+      }
+     }
+    ],
+    [
+     "fort5",
+     3,
+     1,
+     {
+      "trade": {
+       "tag": 27
+      }
+     }
+    ],
+    [
+     "key_checkpoint",
+     2,
+     1,
+     {
+      "trade": {
+       "tag": 18
+      }
+     }
+    ],
+    [
+     "thermal",
+     3,
+     1,
+     {
+      "trade": {
+       "tag": 32
+      }
+     }
+    ]
+   ]
+  },
+  "operator": {
+   "name": "The Operator",
+   "job": "Voice on the radio",
+   "about": "Answers on one frequency, at night. Nobody has met them.",
+   "buys": {
+    "trophy": 0.45,
+    "valuable": 0.33
+   },
+   "opens": {
+    "level": 18,
+    "job": "f2"
+   },
+   "stock": [
+    [
+     "drive",
+     1,
+     2
+    ],
+    [
+     "dossier",
+     1,
+     1
+    ],
+    [
+     "psu",
+     1,
+     2
+    ],
+    [
+     "usb",
+     1,
+     4
+    ],
+    [
+     "coin",
+     1,
+     1,
+     {
+      "trade": {
+       "drive": 4
+      }
+     }
+    ],
+    [
+     "fort5",
+     2,
+     1,
+     {
+      "trade": {
+       "dossier": 7
+      }
+     }
+    ],
+    [
+     "gpu",
+     2,
+     2,
+     {
+      "trade": {
+       "coin": 2
+      }
+     }
+    ],
+    [
+     "wisp",
+     3,
+     1,
+     {
+      "mods": {
+       "sight": "scope4",
+       "magazine": "bigmag"
+      }
+     }
+    ],
+    [
+     "longbow",
+     3,
+     1,
+     {
+      "mods": {
+       "sight": "scope8",
+       "muzzle": "suppressor"
+      }
+     }
+    ],
+    [
+     "cell",
+     3,
+     1
+    ],
+    [
+     "thermal",
+     2,
+     1
+    ]
+   ]
+  }
+ },
+ "restock": 30,
+ "markup": {
+  "common": 1.55,
+  "uncommon": 1.5,
+  "rare": 1.35,
+  "epic": 1.25,
+  "legendary": 1.2
+ },
+ "scarcity": {
+  "pm9": 1,
+  "breaker": 1,
+  "kestrel": 1,
+  "kr5": 1,
+  "vk308": 1,
+  "longbow": 1,
+  "harrow": 1,
+  "mauler": 1,
+  "wisp": 1,
+  "dot": 1,
+  "scope4": 1,
+  "scope8": 1,
+  "brake": 1,
+  "suppressor": 1,
+  "bigmag": 1,
+  "fastmag": 1,
+  "vest2": 1,
+  "plate3": 1,
+  "heavy4": 1,
+  "fort5": 1,
+  "cap2": 1,
+  "helm3": 1,
+  "helm4": 1,
+  "sling": 1,
+  "field": 1,
+  "hauler": 1,
+  "trek": 1,
+  "torch": 1,
+  "nvg": 1,
+  "thermal": 1,
+  "pistol_std": 1,
+  "pistol_hp": 1,
+  "pistol_ap": 1,
+  "shell_std": 1,
+  "shell_hp": 1,
+  "shell_ap": 1,
+  "rifle_std": 1,
+  "rifle_hp": 1,
+  "rifle_ap": 1,
+  "heavy_std": 1,
+  "heavy_hp": 1,
+  "heavy_ap": 1,
+  "bandage": 1,
+  "medkit": 1,
+  "grenade": 1,
+  "key_farm": 1,
+  "key_motel": 1,
+  "key_fuel": 1,
+  "key_warehouse": 1,
+  "key_sawmill": 1,
+  "key_clinic": 1,
+  "key_checkpoint": 1,
+  "key_radio": 1,
+  "bolts": 2.2,
+  "planks": 2.2,
+  "tape": 2.2,
+  "hose": 2.2,
+  "wires": 2.2,
+  "lamp": 2.2,
+  "battery": 2.2,
+  "fuel": 2.2,
+  "toolkit": 2.2,
+  "circuit": 2.2,
+  "paint": 2.2,
+  "cement": 2.2,
+  "pipe": 2.2,
+  "cloth": 2.2,
+  "fan": 2.2,
+  "fuse": 2.2,
+  "gauge": 2.2,
+  "motor": 2.2,
+  "filter": 2.2,
+  "psu": 2.2,
+  "gpu": 1,
+  "parts": 2.2,
+  "powder": 2.2,
+  "usb": 2.2,
+  "stew": 2,
+  "sugar": 2,
+  "coffee": 2,
+  "water": 2,
+  "ration": 2,
+  "moonshine": 2,
+  "saline": 2,
+  "pills": 2,
+  "surgery": 2,
+  "reagent": 2,
+  "stims": 1,
+  "smokes": 1,
+  "lighter": 1,
+  "watch": 1,
+  "drive": 1,
+  "gold": 1,
+  "dossier": 1,
+  "tag": 1,
+  "coin": 1,
+  "badge": 1,
+  "hook": 1,
+  "vial": 1,
+  "rangefinder": 1,
+  "icon": 1,
+  "bonds": 1,
+  "warden": 1,
+  "cell": 1
+ },
+ "tasks": [
+  {
+   "id": "g1",
+   "vendor": "gunsmith",
+   "name": "Prove yourself",
+   "text": "Every scavenger you drop is one less on my doorstep.",
+   "goal": {
+    "type": "kill",
+    "kind": "scav",
+    "count": 5
+   },
+   "money": 5000,
+   "xp": 500
+  },
+  {
+   "id": "g2",
+   "vendor": "gunsmith",
+   "name": "Nuts and bolts",
+   "text": "I can’t fix rifles with good intentions. Bring me parts.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "bolts": 3,
+     "toolkit": 1
+    }
+   },
+   "money": 7000,
+   "xp": 700,
+   "item": "suppressor"
+  },
+  {
+   "id": "g3",
+   "vendor": "gunsmith",
+   "name": "Long arm",
+   "text": "Show me what my rifles do when someone patient holds them.",
+   "goal": {
+    "type": "kill",
+    "range": 20,
+    "count": 6
+   },
+   "money": 13000,
+   "xp": 1200,
+   "item": "scope8"
+  },
+  {
+   "id": "g4",
+   "vendor": "gunsmith",
+   "name": "Hard targets",
+   "text": "The checkpoint crew wear my old plates. I want them back.",
+   "goal": {
+    "type": "kill",
+    "kind": "guard",
+    "count": 8
+   },
+   "money": 25500,
+   "xp": 2200,
+   "item": "vk308"
+  },
+  {
+   "id": "m1",
+   "vendor": "medic",
+   "name": "House call",
+   "text": "There was a clinic up the road. Tell me what is left of it.",
+   "goal": {
+    "type": "visit",
+    "place": "clinic",
+    "count": 1
+   },
+   "money": 4000,
+   "xp": 600
+  },
+  {
+   "id": "m2",
+   "vendor": "medic",
+   "name": "Short supply",
+   "text": "I am washing bandages. Please.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "saline": 2,
+     "pills": 3
+    }
+   },
+   "money": 6500,
+   "xp": 700
+  },
+  {
+   "id": "m3",
+   "vendor": "medic",
+   "name": "Steady hands",
+   "text": "I can save people if I have the steel to do it.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "surgery": 2
+    }
+   },
+   "money": 14500,
+   "xp": 1300
+  },
+  {
+   "id": "m4",
+   "vendor": "medic",
+   "name": "Come back breathing",
+   "text": "I would like to stop learning new names. Get home in one piece.",
+   "goal": {
+    "type": "survive",
+    "count": 10
+   },
+   "money": 21000,
+   "xp": 2000,
+   "item": "heavy4"
+  },
+  {
+   "id": "q1",
+   "vendor": "quartermaster",
+   "name": "Stocktake",
+   "text": "If it has a lid, open it.",
+   "goal": {
+    "type": "search",
+    "count": 20
+   },
+   "money": 5000,
+   "xp": 500,
+   "item": "field"
+  },
+  {
+   "id": "q2",
+   "vendor": "quartermaster",
+   "name": "Freight audit",
+   "text": "My name is on half the crates in that warehouse.",
+   "goal": {
+    "type": "visit",
+    "place": "warehouse",
+    "count": 2
+   },
+   "money": 9500,
+   "xp": 900
+  },
+  {
+   "id": "q3",
+   "vendor": "quartermaster",
+   "name": "Keep the lights on",
+   "text": "Batteries and fuel. The good kind, not the farm kind.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "battery": 2,
+     "fuel": 2
+    }
+   },
+   "money": 16000,
+   "xp": 1300,
+   "item": "hauler"
+  },
+  {
+   "id": "q4",
+   "vendor": "quartermaster",
+   "name": "Desertion",
+   "text": "They took army kit when they left. I would like an example made.",
+   "goal": {
+    "type": "kill",
+    "kind": "deserter",
+    "count": 20
+   },
+   "money": 24000,
+   "xp": 2100,
+   "item": "helm3"
+  },
+  {
+   "id": "f1",
+   "vendor": "fixer",
+   "name": "Lost property",
+   "text": "A lighter. Sentimental value. Do not read the engraving.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "lighter": 1
+    }
+   },
+   "money": 5500,
+   "xp": 500
+  },
+  {
+   "id": "f2",
+   "vendor": "fixer",
+   "name": "Dead air",
+   "text": "Someone keeps broadcasting from the radio station. Have a look.",
+   "goal": {
+    "type": "visit",
+    "place": "radio",
+    "count": 1
+   },
+   "money": 11000,
+   "xp": 1000
+  },
+  {
+   "id": "f3",
+   "vendor": "fixer",
+   "name": "Professional courtesy",
+   "text": "Other people are working my valley. That is rude.",
+   "goal": {
+    "type": "kill",
+    "kind": "rival",
+    "count": 5
+   },
+   "money": 21000,
+   "xp": 1700,
+   "item": "gold"
+  },
+  {
+   "id": "f4",
+   "vendor": "fixer",
+   "name": "The Warden",
+   "text": "He runs the checkpoint when he feels like it. Make him stop.",
+   "goal": {
+    "type": "kill",
+    "kind": "boss",
+    "count": 1
+   },
+   "money": 48000,
+   "xp": 4000,
+   "item": "longbow"
+  },
+  {
+   "id": "g5",
+   "vendor": "gunsmith",
+   "name": "House brand",
+   "text": "Make something yourself. You will complain about my prices less.",
+   "goal": {
+    "type": "craft",
+    "station": "workbench",
+    "count": 6
+   },
+   "money": 30500,
+   "xp": 2400,
+   "item": "harrow"
+  },
+  {
+   "id": "g6",
+   "vendor": "gunsmith",
+   "name": "Ghost work",
+   "text": "Fifteen men, far away, and I would like none of them to know my name.",
+   "goal": {
+    "type": "kill",
+    "range": 25,
+    "count": 15
+   },
+   "money": 48000,
+   "xp": 3600,
+   "item": "wisp"
+  },
+  {
+   "id": "m5",
+   "vendor": "medic",
+   "name": "Second opinion",
+   "text": "I need a proper ward. Yours will do.",
+   "goal": {
+    "type": "build",
+    "room": "medbay",
+    "count": 2
+   },
+   "money": 19000,
+   "xp": 1800
+  },
+  {
+   "id": "m6",
+   "vendor": "medic",
+   "name": "Pharmacy",
+   "text": "Mix me something strong enough to work and weak enough to survive.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "reagent": 4,
+     "stims": 1
+    }
+   },
+   "money": 45000,
+   "xp": 3200,
+   "item": "helm4"
+  },
+  {
+   "id": "q5",
+   "vendor": "quartermaster",
+   "name": "Proper shelving",
+   "text": "I have seen how you store things. I have not slept since.",
+   "goal": {
+    "type": "build",
+    "room": "storage",
+    "count": 3
+   },
+   "money": 36000,
+   "xp": 2600
+  },
+  {
+   "id": "q6",
+   "vendor": "quartermaster",
+   "name": "Inventory of the dead",
+   "text": "Nine tags. Nine letters I have to write.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "tag": 9
+    }
+   },
+   "money": 52000,
+   "xp": 3400,
+   "item": "fort5"
+  },
+  {
+   "id": "f5",
+   "vendor": "fixer",
+   "name": "Dirty hands",
+   "text": "Go through other people’s things. Come back rich.",
+   "goal": {
+    "type": "search",
+    "count": 60
+   },
+   "money": 32000,
+   "xp": 2600
+  },
+  {
+   "id": "f6",
+   "vendor": "fixer",
+   "name": "Warden’s funeral",
+   "text": "He has brothers. Send them after him.",
+   "goal": {
+    "type": "kill",
+    "kind": "boss",
+    "count": 3
+   },
+   "money": 96000,
+   "xp": 7000,
+   "item": "dossier"
+  },
+  {
+   "id": "e1",
+   "vendor": "electrician",
+   "name": "Let there be light",
+   "text": "You are living in the dark. It is embarrassing for both of us.",
+   "goal": {
+    "type": "build",
+    "room": "generator",
+    "count": 1
+   },
+   "money": 5000,
+   "xp": 500
+  },
+  {
+   "id": "e2",
+   "vendor": "electrician",
+   "name": "Copper thief",
+   "text": "Strip the walls. Nobody is using them.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "wires": 4,
+     "fuse": 2
+    }
+   },
+   "money": 9000,
+   "xp": 800,
+   "item": "battery"
+  },
+  {
+   "id": "e3",
+   "vendor": "electrician",
+   "name": "Mast work",
+   "text": "Look at the station’s mast for me. Do not lick anything.",
+   "goal": {
+    "type": "visit",
+    "place": "radio",
+    "count": 2
+   },
+   "money": 16000,
+   "xp": 1400,
+   "item": "motor"
+  },
+  {
+   "id": "e4",
+   "vendor": "electrician",
+   "name": "Moving parts",
+   "text": "Motors, gauges and a clean supply. I am building something loud.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "motor": 2,
+     "gauge": 2,
+     "psu": 1
+    }
+   },
+   "money": 33500,
+   "xp": 2400,
+   "item": "gpu"
+  },
+  {
+   "id": "o1",
+   "vendor": "outfitter",
+   "name": "Bolt of cloth",
+   "text": "I can make armor out of anything except nothing.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "cloth": 4,
+     "tape": 2
+    }
+   },
+   "money": 6500,
+   "xp": 700,
+   "item": "field"
+  },
+  {
+   "id": "o2",
+   "vendor": "outfitter",
+   "name": "Alterations",
+   "text": "Use a needle. It is like a gun, but useful.",
+   "goal": {
+    "type": "craft",
+    "station": "washroom",
+    "count": 4
+   },
+   "money": 13000,
+   "xp": 1200,
+   "item": "plate3"
+  },
+  {
+   "id": "o3",
+   "vendor": "outfitter",
+   "name": "Field test",
+   "text": "Get shot at in my work and come home to tell me about it.",
+   "goal": {
+    "type": "survive",
+    "count": 8
+   },
+   "money": 24000,
+   "xp": 1900,
+   "item": "heavy4"
+  },
+  {
+   "id": "o4",
+   "vendor": "outfitter",
+   "name": "Collector’s pieces",
+   "text": "The checkpoint men wear hand-stitched plates. Bring me fewer of the men.",
+   "goal": {
+    "type": "kill",
+    "kind": "guard",
+    "count": 15
+   },
+   "money": 41500,
+   "xp": 3000,
+   "item": "trek"
+  },
+  {
+   "id": "h1",
+   "vendor": "hunter",
+   "name": "Quiet morning",
+   "text": "Shoot something from far enough away that it is polite.",
+   "goal": {
+    "type": "kill",
+    "range": 15,
+    "count": 5
+   },
+   "money": 9500,
+   "xp": 1000,
+   "item": "harrow"
+  },
+  {
+   "id": "h2",
+   "vendor": "hunter",
+   "name": "Winter stores",
+   "text": "Snow is coming. It always is.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "stew": 5,
+     "sugar": 2,
+     "fuel": 1
+    }
+   },
+   "money": 14500,
+   "xp": 1300
+  },
+  {
+   "id": "h3",
+   "vendor": "hunter",
+   "name": "Walk with wolves",
+   "text": "Go out among the scavengers. Come home when they are afraid of you.",
+   "goal": {
+    "type": "kill",
+    "kind": "scav",
+    "count": 20
+   },
+   "money": 22500,
+   "xp": 1800,
+   "item": "scope8"
+  },
+  {
+   "id": "h4",
+   "vendor": "hunter",
+   "name": "Over the ridge",
+   "text": "Thirty-five metres. Then we can talk like equals.",
+   "goal": {
+    "type": "kill",
+    "range": 35,
+    "count": 5
+   },
+   "money": 44000,
+   "xp": 3200,
+   "item": "trek"
+  },
+  {
+   "id": "s1",
+   "vendor": "smuggler",
+   "name": "Small and shiny",
+   "text": "Two watches. I am never on time.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "watch": 2
+    }
+   },
+   "money": 17500,
+   "xp": 1300
+  },
+  {
+   "id": "s2",
+   "vendor": "smuggler",
+   "name": "Unmarked cargo",
+   "text": "The warehouse has a crate with my handwriting on it.",
+   "goal": {
+    "type": "visit",
+    "place": "warehouse",
+    "count": 3
+   },
+   "money": 22500,
+   "xp": 1700,
+   "item": "suppressor"
+  },
+  {
+   "id": "s3",
+   "vendor": "smuggler",
+   "name": "Export quality",
+   "text": "The boat crew are thirsty and the boat crew are armed.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "moonshine": 3
+    }
+   },
+   "money": 48000,
+   "xp": 2800,
+   "item": "wisp"
+  },
+  {
+   "id": "s4",
+   "vendor": "smuggler",
+   "name": "Rival firm",
+   "text": "Somebody is undercutting me. Undercut them back.",
+   "goal": {
+    "type": "kill",
+    "kind": "rival",
+    "count": 12
+   },
+   "money": 68000,
+   "xp": 4200,
+   "item": "gold"
+  },
+  {
+   "id": "c1",
+   "vendor": "contractor",
+   "name": "Observation",
+   "text": "We only observe. Observe five fewer rivals for me.",
+   "goal": {
+    "type": "kill",
+    "kind": "rival",
+    "count": 5
+   },
+   "money": 28000,
+   "xp": 2200,
+   "item": "tag"
+  },
+  {
+   "id": "c2",
+   "vendor": "contractor",
+   "name": "Paper trail",
+   "text": "I need the drives before my replacement finds them.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "drive": 3,
+     "usb": 2
+    }
+   },
+   "money": 48000,
+   "xp": 3000,
+   "item": "stims"
+  },
+  {
+   "id": "c3",
+   "vendor": "contractor",
+   "name": "Listening post",
+   "text": "Your bunker is well placed. Make it useful.",
+   "goal": {
+    "type": "build",
+    "room": "intel",
+    "count": 2
+   },
+   "money": 64000,
+   "xp": 3800,
+   "item": "vk308"
+  },
+  {
+   "id": "c4",
+   "vendor": "contractor",
+   "name": "Regime change",
+   "text": "The Warden is bad for the report I am writing.",
+   "goal": {
+    "type": "kill",
+    "kind": "boss",
+    "count": 2
+   },
+   "money": 104000,
+   "xp": 6000,
+   "item": "mauler"
+  },
+  {
+   "id": "x1",
+   "vendor": "operator",
+   "name": "Proof of life",
+   "text": "You found the frequency. Now show me you can last.",
+   "goal": {
+    "type": "survive",
+    "count": 12
+   },
+   "money": 56000,
+   "xp": 4000
+  },
+  {
+   "id": "x2",
+   "vendor": "operator",
+   "name": "Static",
+   "text": "Two dossiers. Do not open them. I will know.",
+   "goal": {
+    "type": "bring",
+    "items": {
+     "dossier": 2
+    }
+   },
+   "money": 72000,
+   "xp": 4500,
+   "item": "gpu"
+  },
+  {
+   "id": "x3",
+   "vendor": "operator",
+   "name": "Clean power",
+   "text": "I need a relay that never goes dark. Put it on your roof.",
+   "goal": {
+    "type": "build",
+    "room": "solar",
+    "count": 1
+   },
+   "money": 128000,
+   "xp": 7000,
+   "item": "fort5"
+  },
+  {
+   "id": "x4",
+   "vendor": "operator",
+   "name": "The last signal",
+   "text": "Everyone at the checkpoint. Then switch off your radio.",
+   "goal": {
+    "type": "kill",
+    "kind": "guard",
+    "count": 40
+   },
+   "money": 200000,
+   "xp": 12000,
+   "item": "cell"
+  },
+  {
+   "id": "m7",
+   "vendor": "medic",
+   "name": "Bad medicine",
+   "text": "Mother Vesna calls what she does healing. I have seen her patients.",
+   "goal": {
+    "type": "kill",
+    "kind": "vesna",
+    "count": 1
+   },
+   "money": 48000,
+   "xp": 4000,
+   "item": "stims"
+  },
+  {
+   "id": "e5",
+   "vendor": "electrician",
+   "name": "Off the air",
+   "text": "The Heron shot my antenna. Personally.",
+   "goal": {
+    "type": "kill",
+    "kind": "heron",
+    "count": 1
+   },
+   "money": 52000,
+   "xp": 4000,
+   "item": "nvg"
+  },
+  {
+   "id": "o5",
+   "vendor": "outfitter",
+   "name": "Tenderised",
+   "text": "The Butcher owes me for an apron. I will take it out of him.",
+   "goal": {
+    "type": "kill",
+    "kind": "butcher",
+    "count": 1
+   },
+   "money": 56000,
+   "xp": 4200,
+   "item": "fort5"
+  },
+  {
+   "id": "s5",
+   "vendor": "smuggler",
+   "name": "Behind closed doors",
+   "text": "Five locked rooms. I only want to know what was in them.",
+   "goal": {
+    "type": "vault",
+    "count": 5
+   },
+   "money": 48000,
+   "xp": 3500,
+   "item": "key_checkpoint"
+  },
+  {
+   "id": "h5",
+   "vendor": "hunter",
+   "name": "Night walker",
+   "text": "Come home in the dark, five times. Then you may call yourself a hunter.",
+   "goal": {
+    "type": "night",
+    "count": 5
+   },
+   "money": 44000,
+   "xp": 3400,
+   "item": "nvg"
+  }
+ ],
+ "crafts": [
+  {
+   "id": "workbench.0",
+   "station": "workbench",
+   "level": 1,
+   "minutes": 4,
+   "needs": {
+    "bolts": 2,
+    "tape": 1
+   },
+   "gives": "parts",
+   "count": 1,
+   "name": "Gun parts"
+  },
+  {
+   "id": "workbench.1",
+   "station": "workbench",
+   "level": 1,
+   "minutes": 8,
+   "needs": {
+    "tape": 2,
+    "bolts": 1,
+    "cloth": 1
+   },
+   "gives": "fastmag",
+   "count": 1,
+   "name": "Taped magazines"
+  },
+  {
+   "id": "workbench.2",
+   "station": "workbench",
+   "level": 1,
+   "minutes": 10,
+   "needs": {
+    "parts": 1,
+    "lamp": 1
+   },
+   "gives": "dot",
+   "count": 1,
+   "name": "Red dot sight"
+  },
+  {
+   "id": "workbench.3",
+   "station": "workbench",
+   "level": 1,
+   "minutes": 6,
+   "needs": {
+    "bolts": 1,
+    "wires": 2
+   },
+   "gives": "fuse",
+   "count": 1,
+   "name": "Fuse box"
+  },
+  {
+   "id": "workbench.4",
+   "station": "workbench",
+   "level": 1,
+   "minutes": 12,
+   "needs": {
+    "parts": 2,
+    "pipe": 1
+   },
+   "gives": "breaker",
+   "count": 1,
+   "name": "Breaker 12 shotgun"
+  },
+  {
+   "id": "workbench.5",
+   "station": "workbench",
+   "level": 2,
+   "minutes": 14,
+   "needs": {
+    "parts": 1,
+    "pipe": 1
+   },
+   "gives": "brake",
+   "count": 1,
+   "name": "Muzzle brake"
+  },
+  {
+   "id": "workbench.6",
+   "station": "workbench",
+   "level": 2,
+   "minutes": 16,
+   "needs": {
+    "parts": 2,
+    "tape": 1
+   },
+   "gives": "bigmag",
+   "count": 1,
+   "name": "Extended magazine"
+  },
+  {
+   "id": "workbench.7",
+   "station": "workbench",
+   "level": 2,
+   "minutes": 30,
+   "needs": {
+    "parts": 3,
+    "pipe": 1,
+    "bolts": 2
+   },
+   "gives": "kestrel",
+   "count": 1,
+   "name": "Kestrel SMG"
+  },
+  {
+   "id": "workbench.8",
+   "station": "workbench",
+   "level": 2,
+   "minutes": 25,
+   "needs": {
+    "reagent": 1,
+    "sugar": 2
+   },
+   "gives": "powder",
+   "count": 3,
+   "name": "Gunpowder"
+  },
+  {
+   "id": "workbench.9",
+   "station": "workbench",
+   "level": 2,
+   "minutes": 35,
+   "needs": {
+    "fan": 1,
+    "motor": 1,
+    "bolts": 4
+   },
+   "gives": "toolkit",
+   "count": 3,
+   "name": "Tool set"
+  },
+  {
+   "id": "workbench.10",
+   "station": "workbench",
+   "level": 3,
+   "minutes": 45,
+   "needs": {
+    "pipe": 2,
+    "filter": 1,
+    "parts": 2
+   },
+   "gives": "suppressor",
+   "count": 1,
+   "name": "Suppressor"
+  },
+  {
+   "id": "workbench.11",
+   "station": "workbench",
+   "level": 3,
+   "minutes": 50,
+   "needs": {
+    "dot": 1,
+    "lamp": 2,
+    "parts": 1
+   },
+   "gives": "scope4",
+   "count": 1,
+   "name": "4x scope"
+  },
+  {
+   "id": "workbench.12",
+   "station": "workbench",
+   "level": 3,
+   "minutes": 90,
+   "needs": {
+    "parts": 4,
+    "pipe": 2,
+    "toolkit": 1
+   },
+   "gives": "kr5",
+   "count": 1,
+   "name": "KR-5 carbine"
+  },
+  {
+   "id": "workbench.13",
+   "station": "workbench",
+   "level": 3,
+   "minutes": 150,
+   "needs": {
+    "parts": 6,
+    "pipe": 2,
+    "planks": 2,
+    "scope4": 1
+   },
+   "gives": "longbow",
+   "count": 1,
+   "name": "Longbow bolt rifle"
+  },
+  {
+   "id": "medbay.14",
+   "station": "medbay",
+   "level": 1,
+   "minutes": 6,
+   "needs": {
+    "cloth": 1,
+    "water": 1
+   },
+   "gives": "saline",
+   "count": 2,
+   "name": "Saline bag"
+  },
+  {
+   "id": "medbay.15",
+   "station": "medbay",
+   "level": 1,
+   "minutes": 10,
+   "needs": {
+    "reagent": 1,
+    "sugar": 1
+   },
+   "gives": "pills",
+   "count": 6,
+   "name": "Painkillers"
+  },
+  {
+   "id": "medbay.16",
+   "station": "medbay",
+   "level": 2,
+   "minutes": 35,
+   "needs": {
+    "saline": 2,
+    "pills": 2,
+    "toolkit": 1
+   },
+   "gives": "surgery",
+   "count": 2,
+   "name": "Surgical kit"
+  },
+  {
+   "id": "medbay.17",
+   "station": "medbay",
+   "level": 2,
+   "minutes": 25,
+   "needs": {
+    "pills": 3,
+    "moonshine": 1
+   },
+   "gives": "reagent",
+   "count": 3,
+   "name": "Chemical reagent"
+  },
+  {
+   "id": "medbay.18",
+   "station": "medbay",
+   "level": 3,
+   "minutes": 100,
+   "needs": {
+    "surgery": 2,
+    "reagent": 3
+   },
+   "gives": "stims",
+   "count": 2,
+   "name": "Combat stimulant"
+  },
+  {
+   "id": "washroom.19",
+   "station": "washroom",
+   "level": 1,
+   "minutes": 5,
+   "needs": {
+    "cloth": 1,
+    "hose": 1
+   },
+   "gives": "filter",
+   "count": 1,
+   "name": "Filter cartridge"
+  },
+  {
+   "id": "washroom.20",
+   "station": "washroom",
+   "level": 1,
+   "minutes": 8,
+   "needs": {
+    "cloth": 2,
+    "tape": 1
+   },
+   "gives": "sling",
+   "count": 1,
+   "name": "Sling bag"
+  },
+  {
+   "id": "washroom.21",
+   "station": "washroom",
+   "level": 1,
+   "minutes": 4,
+   "needs": {
+    "cloth": 1,
+    "paint": 1
+   },
+   "gives": "tape",
+   "count": 5,
+   "name": "Duct tape"
+  },
+  {
+   "id": "washroom.22",
+   "station": "washroom",
+   "level": 2,
+   "minutes": 40,
+   "needs": {
+    "cloth": 4,
+    "sling": 1,
+    "tape": 1
+   },
+   "gives": "field",
+   "count": 1,
+   "name": "Field pack"
+  },
+  {
+   "id": "washroom.23",
+   "station": "washroom",
+   "level": 2,
+   "minutes": 22,
+   "needs": {
+    "cloth": 3,
+    "tape": 2
+   },
+   "gives": "vest2",
+   "count": 1,
+   "name": "Soft vest (class 2)"
+  },
+  {
+   "id": "washroom.24",
+   "station": "washroom",
+   "level": 3,
+   "minutes": 100,
+   "needs": {
+    "cloth": 6,
+    "field": 1,
+    "pipe": 1
+   },
+   "gives": "hauler",
+   "count": 1,
+   "name": "Hauler rucksack"
+  },
+  {
+   "id": "washroom.25",
+   "station": "washroom",
+   "level": 3,
+   "minutes": 80,
+   "needs": {
+    "vest2": 1,
+    "pipe": 3,
+    "cloth": 2
+   },
+   "gives": "plate3",
+   "count": 1,
+   "name": "Plate carrier (class 3)"
+  },
+  {
+   "id": "kitchen.26",
+   "station": "kitchen",
+   "level": 1,
+   "minutes": 8,
+   "needs": {
+    "water": 1,
+    "coffee": 1
+   },
+   "gives": "stew",
+   "count": 4,
+   "name": "Canned stew"
+  },
+  {
+   "id": "kitchen.27",
+   "station": "kitchen",
+   "level": 1,
+   "minutes": 6,
+   "needs": {
+    "stew": 1,
+    "sugar": 1
+   },
+   "gives": "ration",
+   "count": 1,
+   "name": "Hot ration"
+  },
+  {
+   "id": "kitchen.28",
+   "station": "kitchen",
+   "level": 2,
+   "minutes": 20,
+   "needs": {
+    "stew": 3,
+    "water": 1,
+    "coffee": 1
+   },
+   "gives": "ration",
+   "count": 4,
+   "name": "Hot ration"
+  },
+  {
+   "id": "kitchen.29",
+   "station": "kitchen",
+   "level": 2,
+   "minutes": 15,
+   "needs": {
+    "sugar": 2,
+    "smokes": 1
+   },
+   "gives": "coffee",
+   "count": 3,
+   "name": "Ground coffee"
+  },
+  {
+   "id": "kitchen.30",
+   "station": "kitchen",
+   "level": 3,
+   "minutes": 40,
+   "needs": {
+    "stew": 5,
+    "sugar": 2,
+    "water": 2
+   },
+   "gives": "ration",
+   "count": 8,
+   "name": "Hot ration"
+  },
+  {
+   "id": "intel.31",
+   "station": "intel",
+   "level": 1,
+   "minutes": 30,
+   "needs": {
+    "usb": 3,
+    "coffee": 1
+   },
+   "gives": "drive",
+   "count": 2,
+   "name": "Encrypted drive"
+  },
+  {
+   "id": "intel.32",
+   "station": "intel",
+   "level": 2,
+   "minutes": 60,
+   "needs": {
+    "circuit": 1,
+    "drive": 1
+   },
+   "gives": "usb",
+   "count": 4,
+   "name": "USB stick"
+  },
+  {
+   "id": "intel.33",
+   "station": "intel",
+   "level": 2,
+   "minutes": 90,
+   "needs": {
+    "drive": 2,
+    "usb": 1
+   },
+   "gives": "dossier",
+   "count": 2,
+   "name": "Sealed dossier"
+  },
+  {
+   "id": "intel.34",
+   "station": "intel",
+   "level": 3,
+   "minutes": 180,
+   "needs": {
+    "circuit": 4,
+    "psu": 1,
+    "fan": 2
+   },
+   "gives": "gpu",
+   "count": 1,
+   "name": "Graphics card"
+  },
+  {
+   "id": "still.35",
+   "station": "still",
+   "level": 1,
+   "minutes": 60,
+   "needs": {
+    "sugar": 3,
+    "water": 1
+   },
+   "gives": "moonshine",
+   "count": 2,
+   "name": "Moonshine"
+  },
+  {
+   "id": "workbench.36",
+   "station": "workbench",
+   "level": 1,
+   "minutes": 10,
+   "needs": {
+    "powder": 1,
+    "bolts": 1
+   },
+   "gives": "rifle_hp",
+   "count": 2,
+   "name": "Rifle hollow-points"
+  },
+  {
+   "id": "workbench.37",
+   "station": "workbench",
+   "level": 2,
+   "minutes": 25,
+   "needs": {
+    "powder": 1,
+    "parts": 1,
+    "bolts": 1
+   },
+   "gives": "rifle_ap",
+   "count": 1,
+   "name": "Rifle AP rounds"
+  },
+  {
+   "id": "workbench.38",
+   "station": "workbench",
+   "level": 2,
+   "minutes": 20,
+   "needs": {
+    "powder": 1,
+    "bolts": 2
+   },
+   "gives": "pistol_ap",
+   "count": 1,
+   "name": "Pistol AP rounds"
+  },
+  {
+   "id": "workbench.39",
+   "station": "workbench",
+   "level": 2,
+   "minutes": 20,
+   "needs": {
+    "powder": 1,
+    "cloth": 1,
+    "bolts": 1
+   },
+   "gives": "shell_ap",
+   "count": 1,
+   "name": "Shotgun slugs"
+  },
+  {
+   "id": "workbench.40",
+   "station": "workbench",
+   "level": 3,
+   "minutes": 40,
+   "needs": {
+    "powder": 2,
+    "parts": 2
+   },
+   "gives": "heavy_ap",
+   "count": 2,
+   "name": "Heavy rifle AP rounds"
+  },
+  {
+   "id": "medbay.41",
+   "station": "medbay",
+   "level": 1,
+   "minutes": 4,
+   "needs": {
+    "cloth": 1
+   },
+   "gives": "bandage",
+   "count": 4,
+   "name": "Bandages"
+  },
+  {
+   "id": "medbay.42",
+   "station": "medbay",
+   "level": 1,
+   "minutes": 8,
+   "needs": {
+    "saline": 1,
+    "pills": 1
+   },
+   "gives": "medkit",
+   "count": 4,
+   "name": "Medkit"
+  },
+  {
+   "id": "workbench.43",
+   "station": "workbench",
+   "level": 1,
+   "minutes": 12,
+   "needs": {
+    "powder": 1,
+    "pipe": 1
+   },
+   "gives": "grenade",
+   "count": 3,
+   "name": "Grenades"
+  }
+ ],
+ "hand_powered": [
+  "washroom",
+  "crew",
+  "shrine"
+ ],
+ "crew_jobs": [
+  {
+   "id": "crew.roads",
+   "level": 1,
+   "name": "Check the roads",
+   "minutes": 20,
+   "money": 3500,
+   "needs": {},
+   "worth": [
+    2500,
+    11000
+   ]
+  },
+  {
+   "id": "crew.village",
+   "level": 1,
+   "name": "Strip the village",
+   "minutes": 60,
+   "money": 0,
+   "needs": {
+    "ration": 2
+   },
+   "worth": [
+    5000,
+    20000
+   ]
+  },
+  {
+   "id": "crew.convoy",
+   "level": 1,
+   "name": "Follow the convoy",
+   "minutes": 150,
+   "money": 16000,
+   "needs": {},
+   "worth": [
+    11000,
+    48000
+   ]
+  },
+  {
+   "id": "crew.depot",
+   "level": 2,
+   "name": "Bribe the depot guard",
+   "minutes": 180,
+   "money": 0,
+   "needs": {
+    "moonshine": 2
+   },
+   "worth": [
+    16000,
+    60000
+   ]
+  },
+  {
+   "id": "crew.vault",
+   "level": 2,
+   "name": "Open the old vault",
+   "minutes": 420,
+   "money": 60000,
+   "needs": {
+    "dossier": 1
+   },
+   "worth": [
+    50000,
+    190000
+   ]
+  }
+ ],
+ "shrine": {
+  "limit": 5,
+  "minutes": 90
+ },
+ "skills": {
+  "marksmanship": {
+   "name": "Marksmanship",
+   "from": "landing shots",
+   "gives": [
+    "Guns 0% more accurate",
+    "Guns 2% more accurate",
+    "Guns 4% more accurate",
+    "Guns 6% more accurate",
+    "Guns 8% more accurate",
+    "Guns 10% more accurate",
+    "Guns 12% more accurate",
+    "Guns 14% more accurate",
+    "Guns 16% more accurate",
+    "Guns 18% more accurate",
+    "Guns 20% more accurate",
+    "Guns 22% more accurate",
+    "Guns 24% more accurate",
+    "Guns 26% more accurate",
+    "Guns 28% more accurate",
+    "Guns 30% more accurate",
+    "Guns 32% more accurate",
+    "Guns 34% more accurate",
+    "Guns 36% more accurate",
+    "Guns 38% more accurate",
+    "Guns 40% more accurate"
+   ],
+   "effect": [
+    {
+     "spread": 1
+    },
+    {
+     "spread": 0.98
+    },
+    {
+     "spread": 0.96
+    },
+    {
+     "spread": 0.94
+    },
+    {
+     "spread": 0.92
+    },
+    {
+     "spread": 0.9
+    },
+    {
+     "spread": 0.88
+    },
+    {
+     "spread": 0.86
+    },
+    {
+     "spread": 0.84
+    },
+    {
+     "spread": 0.8200000000000001
+    },
+    {
+     "spread": 0.8
+    },
+    {
+     "spread": 0.78
+    },
+    {
+     "spread": 0.76
+    },
+    {
+     "spread": 0.74
+    },
+    {
+     "spread": 0.72
+    },
+    {
+     "spread": 0.7
+    },
+    {
+     "spread": 0.6799999999999999
+    },
+    {
+     "spread": 0.6599999999999999
+    },
+    {
+     "spread": 0.64
+    },
+    {
+     "spread": 0.62
+    },
+    {
+     "spread": 0.6
+    }
+   ]
+  },
+  "awareness": {
+   "name": "Awareness",
+   "from": "spotting enemies",
+   "gives": [
+    "Enemies notice you 0% slower",
+    "Enemies notice you 3% slower",
+    "Enemies notice you 6% slower",
+    "Enemies notice you 9% slower",
+    "Enemies notice you 12% slower",
+    "Enemies notice you 15% slower",
+    "Enemies notice you 18% slower",
+    "Enemies notice you 21% slower",
+    "Enemies notice you 24% slower",
+    "Enemies notice you 27% slower",
+    "Enemies notice you 30% slower",
+    "Enemies notice you 33% slower",
+    "Enemies notice you 36% slower",
+    "Enemies notice you 39% slower",
+    "Enemies notice you 42% slower",
+    "Enemies notice you 45% slower",
+    "Enemies notice you 48% slower",
+    "Enemies notice you 51% slower",
+    "Enemies notice you 54% slower",
+    "Enemies notice you 57% slower",
+    "Enemies notice you 60% slower"
+   ],
+   "effect": [
+    {
+     "spotting": 1
+    },
+    {
+     "spotting": 1.03
+    },
+    {
+     "spotting": 1.06
+    },
+    {
+     "spotting": 1.09
+    },
+    {
+     "spotting": 1.12
+    },
+    {
+     "spotting": 1.15
+    },
+    {
+     "spotting": 1.18
+    },
+    {
+     "spotting": 1.21
+    },
+    {
+     "spotting": 1.24
+    },
+    {
+     "spotting": 1.27
+    },
+    {
+     "spotting": 1.3
+    },
+    {
+     "spotting": 1.33
+    },
+    {
+     "spotting": 1.3599999999999999
+    },
+    {
+     "spotting": 1.3900000000000001
+    },
+    {
+     "spotting": 1.42
+    },
+    {
+     "spotting": 1.45
+    },
+    {
+     "spotting": 1.48
+    },
+    {
+     "spotting": 1.51
+    },
+    {
+     "spotting": 1.54
+    },
+    {
+     "spotting": 1.5699999999999998
+    },
+    {
+     "spotting": 1.6
+    }
+   ]
+  },
+  "endurance": {
+   "name": "Endurance",
+   "from": "covering ground",
+   "gives": [
+    "Moves 0% faster",
+    "Moves 1% faster",
+    "Moves 2% faster",
+    "Moves 3% faster",
+    "Moves 4% faster",
+    "Moves 5% faster",
+    "Moves 6% faster",
+    "Moves 7% faster",
+    "Moves 8% faster",
+    "Moves 9% faster",
+    "Moves 10% faster",
+    "Moves 11% faster",
+    "Moves 12% faster",
+    "Moves 13% faster",
+    "Moves 14% faster",
+    "Moves 15% faster",
+    "Moves 16% faster",
+    "Moves 17% faster",
+    "Moves 18% faster",
+    "Moves 19% faster",
+    "Moves 20% faster"
+   ],
+   "effect": [
+    {
+     "pace": 1
+    },
+    {
+     "pace": 1.01
+    },
+    {
+     "pace": 1.02
+    },
+    {
+     "pace": 1.03
+    },
+    {
+     "pace": 1.04
+    },
+    {
+     "pace": 1.05
+    },
+    {
+     "pace": 1.06
+    },
+    {
+     "pace": 1.07
+    },
+    {
+     "pace": 1.08
+    },
+    {
+     "pace": 1.09
+    },
+    {
+     "pace": 1.1
+    },
+    {
+     "pace": 1.11
+    },
+    {
+     "pace": 1.12
+    },
+    {
+     "pace": 1.13
+    },
+    {
+     "pace": 1.1400000000000001
+    },
+    {
+     "pace": 1.15
+    },
+    {
+     "pace": 1.16
+    },
+    {
+     "pace": 1.17
+    },
+    {
+     "pace": 1.18
+    },
+    {
+     "pace": 1.19
+    },
+    {
+     "pace": 1.2
+    }
+   ]
+  },
+  "firstaid": {
+   "name": "First aid",
+   "from": "treating wounds",
+   "gives": [
+    "Heals 0% faster",
+    "Heals 3% faster",
+    "Heals 6% faster",
+    "Heals 9% faster",
+    "Heals 12% faster",
+    "Heals 15% faster",
+    "Heals 18% faster",
+    "Heals 21% faster",
+    "Heals 24% faster",
+    "Heals 27% faster",
+    "Heals 30% faster",
+    "Heals 33% faster",
+    "Heals 36% faster",
+    "Heals 39% faster",
+    "Heals 42% faster",
+    "Heals 45% faster",
+    "Heals 48% faster",
+    "Heals 51% faster",
+    "Heals 54% faster",
+    "Heals 57% faster",
+    "Heals 60% faster"
+   ],
+   "effect": [
+    {
+     "healSpeed": 1
+    },
+    {
+     "healSpeed": 0.97
+    },
+    {
+     "healSpeed": 0.94
+    },
+    {
+     "healSpeed": 0.91
+    },
+    {
+     "healSpeed": 0.88
+    },
+    {
+     "healSpeed": 0.85
+    },
+    {
+     "healSpeed": 0.8200000000000001
+    },
+    {
+     "healSpeed": 0.79
+    },
+    {
+     "healSpeed": 0.76
+    },
+    {
+     "healSpeed": 0.73
+    },
+    {
+     "healSpeed": 0.7
+    },
+    {
+     "healSpeed": 0.67
+    },
+    {
+     "healSpeed": 0.64
+    },
+    {
+     "healSpeed": 0.61
+    },
+    {
+     "healSpeed": 0.5800000000000001
+    },
+    {
+     "healSpeed": 0.55
+    },
+    {
+     "healSpeed": 0.52
+    },
+    {
+     "healSpeed": 0.49
+    },
+    {
+     "healSpeed": 0.45999999999999996
+    },
+    {
+     "healSpeed": 0.43000000000000005
+    },
+    {
+     "healSpeed": 0.4
+    }
+   ]
+  },
+  "quickhands": {
+   "name": "Quick hands",
+   "from": "searching",
+   "gives": [
+    "Searches 0% faster",
+    "Searches 3% faster",
+    "Searches 6% faster",
+    "Searches 9% faster",
+    "Searches 12% faster",
+    "Searches 15% faster",
+    "Searches 18% faster",
+    "Searches 21% faster",
+    "Searches 24% faster",
+    "Searches 27% faster",
+    "Searches 30% faster",
+    "Searches 33% faster",
+    "Searches 36% faster",
+    "Searches 39% faster",
+    "Searches 42% faster",
+    "Searches 45% faster",
+    "Searches 48% faster",
+    "Searches 51% faster",
+    "Searches 54% faster",
+    "Searches 57% faster",
+    "Searches 60% faster"
+   ],
+   "effect": [
+    {
+     "searchSpeed": 1
+    },
+    {
+     "searchSpeed": 0.97
+    },
+    {
+     "searchSpeed": 0.94
+    },
+    {
+     "searchSpeed": 0.91
+    },
+    {
+     "searchSpeed": 0.88
+    },
+    {
+     "searchSpeed": 0.85
+    },
+    {
+     "searchSpeed": 0.8200000000000001
+    },
+    {
+     "searchSpeed": 0.79
+    },
+    {
+     "searchSpeed": 0.76
+    },
+    {
+     "searchSpeed": 0.73
+    },
+    {
+     "searchSpeed": 0.7
+    },
+    {
+     "searchSpeed": 0.67
+    },
+    {
+     "searchSpeed": 0.64
+    },
+    {
+     "searchSpeed": 0.61
+    },
+    {
+     "searchSpeed": 0.5800000000000001
+    },
+    {
+     "searchSpeed": 0.55
+    },
+    {
+     "searchSpeed": 0.52
+    },
+    {
+     "searchSpeed": 0.49
+    },
+    {
+     "searchSpeed": 0.45999999999999996
+    },
+    {
+     "searchSpeed": 0.43000000000000005
+    },
+    {
+     "searchSpeed": 0.4
+    }
+   ]
+  },
+  "toughness": {
+   "name": "Toughness",
+   "from": "getting hurt",
+   "gives": [
+    "Takes 0% less damage",
+    "Takes 1.5% less damage",
+    "Takes 3% less damage",
+    "Takes 4.5% less damage",
+    "Takes 6% less damage",
+    "Takes 7.5% less damage",
+    "Takes 9% less damage",
+    "Takes 10.5% less damage",
+    "Takes 12% less damage",
+    "Takes 13.5% less damage",
+    "Takes 15% less damage",
+    "Takes 16.5% less damage",
+    "Takes 18% less damage",
+    "Takes 19.5% less damage",
+    "Takes 21% less damage",
+    "Takes 22.5% less damage",
+    "Takes 24% less damage",
+    "Takes 25.5% less damage",
+    "Takes 27% less damage",
+    "Takes 28.5% less damage",
+    "Takes 30% less damage"
+   ],
+   "effect": [
+    {
+     "damage": 1
+    },
+    {
+     "damage": 0.985
+    },
+    {
+     "damage": 0.97
+    },
+    {
+     "damage": 0.955
+    },
+    {
+     "damage": 0.94
+    },
+    {
+     "damage": 0.925
+    },
+    {
+     "damage": 0.91
+    },
+    {
+     "damage": 0.895
+    },
+    {
+     "damage": 0.88
+    },
+    {
+     "damage": 0.865
+    },
+    {
+     "damage": 0.85
+    },
+    {
+     "damage": 0.835
+    },
+    {
+     "damage": 0.8200000000000001
+    },
+    {
+     "damage": 0.8049999999999999
+    },
+    {
+     "damage": 0.79
+    },
+    {
+     "damage": 0.775
+    },
+    {
+     "damage": 0.76
+    },
+    {
+     "damage": 0.745
+    },
+    {
+     "damage": 0.73
+    },
+    {
+     "damage": 0.7150000000000001
+    },
+    {
+     "damage": 0.7
+    }
+   ]
+  },
+  "haggling": {
+   "name": "Haggling",
+   "from": "selling things",
+   "gives": [
+    "Vendors pay 0% more",
+    "Vendors pay 1.5% more",
+    "Vendors pay 3% more",
+    "Vendors pay 4.5% more",
+    "Vendors pay 6% more",
+    "Vendors pay 7.5% more",
+    "Vendors pay 9% more",
+    "Vendors pay 10.5% more",
+    "Vendors pay 12% more",
+    "Vendors pay 13.5% more",
+    "Vendors pay 15% more",
+    "Vendors pay 16.5% more",
+    "Vendors pay 18% more",
+    "Vendors pay 19.5% more",
+    "Vendors pay 21% more",
+    "Vendors pay 22.5% more",
+    "Vendors pay 24% more",
+    "Vendors pay 25.5% more",
+    "Vendors pay 27% more",
+    "Vendors pay 28.5% more",
+    "Vendors pay 30% more"
+   ],
+   "effect": [
+    {
+     "haggle": 1
+    },
+    {
+     "haggle": 1.015
+    },
+    {
+     "haggle": 1.03
+    },
+    {
+     "haggle": 1.045
+    },
+    {
+     "haggle": 1.06
+    },
+    {
+     "haggle": 1.075
+    },
+    {
+     "haggle": 1.09
+    },
+    {
+     "haggle": 1.105
+    },
+    {
+     "haggle": 1.12
+    },
+    {
+     "haggle": 1.135
+    },
+    {
+     "haggle": 1.15
+    },
+    {
+     "haggle": 1.165
+    },
+    {
+     "haggle": 1.18
+    },
+    {
+     "haggle": 1.195
+    },
+    {
+     "haggle": 1.21
+    },
+    {
+     "haggle": 1.225
+    },
+    {
+     "haggle": 1.24
+    },
+    {
+     "haggle": 1.255
+    },
+    {
+     "haggle": 1.27
+    },
+    {
+     "haggle": 1.285
+    },
+    {
+     "haggle": 1.3
+    }
+   ]
+  },
+  "upkeep": {
+   "name": "Hideout upkeep",
+   "from": "building and crafting",
+   "gives": [
+    "Crafts 0% faster, fuel lasts 0% longer",
+    "Crafts 1.5% faster, fuel lasts 1% longer",
+    "Crafts 3% faster, fuel lasts 2% longer",
+    "Crafts 4.5% faster, fuel lasts 3% longer",
+    "Crafts 6% faster, fuel lasts 4% longer",
+    "Crafts 7.5% faster, fuel lasts 5% longer",
+    "Crafts 9% faster, fuel lasts 6% longer",
+    "Crafts 10.5% faster, fuel lasts 7% longer",
+    "Crafts 12% faster, fuel lasts 8% longer",
+    "Crafts 13.5% faster, fuel lasts 9% longer",
+    "Crafts 15% faster, fuel lasts 10% longer",
+    "Crafts 16.5% faster, fuel lasts 11% longer",
+    "Crafts 18% faster, fuel lasts 12% longer",
+    "Crafts 19.5% faster, fuel lasts 13% longer",
+    "Crafts 21% faster, fuel lasts 14% longer",
+    "Crafts 22.5% faster, fuel lasts 15% longer",
+    "Crafts 24% faster, fuel lasts 16% longer",
+    "Crafts 25.5% faster, fuel lasts 17% longer",
+    "Crafts 27% faster, fuel lasts 18% longer",
+    "Crafts 28.5% faster, fuel lasts 19% longer",
+    "Crafts 30% faster, fuel lasts 20% longer"
+   ],
+   "effect": [
+    {
+     "craftSpeed": 1,
+     "burn": 1
+    },
+    {
+     "craftSpeed": 0.985,
+     "burn": 0.9900990099009901
+    },
+    {
+     "craftSpeed": 0.97,
+     "burn": 0.9803921568627451
+    },
+    {
+     "craftSpeed": 0.955,
+     "burn": 0.970873786407767
+    },
+    {
+     "craftSpeed": 0.94,
+     "burn": 0.9615384615384615
+    },
+    {
+     "craftSpeed": 0.925,
+     "burn": 0.9523809523809523
+    },
+    {
+     "craftSpeed": 0.91,
+     "burn": 0.9433962264150942
+    },
+    {
+     "craftSpeed": 0.895,
+     "burn": 0.9345794392523364
+    },
+    {
+     "craftSpeed": 0.88,
+     "burn": 0.9259259259259258
+    },
+    {
+     "craftSpeed": 0.865,
+     "burn": 0.9174311926605504
+    },
+    {
+     "craftSpeed": 0.85,
+     "burn": 0.9090909090909091
+    },
+    {
+     "craftSpeed": 0.835,
+     "burn": 0.9009009009009008
+    },
+    {
+     "craftSpeed": 0.8200000000000001,
+     "burn": 0.8928571428571428
+    },
+    {
+     "craftSpeed": 0.8049999999999999,
+     "burn": 0.8849557522123894
+    },
+    {
+     "craftSpeed": 0.79,
+     "burn": 0.8771929824561403
+    },
+    {
+     "craftSpeed": 0.775,
+     "burn": 0.8695652173913044
+    },
+    {
+     "craftSpeed": 0.76,
+     "burn": 0.8620689655172414
+    },
+    {
+     "craftSpeed": 0.745,
+     "burn": 0.8547008547008548
+    },
+    {
+     "craftSpeed": 0.73,
+     "burn": 0.8474576271186441
+    },
+    {
+     "craftSpeed": 0.7150000000000001,
+     "burn": 0.8403361344537815
+    },
+    {
+     "craftSpeed": 0.7,
+     "burn": 0.8333333333333334
+    }
+   ]
+  }
+ },
+ "skill_cap": 20,
+ "flea": {
+  "level": 15,
+  "fee": 0.06,
+  "offers": 6
+ },
+ "cover": {
+  "basic": {
+   "name": "Basic cover",
+   "vendor": "quartermaster",
+   "rate": 0.09,
+   "chance": 0.6,
+   "minutes": 240
+  },
+  "fast": {
+   "name": "Priority cover",
+   "vendor": "smuggler",
+   "rate": 0.17,
+   "chance": 0.8,
+   "minutes": 60
+  }
+ },
+ "scav_wait": 20
+}

@@ -1,0 +1,165 @@
+extends Node
+## Tries out what a raid bot doesn't: swapping, every way of loading, grenades, sway, putting things
+## down, dying, selling, building and saving. Run it with:
+## godot --headless --fixed-fps 60 --path . res://tests/rules.tscn
+## or with "-- 0 3" at the end for only every third gun, starting at the first; "-- none" for no guns.
+
+var main: Node
+var p: Player
+var wrong := 0
+
+func _ready() -> void:
+	main = load("res://main.tscn").instantiate()
+	main.quiet = true
+	add_child(main)
+	p = main.player
+	seed(7)
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or args[0] != "none":
+		await _loading(int(args[0]) if args.size() > 1 else 0, int(args[1]) if args.size() > 1 else 1)
+	if args.size() < 2:
+		await _hands()
+		_sway()
+		await _ground()
+		_money()
+		await _death()
+		_saving()
+	print("RULES %s" % ("all fine" if wrong == 0 else "%d WRONG" % wrong))
+	get_tree().quit(1 if wrong > 0 else 0)
+
+func _check(good: bool, what: String) -> void:
+	if not good:
+		wrong += 1
+		print("WRONG: " + what)
+
+func _wait(seconds: float) -> void:
+	for i in ceili(seconds * 60.0):
+		await get_tree().process_frame
+
+func _start(gun: String, second := "") -> void:
+	main.profile = Profile.new()
+	main.profile.quiet = true
+	main.profile.first()
+	var k: Dictionary = main.profile.kit
+	k.gun = Data.make(gun)
+	k.gun.loaded.n = 0
+	k.second = Data.make(second) if second != "" else null
+	Carry.wear_pack(k, Data.make("field"))
+	main.start()
+	p.gun.loaded.n = 0
+	p.bot = { ready = true }
+	for e: Enemy in main.enemies:
+		e.global_position = Vector3(60, -50, 60)
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+
+## Every gun loads fully from the bag, and no round is made or lost.
+func _loading(from: int, every: int) -> void:
+	for id: String in Data.all.guns.keys().slice(from, 99, every):
+		_start(id)
+		var type := Data.caliber(p.gun) + "_std"
+		var other := Data.caliber(p.gun) + "_ap"
+		Carry.take(p.bag, type, 999)
+		Carry.auto_put(p.bag.kit.pack_grid, Data.make(type, {}, 90))
+		Carry.auto_put(p.bag.kit.pack_grid, Data.make(other, {}, 40))
+		await _wait(0.1)
+		p.reload()
+		await _wait(p.stats.reload_empty * 2.2 + 1.5)
+		_check(p.mag == p.stats.mag, "%s loaded %d of %d" % [id, p.mag, p.stats.mag])
+		_check(p.mag + Carry.count(p.bag, type) == 90, "%s: %d rounds of 90 after loading" % [id, p.mag + Carry.count(p.bag, type)])
+		var before := p.shots
+		p.bot = { ready = true, fire = true, aim = true }
+		await _wait(0.4)
+		p.bot = { ready = true }
+		_check(p.shots > before, id + " does not fire")
+		var left := p.mag + Carry.count(p.bag, type)
+		await _wait(2.0)
+		p.change_rounds()
+		await _wait(p.stats.reload_empty * 2.2 + 1.5)
+		_check(p.gun.loaded.type != "std", id + " did not change rounds")
+		_check(Carry.count(p.bag, type) == left, "%s lost rounds when changing them: %d, not %d" % [id, Carry.count(p.bag, type), left])
+
+func _hands() -> void:
+	_start("kr5", "pm9")
+	await _wait(0.2)
+	p.swap_to("second")
+	await _wait(1.5)
+	_check(p.gun.get("id") == "pm9", "swapping guns")
+	Carry.take(p.bag, "grenade", 9)
+	Carry.auto_put(p.bag.kit.pack_grid, Data.make("grenade"))
+	var had := p.grenades
+	p.pitch = -0.6
+	p.throw()
+	await _wait(0.9)
+	_check(p.grenades == had - 1 and main._bombs.size() == 1, "throwing a grenade")
+	if main._bombs.size() == 1:
+		main._bombs[0].node.global_position = p.global_position + Vector3(1.0, 0.1, 0)
+	var health := p.health
+	await _wait(6.0)
+	_check(main._bombs.is_empty() and p.health < health, "a grenade at your feet hurts")
+	if p.health > 0.0:
+		Carry.auto_put(p.bag.kit.pack_grid, Data.make("medkit"))
+		var hurt := p.health
+		p.heal("medkit")
+		await _wait(8.0)
+		_check(p.health > hurt, "healing")
+
+## Shots wander more on the move, and less with a grip and a stock.
+func _sway() -> void:
+	var plain := Tune.handling(Data.gun_stats(Data.make("kr5")), {})
+	var steady := Tune.handling(Data.gun_stats(Data.make("kr5", { grip = "vgrip", stock = "padstock" })), {})
+	_check(steady.sway < plain.sway and steady.kick_up < plain.kick_up, "grips and stocks steady the gun")
+	var most := [0.0, 0.0]
+	for i in 2:
+		p.wander = Vector2.ZERO
+		p.stats = plain
+		for n in 1200:
+			p._stride += i * 0.13
+			p._wander(1.0 / 60.0, float(i), 1.0, 1.0)
+			most[i] += p.wander.length() / 1200.0
+	print("sway aiming, degrees: still %.2f, walking %.2f; with grip and stock x%.2f" % [rad_to_deg(most[0]), rad_to_deg(most[1]), steady.sway / plain.sway])
+	_check(most[1] > most[0] * 1.5, "walking makes the aim worse")
+
+func _ground() -> void:
+	_start("kr5")
+	var gold := Data.make("gold")
+	Carry.auto_put(p.bag.kit.pack_grid, gold)
+	main.open_bag(null)
+	await _wait(0.3)
+	var found := Carry.find(p.bag, gold.uid)
+	Carry.remove(found.grid, gold)
+	main.put_down(gold)
+	main.close_bag()
+	await _wait(0.5)
+	_check(main.boxes.any(func(b: Box) -> bool: return b.type == "pile"), "things put down stay on the ground")
+
+func _money() -> void:
+	var own: Profile = main.profile
+	var item := Data.make("gold")
+	Carry.auto_put(own.stash, item)
+	var had := own.money
+	_check(own.sell(item.uid) == "" and own.money > had, "selling")
+	own.money = 500000
+	var tried := 0
+	for offer: Dictionary in own.stock_of(Data.all.vendors.keys()[0]):
+		if own.buy(offer) == "":
+			tried += 1
+	_check(tried > 0, "buying")
+
+func _death() -> void:
+	_start("kr5")
+	var gold := Data.make("gold")
+	Carry.auto_put(p.bag.kit.pack_grid, gold)
+	var safe := Data.make("bolts")
+	Carry.auto_put(p.bag.kit.pouch, safe)
+	for i in 12:
+		p.take_hit("chest", 60.0, 6.0, Vector3(5, 1, 5), "a test")
+	await _wait(6.0)
+	var own: Profile = main.profile
+	_check(not main.running, "dying ends the raid")
+	_check(own.count("gold") == 0, "the backpack is lost on death")
+	_check(own.count("bolts") == 1, "the pouch is kept on death")
+
+func _saving() -> void:
+	var own: Profile = main.profile
+	var plain: String = JSON.stringify(Data._whole(JSON.parse_string(JSON.stringify(own.stash))))
+	_check(JSON.stringify(own.stash) == plain, "a stash survives saving and loading")

@@ -24,10 +24,20 @@ const PINE := Color(0.135, 0.19, 0.125)
 
 ## Who starts where, and the points they walk between.
 const POSTS := [
-	{ kind = "scavenger", route = [Vector3(-9, 0, -8.5), Vector3(-7.8, 0, -11), Vector3(-9, 0, -8.5), Vector3(-13.5, 0, -9.5)] },
-	{ kind = "scavenger", route = [Vector3(2, 0, 9), Vector3(-15, 0, 9), Vector3(-15, 0, -0.5), Vector3(2, 0, -0.5)] },
+	{ kind = "scav", route = [Vector3(-9, 0, -8.5), Vector3(-7.8, 0, -11), Vector3(-9, 0, -8.5), Vector3(-13.5, 0, -9.5)] },
+	{ kind = "scav", route = [Vector3(2, 0, 9), Vector3(-15, 0, 9), Vector3(-15, 0, -0.5), Vector3(2, 0, -0.5)] },
 	{ kind = "deserter", route = [Vector3(18.8, 0, -8), Vector3(20, 0, -1), Vector3(13, 0, -2)] },
 	{ kind = "deserter", route = [Vector3(29, 0, -20), Vector3(33, 0, -29), Vector3(20, 0, -29)] },
+]
+
+## Things worth opening: what it is, where, and which way it faces.
+const BOXES := [
+	["medbox", Vector3(-2.6, 0.42, -14.6), 0.2], ["drawers", Vector3(-8.6, 0.06, -15.6), 0.0], ["safe", Vector3(-13.2, 0.06, -15.5), 0.0],
+	["fridge", Vector3(-12.6, 0.06, -11.98), 0.0], ["computer", Vector3(-3.2, 1.1, -10.3), -PI / 2],
+	["toolbox", Vector3(19.4, 0.95, -14.1), 0.1], ["toolbox", Vector3(23.4, 0.06, -7.6), -PI / 2], ["gearbox", Vector3(15.0, 0.06, -14.55), 0.0],
+	["crate", Vector3(-9.8, 0.04, -27.7), 0.05], ["guncase", Vector3(12.2, 0.0, -29.3), 0.0], ["crate", Vector3(28.4, 0, -27.8), 0.5],
+	["guncase", Vector3(25.0, 0, 18.3), -1.4], ["medbox", Vector3(26.8, 0, 24.2), -1.2],
+	["crate", Vector3(5.35, 0, 31.1), -PI / 2], ["drawers", Vector3(1.0, 0, 31.85), PI],
 ]
 
 var blocks: Blocks
@@ -47,6 +57,9 @@ func build() -> void:
 	_checkpoint()
 	_field()
 	_edges()
+	for place_of: Array in BOXES:
+		var size: Vector3 = Box.SHAPES[place_of[0]].size
+		blocks.solid(place_of[1] + w(0, size.y / 2, 0), size, "wood" if place_of[0] in ["drawers", "crate"] else "metal", Basis(Vector3.UP, place_of[2]))
 	blocks.finish(Looks.grunge())
 	_plants()
 	_navigation()
@@ -724,6 +737,9 @@ func open_cell(at: Vector3) -> Vector2i:
 				if maxi(absi(i), absi(j)) == ring and nav.is_in_boundsv(o) and not nav.is_point_solid(o):
 					return o
 	return c
+
+func is_open(at: Vector3) -> bool:
+	return not nav.is_point_solid(cell(at))
 
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var out := PackedVector3Array()

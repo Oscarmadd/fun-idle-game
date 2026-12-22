@@ -1,0 +1,356 @@
+{
+ "guns": {
+  "rook": {
+   "damage": 58,
+   "pen": 2,
+   "rate": 2.2,
+   "mag": 6,
+   "reload": 2.9,
+   "spread": 0.03,
+   "pellets": 1,
+   "range": 170,
+   "aim": 0.55,
+   "recoil": 0.034,
+   "burst": 1,
+   "noise": 400
+  },
+  "tusk": {
+   "damage": 19,
+   "pen": 1,
+   "rate": 2.6,
+   "mag": 2,
+   "reload": 2.2,
+   "spread": 0.1,
+   "pellets": 10,
+   "range": 70,
+   "aim": 0.4,
+   "recoil": 0.06,
+   "burst": 1,
+   "noise": 400
+  },
+  "sparrow": {
+   "damage": 23,
+   "pen": 1,
+   "rate": 16,
+   "mag": 20,
+   "reload": 1.9,
+   "spread": 0.062,
+   "pellets": 1,
+   "range": 110,
+   "aim": 0.36,
+   "recoil": 0.0085,
+   "burst": 6,
+   "noise": 280
+  },
+  "dray": {
+   "damage": 47,
+   "pen": 3,
+   "rate": 8.5,
+   "mag": 30,
+   "reload": 2.7,
+   "spread": 0.034,
+   "pellets": 1,
+   "range": 240,
+   "aim": 0.72,
+   "recoil": 0.0165,
+   "burst": 3,
+   "noise": 450
+  },
+  "anvil": {
+   "damage": 15,
+   "pen": 1,
+   "rate": 3.6,
+   "mag": 8,
+   "reload": 2.9,
+   "spread": 0.08,
+   "pellets": 8,
+   "range": 95,
+   "aim": 0.75,
+   "recoil": 0.042,
+   "burst": 2,
+   "noise": 400
+  },
+  "lynx": {
+   "damage": 72,
+   "pen": 4,
+   "rate": 3.4,
+   "mag": 12,
+   "reload": 2.8,
+   "spread": 0.011,
+   "pellets": 1,
+   "range": 410,
+   "aim": 0.8,
+   "recoil": 0.024,
+   "burst": 1,
+   "noise": 470
+  }
+ },
+ "rounds": {
+  "rook": "pistol",
+  "tusk": "shell",
+  "sparrow": "pistol",
+  "dray": "rifle",
+  "anvil": "shell",
+  "lynx": "heavy"
+ },
+ "auto": [
+  "sparrow",
+  "dray",
+  "anvil"
+ ],
+ "items": {
+  "rook": {
+   "name": "Rook revolver",
+   "kind": "gun",
+   "size": [
+    2,
+    1
+   ],
+   "value": 3900,
+   "rarity": "common",
+   "about": "Six heavy rounds and a kick like a door closing.",
+   "use": "Equip as a second gun that still hits hard."
+  },
+  "tusk": {
+   "name": "Tusk sawn-off",
+   "kind": "gun",
+   "size": [
+    3,
+    1
+   ],
+   "value": 2700,
+   "rarity": "common",
+   "about": "Two barrels, cut short. Both are gone in half a second.",
+   "use": "Keep it as a second gun for doorways."
+  },
+  "sparrow": {
+   "name": "Sparrow machine pistol",
+   "kind": "gun",
+   "size": [
+    2,
+    1
+   ],
+   "value": 6300,
+   "rarity": "uncommon",
+   "about": "Empties its magazine in just over a second.",
+   "use": "Equip as a second gun for very close fights."
+  },
+  "dray": {
+   "name": "Dray assault rifle",
+   "kind": "gun",
+   "size": [
+    5,
+    2
+   ],
+   "value": 25000,
+   "rarity": "rare",
+   "about": "Hits harder than the KR-5 and climbs more. Beats class 3 armor.",
+   "use": "Equip for mid range, in short bursts."
+  },
+  "anvil": {
+   "name": "Anvil auto shotgun",
+   "kind": "gun",
+   "size": [
+    4,
+    2
+   ],
+   "value": 34000,
+   "rarity": "epic",
+   "about": "Eight shells as fast as you can hold on.",
+   "use": "Equip to own the inside of a building."
+  },
+  "lynx": {
+   "name": "Lynx marksman rifle",
+   "kind": "gun",
+   "size": [
+    4,
+    2
+   ],
+   "value": 32000,
+   "rarity": "rare",
+   "about": "Short, semi-automatic and accurate. Beats class 4 armor.",
+   "use": "Equip with a scope to pick people off quickly."
+  },
+  "vgrip": {
+   "name": "Upright grip",
+   "kind": "mod",
+   "size": [
+    1,
+    1
+   ],
+   "value": 2600,
+   "rarity": "common",
+   "about": "A stubby handle for the front hand.",
+   "use": "24% less kick and 15% less sway."
+  },
+  "agrip": {
+   "name": "Slanted grip",
+   "kind": "mod",
+   "size": [
+    1,
+    1
+   ],
+   "value": 4200,
+   "rarity": "uncommon",
+   "about": "Your wrist sits the way it wants to.",
+   "use": "22% less sway, 10% less kick, and quicker to aim."
+  },
+  "padstock": {
+   "name": "Padded stock",
+   "kind": "mod",
+   "size": [
+    2,
+    1
+   ],
+   "value": 5200,
+   "rarity": "uncommon",
+   "about": "Thick rubber and a cheek rest.",
+   "use": "28% less sway and 22% less kick, but slightly slower to aim."
+  },
+  "lightstock": {
+   "name": "Skeleton stock",
+   "kind": "mod",
+   "size": [
+    2,
+    1
+   ],
+   "value": 4600,
+   "rarity": "uncommon",
+   "about": "Mostly holes. It weighs nothing.",
+   "use": "20% less sway and quicker to aim."
+  }
+ },
+ "found": {
+  "guncase": {
+   "rook": 3,
+   "tusk": 3.5,
+   "sparrow": 2.4,
+   "dray": 1,
+   "anvil": 0.4,
+   "lynx": 0.6,
+   "vgrip": 5,
+   "agrip": 3.5,
+   "padstock": 3,
+   "lightstock": 3
+  }
+ },
+ "stock": {
+  "gunsmith": [
+   [
+    "tusk",
+    1,
+    3
+   ],
+   [
+    "rook",
+    1,
+    3
+   ],
+   [
+    "sparrow",
+    2,
+    2
+   ],
+   [
+    "dray",
+    3,
+    2
+   ],
+   [
+    "vgrip",
+    1,
+    4
+   ],
+   [
+    "lightstock",
+    2,
+    2
+   ],
+   [
+    "padstock",
+    2,
+    2
+   ],
+   [
+    "agrip",
+    2,
+    3
+   ]
+  ],
+  "hunter": [
+   [
+    "lynx",
+    2,
+    1
+   ]
+  ],
+  "smuggler": [
+   [
+    "anvil",
+    2,
+    1
+   ]
+  ]
+ },
+ "carried": {
+  "scav": [
+   "tusk",
+   "rook"
+  ],
+  "deserter": [
+   "dray",
+   "sparrow"
+  ],
+  "guard": [
+   "dray"
+  ],
+  "rival": [
+   "lynx",
+   "anvil"
+  ],
+  "crew": [
+   "dray",
+   "anvil"
+  ]
+ },
+ "mods": {
+  "vgrip": {
+   "slot": "grip",
+   "recoil": 0.76,
+   "sway": 0.85
+  },
+  "agrip": {
+   "slot": "grip",
+   "recoil": 0.9,
+   "sway": 0.78,
+   "aim": 0.88
+  },
+  "padstock": {
+   "slot": "stock",
+   "recoil": 0.78,
+   "sway": 0.72,
+   "aim": 1.08
+  },
+  "lightstock": {
+   "slot": "stock",
+   "recoil": 0.93,
+   "sway": 0.8,
+   "aim": 0.86
+  }
+ },
+ "no_grip": [
+  "pm9",
+  "rook",
+  "tusk",
+  "sparrow",
+  "breaker",
+  "longbow",
+  "harrow"
+ ],
+ "no_stock": [
+  "pm9",
+  "rook",
+  "tusk",
+  "sparrow"
+ ]
+}

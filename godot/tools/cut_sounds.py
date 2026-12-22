@@ -82,3 +82,42 @@ save("heal", 0.4, *[rub(*r) for r in (
     (0.1, 0.5, 0.8), (0.3, 0.6, 0.9), (0.55, 0.9, 0.7), (0.8, 0.7, 0.8), (1.1, 0.8, 0.75), (1.35, 0.9, 0.85),
     (1.65, 0.9, 0.7), (1.95, 0.7, 0.8), (2.3, 1.0, 0.9), (2.7, 0.5, 0.8))])
 save("search", 0.45, *[rub(*r) for r in ((0, 0.6, 0.8), (0.25, 1.0, 0.75), (0.55, 0.7, 0.9), (0.9, 0.9, 0.8))], (0.42, cut(RIFLE, 0.12, 0.22, 0.3, top=4000)))
+
+# A grenade: the recorded blast, with the ground and falling grit under it
+save("blast", 0.95, (0, cut("explosion.ogg", 0, None, top=7000)), (0.01, cut("explosion.ogg", 0, None, 0.8, 0.6, 1500)), (0.35, cut("gravel.ogg", 0.05, 0.6, 0.14, 0.8, 3500)))
+
+# Gunshots. Each is the recording made beside the gun, evened out so that it has weight as well as
+# a snap, over the same gun recorded from farther off, which brings in the valley's echo.
+
+
+def fire(file, squash=0.5, top=9000, pitch=1.0, length=0.9):
+    """One recorded shot from its first instant. `squash` lifts what follows the crack."""
+    s = cut(file, 0, None, 1.0, pitch, top, 45, 0.0005)
+    first = max(0, int(np.argmax(np.abs(s) > 0.25)) - 40)
+    s = s[first : first + int(length * RATE)]
+    level = np.sqrt(np.convolve(s**2, np.ones(320) / 320, "same")) + 0.004
+    s = s * level**-squash
+    s = np.tanh(s / np.abs(s).max() * 3.5)
+    return s * np.exp(-np.arange(len(s)) / RATE * 2.5) * np.linspace(1, 0, len(s)) ** 0.5
+
+
+# name: recordings, squash, top, how much of the distant one, length
+GUNS = {
+    "pistol": ((0, 1, 2), 0.5, 7000, 0.28, 0.6),
+    "revolver": ((0, 1, 2), 0.55, 7000, 0.34, 0.75),
+    "smg": ((0, 1, 2), 0.5, 6500, 0.24, 0.55),
+    "rifle": ((0, 1, 0), 0.55, 8000, 0.3, 0.75),
+    "assault": ((0, 1, 2), 0.58, 7000, 0.32, 0.75),
+    "battle": ((0, 1, 2), 0.62, 7500, 0.36, 0.95),
+    "heavy": ((0, 1, 2), 0.66, 7500, 0.42, 1.3),
+    "shotgun": ((0, 1, 2), 0.64, 6000, 0.38, 1.0),
+}
+for name, (takes, squash, top, echo, length) in GUNS.items():
+    for i, take in enumerate(takes):
+        pitch = 0.97 if i != take else 1.0
+        close, away = fire(f"gun_{name}{take}.flac", squash, top, pitch, length), fire(f"gun_{name}_mid.flac", 0.3, 2800, 1.0, length)
+        save(f"{name}{i}", 0.9, (0, close), (0, fire(f"gun_{name}{take}.flac", squash, 260, pitch * 0.8, 0.35) * 1.1), (0.012, away * echo))
+for i in range(2):
+    save(f"quiet{i}", 0.6, (0, fire(f"gun_quiet{i}.flac", 0.4, 1800, 0.9, 0.35)))
+save("far_light", 0.28, (0, fire("gun_rifle_mid.flac", 0.45, 1700, 1.0, 1.6)))
+save("far_heavy", 0.32, (0, fire("gun_heavy_mid.flac", 0.5, 1300, 0.95, 1.9)))

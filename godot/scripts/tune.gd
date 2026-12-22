@@ -1,12 +1,21 @@
 class_name Tune
 ## Every number worth tuning. Distances are metres, times are seconds, angles are degrees.
 
-# The gun, with the KR-5 numbers from the top-down game.
-const GUN := {
-	damage = 40.0, pen = 3.0, rate = 10.0, mag = 30, reload = 2.1, reload_empty = 2.7, spare = 90,
-	hip_spread = 2.1, aim_spread = 0.1, move_spread = 1.6,
-	kick_up = 0.62, kick_side = 0.3, aim_time = 0.22,
-}
+## Turns a gun's numbers from the top-down game into how it handles in the hand. The KR-5 is the yardstick.
+## `fx` is what the hideout and skills give.
+static func handling(stats: Dictionary, fx := {}) -> Dictionary:
+	var reach: float = stats.range / 230.0
+	var steady: float = stats.spread * float(fx.get("spread", 1.0))
+	var reload: float = stats.reload * 0.875 * float(fx.get("reload", 1.0))
+	var pellets: int = stats.pellets
+	return {
+		damage = float(stats.damage), pen = float(stats.pen), rate = float(stats.rate), mag = int(stats.mag), pellets = pellets, burst = int(stats.burst),
+		reload = reload, reload_empty = reload * 1.28, noise = stats.noise / 6.0,
+		hip_spread = 0.4 + steady * 57.0, aim_spread = steady * 3.3, pattern = 1.7 if pellets > 1 else 0.0, move_spread = 0.7, sway = stats.sway * float(fx.get("spread", 1.0)),
+		kick_up = clampf(stats.recoil * 56.0, 0.25, 2.2), kick_side = clampf(stats.recoil * 27.0, 0.12, 0.8), aim_time = stats.aim * 0.34,
+		near = NEAR * reach, far = FAR * reach,
+	}
+
 ## Rounds hit hardest up to NEAR and weaken until FAR, where this share of the damage and penetration is left.
 const NEAR := 12.0
 const FAR := 75.0
@@ -20,22 +29,43 @@ const BLEED := 0.9
 
 const PLAYER := {
 	walk = 3.9, run = 6.4, sneak = 1.9, aiming = 0.6,
-	stamina = 9.0, rest = 7.0, medkits = 1, heal = 130.0, heal_time = 3.2, bandages = 3, bandage = 15.0,
-	armor = "plate3", helmet = "cap2",
+	stamina = 9.0, rest = 7.0, heal = 130.0, heal_time = 3.2, bandage = 15.0, swap = 0.55,
 	## Share of a round's damage you take, so one bad second doesn't end a raid.
-	toughness = 0.95,
+	toughness = 1.1,
 	jump = 3.6,
 }
 ## How far each kind of step can be heard.
-const NOISE := { walk = 7.0, run = 15.0, sneak = 1.5, shot = 70.0 }
+const NOISE := { walk = 7.0, run = 15.0, sneak = 1.5 }
 
-## `react` is the pause between seeing someone and shooting. `spread` is their aim once settled.
-const ENEMIES := {
-	scavenger = { name = "Scavenger", react = 0.7, spread = 1.6, burst = 3,
-		armor = ["", "", "", "vest2", "vest2", "plate3"], helmet = ["", "", "", "cap2"] },
-	deserter = { name = "Deserter", react = 0.5, spread = 1.2, burst = 4,
-		armor = ["vest2", "plate3", "plate3", "heavy4"], helmet = ["cap2", "helm3", "helm3", "helm4"] },
+## What each kind of person wears. Their guns, reactions and aim come from the top-down game.
+const WEARS := {
+	scav = { armor = ["", "", "", "vest2", "vest2", "plate3"], helmet = ["", "", "", "cap2"] },
+	deserter = { armor = ["vest2", "plate3", "plate3", "heavy4"], helmet = ["cap2", "helm3", "helm3", "helm4"] },
+	guard = { armor = ["plate3", "plate3", "heavy4"], helmet = ["helm3", "helm3", "helm4"] },
+	rival = { armor = ["plate3", "heavy4"], helmet = ["cap2", "helm3", "helm4"] },
+	crew = { armor = ["plate3", "plate3", "heavy4"], helmet = ["cap2", "helm3"] },
+	boss = { armor = ["heavy4"], helmet = ["helm4"] },
+	butcher = { armor = ["fort5"], helmet = ["helm4"] },
+	vesna = { armor = ["plate3"], helmet = ["helm3"] },
+	heron = { armor = ["plate3"], helmet = ["cap2"] },
 }
+## Degrees of aim error for each point of `shake`.
+const SHAKE := 0.2
+const GRENADE := { fuse = 2.4, near = 2.0, far = 7.0, throw = 13.0 }
+## `bare` is how often somebody has been through a container before you.
+const SEARCH := { bare = 0.42, body = 2.6, door = 2.8, box = 0.8, reach = 1.9 }
+## Seconds to turn up each thing in a container, and to examine something new, by how rare it is.
+const REVEAL := { common = 0.45, uncommon = 0.65, rare = 1.0, epic = 1.4, legendary = 2.2 }
+const EXAMINE := { common = 0.8, uncommon = 1.1, rare = 1.6, epic = 2.2, legendary = 3.5 }
+
+## Degrees the barrel wanders: standing still, walking, and as you swing it round. Shots go where it points.
+const SWAY := { still = 0.13, walk = 1.15, turn = 1.1, hip = 1.7, crouch = 0.6, tired = 1.7, arm = 0.7 }
+## How much harder a gun kicks at a walk.
+const MOVING_KICK := 0.45
+
+## A miss this close to your head can be heard going past.
+const WHIZ := 3.2
+
 const SIGHT := 60.0
 ## The most people who come after you at once. The rest get ready and hold.
 const HUNTERS := 2
