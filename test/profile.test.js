@@ -5,12 +5,12 @@ import { ARMORS, HELMETS, SUPPLIES } from '../src/config.js';
 import { CRAFTS } from '../src/crafts.js';
 import { ROOMS, missingFor, nextLevel } from '../src/hideout.js';
 import { ITEMS, makeItem, valueOf } from '../src/items.js';
-import { FLEA_LEVEL, goingRate } from '../src/market.js';
+import { FLEA_LEVEL, askingRate, goingRate } from '../src/market.js';
 import { Profile, WORN } from '../src/profile.js';
 import { Raid } from '../src/raid.js';
 import { playOut } from '../scripts/bot.mjs';
 import { TASKS } from '../src/tasks.js';
-import { MARKUP, VENDORS } from '../src/vendors.js';
+import { MARKUP, VENDORS, vendorPrice } from '../src/vendors.js';
 import { collect, offer, sendCrew, startCraft } from '../src/workshop.js';
 
 const NOW = 1.7e12;
@@ -495,4 +495,24 @@ test('healing and grenades are bought, packed, kept between raids and lost on de
   p.finishRaid(result(p, false));
   assert.equal(carried('medkit'), 0);
   assert.ok(inStash(p, 'medkit'));
+});
+
+test('building supplies cost far more than they sell for, from vendors and on the flea market', () => {
+  const p = fresh();
+  for (const id of ['bolts', 'wires', 'saline', 'stew']) {
+    const item = makeItem(id);
+    assert.ok(vendorPrice(item) > p.bestOffer(item).price * 6, id);
+    assert.ok(askingRate(item, NOW) > goingRate(item, NOW) * 1.8, id);
+  }
+  assert.equal(askingRate(makeItem('watch'), NOW), goingRate(makeItem('watch'), NOW));
+});
+
+test('a borrowed vest goes back with the pistol', () => {
+  const p = fresh();
+  Object.assign(p.kit, { gun: null, second: null, armor: null });
+  assert.equal(p.raidSetup(1).kit.armor.id, 'vest2');
+  p.finishRaid(result(p, true));
+  assert.equal(p.kit.armor, null);
+  p.kit.armor = makeItem('plate3');
+  assert.equal(p.raidSetup(2).kit.armor.id, 'plate3', 'your own armor stays on');
 });

@@ -104,14 +104,14 @@ export const ITEMS = {
   reagent: { name: 'Chemical reagent', kind: 'medical', size: [1, 1], value: 2400, rarity: 'uncommon', about: 'The skull on the label is not decoration.' },
   stims: { name: 'Combat stimulant', kind: 'medical', size: [1, 1], value: 9800, rarity: 'epic', about: 'One jab and nothing hurts for five minutes.', use: 'Take one before a raid to take 20% less damage.' },
   // Things that are only worth money
-  smokes: { name: 'Carton of cigarettes', kind: 'valuable', size: [1, 1], value: 850, rarity: 'common', about: 'The old currency.' },
-  lighter: { name: 'Engraved lighter', kind: 'valuable', size: [1, 1], value: 1900, rarity: 'uncommon', about: '“To M., for the road.”' },
-  watch: { name: 'Mechanical watch', kind: 'valuable', size: [1, 1], value: 5400, rarity: 'rare', about: 'Still ticking.' },
-  drive: { name: 'Encrypted drive', kind: 'valuable', size: [1, 1], value: 7200, rarity: 'rare', about: 'Somebody will want this back.' },
-  gold: { name: 'Gold chain', kind: 'valuable', size: [1, 1], value: 8800, rarity: 'epic', about: 'Heavier than it looks.' },
-  dossier: { name: 'Sealed dossier', kind: 'valuable', size: [1, 2], value: 14500, rarity: 'epic', about: 'Names, dates and photographs.' },
+  smokes: { name: 'Carton of cigarettes', kind: 'valuable', size: [1, 1], value: 650, rarity: 'common', about: 'The old currency.' },
+  lighter: { name: 'Engraved lighter', kind: 'valuable', size: [1, 1], value: 1300, rarity: 'uncommon', about: '“To M., for the road.”' },
+  watch: { name: 'Mechanical watch', kind: 'valuable', size: [1, 1], value: 3400, rarity: 'rare', about: 'Still ticking.' },
+  drive: { name: 'Encrypted drive', kind: 'valuable', size: [1, 1], value: 4600, rarity: 'rare', about: 'Somebody will want this back.' },
+  gold: { name: 'Gold chain', kind: 'valuable', size: [1, 1], value: 5600, rarity: 'epic', about: 'Heavier than it looks.' },
+  dossier: { name: 'Sealed dossier', kind: 'valuable', size: [1, 2], value: 9500, rarity: 'epic', about: 'Names, dates and photographs.' },
   tag: { name: 'Operator’s dog tag', kind: 'valuable', size: [1, 1], value: 1600, rarity: 'uncommon', about: 'Someone will be waiting for news.', use: 'Hang it in the trophy hall, or trade it to a vendor who collects them.' },
-  coin: { name: 'Physical crypto coin', kind: 'valuable', size: [1, 1], value: 21000, rarity: 'epic', about: 'A joke that became worth more than money.' },
+  coin: { name: 'Physical crypto coin', kind: 'valuable', size: [1, 1], value: 14000, rarity: 'epic', about: 'A joke that became worth more than money.' },
   // Only their owners carry these
   badge: { name: 'The Warden’s badge', kind: 'trophy', size: [1, 1], value: 45000, rarity: 'epic', about: 'Number 0001. Of course it is.' },
   hook: { name: 'The Butcher’s hook', kind: 'trophy', size: [1, 2], value: 38000, rarity: 'epic', about: 'Polished daily. Better not to ask.' },
@@ -194,16 +194,16 @@ export function gunStats(item, ammo = item.loaded?.type ?? 'std') {
 // ---- Where things are found --------------------------------------------------
 
 export const CONTAINERS = {
-  crate: { name: 'Supply crate', time: 3, rolls: [2, 4], loot: { rifle_std: 2, shell_std: 1.5, bolts: 9, planks: 7, tape: 8, hose: 7, wires: 6, lamp: 5, battery: 3, smokes: 4, fuel: 2, pipe: 6, cloth: 7, paint: 4, cement: 3, fan: 2, bandage: 3 } },
+  crate: { name: 'Supply crate', time: 3, rolls: [2, 3], loot: { rifle_std: 2, shell_std: 1.5, bolts: 9, planks: 7, tape: 8, hose: 7, wires: 6, lamp: 5, battery: 3, smokes: 4, fuel: 2, pipe: 6, cloth: 7, paint: 4, cement: 3, fan: 2, bandage: 3 } },
   toolbox: { name: 'Toolbox', time: 2.6, rolls: [1, 3], loot: { bolts: 9, tape: 7, wires: 7, hose: 5, toolkit: 3, battery: 3, circuit: 2, fuel: 2, pipe: 5, fuse: 4, gauge: 4, motor: 2, fan: 3, parts: 3, filter: 3 } },
   medbox: { name: 'Medical bag', time: 2.6, rolls: [2, 3], loot: { bandage: 8, medkit: 5, pills: 9, saline: 7, surgery: 2.4, reagent: 3, cloth: 3, stims: 0.15 } },
-  drawers: { name: 'Drawers', time: 2.4, rolls: [1, 2], loot: { pistol_std: 2, shell_std: 1.5, key_farm: 0.25, key_sawmill: 0.25, key_motel: 0.2, key_fuel: 0.2, smokes: 8, pills: 5, tape: 4, lighter: 4, lamp: 4, watch: 2, drive: 1, gold: 0.7, usb: 2, coffee: 3, cloth: 3 } },
+  drawers: { name: 'Drawers', time: 2.4, rolls: [1, 2], loot: { pistol_std: 2, shell_std: 1.5, key_farm: 0.12, key_sawmill: 0.12, key_motel: 0.1, key_fuel: 0.1, smokes: 8, pills: 5, tape: 4, lighter: 4, lamp: 4, watch: 2, drive: 1, gold: 0.7, usb: 2, coffee: 3, cloth: 3 } },
   guncase: { name: 'Weapon case', time: 3.6, rolls: [2, 3], loot: { grenade: 6, pistol_std: 6, shell_std: 5, rifle_std: 7, heavy_std: 4, pistol_hp: 2, shell_hp: 2, rifle_hp: 3, pistol_ap: 1.5, shell_ap: 1.5, rifle_ap: 2, heavy_ap: 1, parts: 7, powder: 6, dot: 6, brake: 5, fastmag: 6, bigmag: 5, scope4: 3, suppressor: 1.6, scope8: 1.4, breaker: 4, kestrel: 3, kr5: 2, vk308: 0.7, longbow: 0.7, harrow: 1.6, mauler: 0.35, wisp: 0.3 } },
   gearbox: { name: 'Gear locker', time: 3.6, rolls: [1, 1], loot: { vest2: 6, cap2: 6, sling: 4, field: 3, plate3: 2.4, helm3: 1.4, heavy4: 0.7, hauler: 0.8, fort5: 0.15, helm4: 0.3, trek: 0.25, torch: 3, nvg: 0.5, thermal: 0.08 } },
   fridge: { name: 'Fridge', time: 2.2, rolls: [1, 3], loot: { stew: 9, sugar: 7, coffee: 5, water: 4, moonshine: 0.7, ration: 1 } },
   computer: { name: 'Computer', time: 3.4, rolls: [1, 2], loot: { fan: 6, wires: 5, circuit: 5, usb: 5, psu: 3, drive: 2, gpu: 0.9 } },
   vault: { name: 'Strongbox', time: 4.5, rolls: [1, 2], loot: { gold: 8, watch: 6, dossier: 7, coin: 4, gpu: 3, stims: 4, usb: 6, heavy_ap: 5, wisp: 1.4, mauler: 1.4, longbow: 1.6, helm4: 1.4, fort5: 0.7, trek: 1, nvg: 2, thermal: 0.5 } },
-  safe: { name: 'Safe', time: 5.5, rolls: [1, 3], loot: { key_warehouse: 0.35, key_clinic: 0.35, key_radio: 0.3, key_checkpoint: 0.2, watch: 5, drive: 5, gold: 4, dossier: 2.5, circuit: 3, lighter: 4 } },
+  safe: { name: 'Safe', time: 5.5, rolls: [1, 2], loot: { key_warehouse: 0.2, key_clinic: 0.2, key_radio: 0.15, key_checkpoint: 0.1, watch: 5, drive: 5, gold: 4, dossier: 2.5, circuit: 3, lighter: 4 } },
 };
 const KEYS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'key');
 const TROPHIES = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'trophy' && ITEMS[id].rarity === 'legendary');

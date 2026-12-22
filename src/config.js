@@ -87,7 +87,7 @@ export const BODY = {
 };
 
 /** Share of a round's damage the operator takes, so one bad second doesn't end a five minute raid. */
-export const TOUGHNESS = 0.19;
+export const TOUGHNESS = 0.3;
 
 /** What the operator tries to have with them, as uses. A drifter gets whatever is left in a scavenger's coat. */
 export const SUPPLIES = { bandage: 4, medkit: 2, grenade: 2 };

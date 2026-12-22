@@ -1,5 +1,6 @@
 import { ITEMS, makeItem, randomMods, valueOf } from './items.js';
 import { makeRng } from './rng.js';
+import { scarcity } from './vendors.js';
 
 /**
  * The flea market. There is no server: every other trader is simulated, with a
@@ -28,6 +29,8 @@ export function trend(id, now) {
   return 1 + Math.sin(t * 0.37 + h) * 0.11 + Math.sin(t * 1.9 + h * 2) * 0.06;
 }
 export const goingRate = (item, now) => Math.round(valueOf(item) * trend(item.id, now));
+/** What other people usually ask. Building supplies are hoarded, so they go for more than the player can get for them. */
+export const askingRate = (item, now) => Math.round(goingRate(item, now) * scarcity(ITEMS[item.id]));
 
 /** Prices for the last day, for the little chart. */
 export const history = (id, now, points = 24) => Array.from({ length: points }, (_, i) => ITEMS[id].value * trend(id, now - (points - 1 - i) * HOUR));
@@ -41,7 +44,7 @@ export function makeListing(rng, now) {
   if (item.uses) item.uses = rng.int(1, item.uses);
   // Now and then somebody misprices something, which is what makes browsing worth it.
   const mood = rng.chance(0.07) ? rng.range(0.55, 0.75) : rng.chance(0.15) ? rng.range(1.3, 1.9) : rng.range(0.92, 1.22);
-  return { item, seller: traderName(rng), price: Math.max(50, Math.round((goingRate(item, now) * mood) / 10) * 10), until: now + rng.range(4, 90) * 60e3 };
+  return { item, seller: traderName(rng), price: Math.max(50, Math.round((askingRate(item, now) * mood) / 10) * 10), until: now + rng.range(4, 90) * 60e3 };
 }
 
 export const makeMarket = () => ({ listings: [], mine: [], log: [], at: 0 });
@@ -56,7 +59,7 @@ export function moveMarket(market, now) {
   if (minutes < 0.05) return [];
   market.at = now;
   market.listings = market.listings.filter((l) => {
-    const cheap = l.price / goingRate(l.item, now);
+    const cheap = l.price / askingRate(l.item, now);
     return l.until > now && !rng.chance(1 - Math.exp(-minutes * (cheap < 0.8 ? 0.22 : 0.03)));
   });
   while (market.listings.length < LISTINGS) market.listings.push(makeListing(rng, now));

@@ -8,7 +8,7 @@ import { drawOperator, iconFor } from './icons.js';
 import { ITEMS, isSpent, valueOf } from './items.js';
 import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
 import { MAP_H, MAP_W } from './map.js';
-import { FLEA_LEVEL, goingRate, history } from './market.js';
+import { FLEA_LEVEL, askingRate, goingRate, history } from './market.js';
 import { COVER, xpNeed } from './profile.js';
 import { SKILLS, SKILL_CAP, skillLevel } from './skills.js';
 import { TASKS } from './tasks.js';
@@ -296,7 +296,7 @@ export class Menu {
     const now = Date.now();
     const kinds = [['all', 'Everything'], ['gun', 'Weapons'], ['mod', 'Attachments'], ['gear', 'Gear'], ['material', 'Materials'], ['medical', 'Medical'], ['food', 'Food'], ['ammo', 'Ammo'], ['supply', 'Raid supplies'], ['key', 'Keys'], ['valuable', 'Valuables']];
     const matches = (l) => flea.kind === 'all' || ITEMS[l.item.id].kind === flea.kind || (flea.kind === 'gear' && ['armor', 'helmet', 'eyes', 'pack'].includes(ITEMS[l.item.id].kind)) || (flea.kind === 'valuable' && ITEMS[l.item.id].kind === 'trophy');
-    const off = (l) => l.price / goingRate(l.item, now) - 1;
+    const off = (l) => l.price / askingRate(l.item, now) - 1;
     const list = p.market.listings.filter(matches).sort({ price: (a, b) => a.price - b.price, deal: (a, b) => off(a) - off(b), time: (a, b) => a.until - b.until }[flea.sort]);
     const views = h('div', { class: 'choices' }, [['browse', 'Browse'], ['sell', 'Sell'], ['mine', `My offers (${p.market.mine.length})`]].map(([id, name]) => h('button', { type: 'button', class: flea.view === id ? 'on' : '', onclick: () => { flea.view = id; this.pick(null); } }, name)));
     const locked = !p.fleaOpen && h('div', { class: 'lock' }, h('b', null, `Opens at level ${FLEA_LEVEL}`), h('span', null, `You are level ${p.level}. Until then you can look, but not trade. Raids, kills and jobs all give experience.`), h('i', { style: { '--v': p.level / FLEA_LEVEL } }));
@@ -438,7 +438,7 @@ export class Menu {
           const loose = p.roundsFor(gun);
           const n = loose + (gun.loaded?.n ?? 0);
           return h('p', { class: `note rounds-line ${n < 40 && ROUNDS[gun.id] !== 'shell' || n < 12 ? 'short' : ''}` }, `${ITEMS[gun.id].name}: `, h('b', null, `${n} rounds`), n === 0 ? '. You have nothing to fire.' : loose === 0 ? '. That is one magazine and no more.' : '.');
-        }) : h('p', { class: 'note' }, 'The borrowed PM-9 comes with one box of rounds, two bandages and a medkit.'),
+        }) : h('p', { class: 'note' }, 'The borrowed PM-9 comes with one box of rounds, a soft vest, two bandages and a medkit.'),
         h('h2', null, 'Healing and grenades'),
         Object.keys(SUPPLIES).map((id) => {
           const n = roundsOf(p, id);

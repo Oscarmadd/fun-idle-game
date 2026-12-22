@@ -8,7 +8,7 @@ import { FEE, FLEA_LEVEL, MAX_OFFERS, makeMarket, moveMarket } from './market.js
 import { scavKit } from './scav.js';
 import { SKILLS, skillGains, skillLevel } from './skills.js';
 import { TASKS, openTasks, raidProgress } from './tasks.js';
-import { MARKUP, RESTOCK_MINUTES, VENDORS, trustFrom } from './vendors.js';
+import { RESTOCK_MINUTES, VENDORS, trustFrom, vendorPrice } from './vendors.js';
 import { makeBase, powered, runHideout } from './workshop.js';
 
 const KEY = 'greyline-raider-1';
@@ -21,7 +21,7 @@ const SPARE_GEAR = 3;
 export const WORN = SLOTS;
 /** Boxes of rounds packed for each weapon when gearing up. */
 const PACKED_BOXES = 2;
-/** What a player with nothing left is given: a worn pistol, one box to go with it, two bandages and a medkit. */
+/** What a player with nothing left is given: a worn pistol, one box to go with it, a soft vest, two bandages and a medkit. */
 const issue = (id, n) => Object.assign(makeItem(id, undefined, n), { issued: true });
 const POCKETS = { w: 5, h: 1 };
 const emptyKit = (pouch) => ({ ...Object.fromEntries(SLOTS.map((s) => [s, null])), packGrid: makeGrid({ w: 0, h: 0 }), pockets: makeGrid(POCKETS), pouch });
@@ -303,7 +303,7 @@ export class Profile {
   stockOf(vendor) {
     return VENDORS[vendor].stock.map(([id, trust, count, { mods, trade } = {}]) => {
       const item = { id, mods: mods ?? (ITEMS[id].kind === 'gun' ? {} : undefined), points: (ARMORS[id] ?? HELMETS[id])?.points };
-      return { item, trust, trade, locked: !this.vendorOpen(vendor) || trust > this.trust(vendor), left: this.stock.left[`${vendor}.${id}`] ?? count, price: trade ? 0 : Math.round(valueOf(item) * MARKUP[ITEMS[id].rarity]) };
+      return { item, trust, trade, locked: !this.vendorOpen(vendor) || trust > this.trust(vendor), left: this.stock.left[`${vendor}.${id}`] ?? count, price: trade ? 0 : vendorPrice(item) };
     });
   }
 
@@ -528,6 +528,7 @@ export class Profile {
     if (this.base.boost.stim) effects.damage *= 0.8;
     if (!this.kit.gun && !this.kit.second) {
       this.kit.gun = issue('pm9');
+      this.kit.armor ??= issue('vest2');
       for (const [id, n] of [['pistol_std'], ['bandage', 2], ['medkit', 2]]) autoPut(this.kit.pockets, issue(id, n)) || autoPut(this.kit.packGrid, issue(id, n));
     }
     for (const slot of GUN_SLOTS) if (this.kit[slot]) this.loadUp(this.kit[slot]);
@@ -631,11 +632,11 @@ export class Profile {
     if (survived) {
       this.kit = kit;
       // Issued kit is handed back.
-      for (const slot of GUN_SLOTS) if (kit[slot]?.issued) kit[slot] = null;
+      for (const slot of WORN) if (kit[slot]?.issued) kit[slot] = null;
       for (const grid of [kit.pockets, kit.packGrid, kit.pouch]) grid.items = grid.items.filter((i) => !i.issued);
     } else {
       // Friends of the hideout sometimes get to the body first.
-      report.recovered = WORN.map((s) => kit[s]).filter((item) => item && Math.random() < fx.recover);
+      report.recovered = WORN.map((s) => kit[s]).filter((item) => item && !item.issued && Math.random() < fx.recover);
       const cover = COVER[this.cover];
       report.insured = cover ? cover.minutes : 0;
       if (cover) for (const item of WORN.map((s) => kit[s])) if (item && !item.issued && !report.recovered.includes(item) && Math.random() < cover.chance) this.claims.push({ item, at: now + cover.minutes * 60e3 });
