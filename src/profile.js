@@ -1,4 +1,5 @@
-import { ARMORS, BOSSES, HELMETS, MODS, NIGHT, PACKS, POUCHES, ROUNDS, WEATHER } from './config.js';
+import { AMMO, ARMORS, BOSSES, HELMETS, NIGHT, POUCHES, ROUNDS, WEATHER } from './config.js';
+import { GUN_SLOTS, SLOTS, attach, detach, equip, find, move, roundsOf, takeRounds, wearPack } from './carry.js';
 import { CRAFTS } from './crafts.js';
 import { autoPut, makeGrid, remove, tidy, usedSquares } from './grid.js';
 import { ROOMS, effects as roomEffects, missingFor, nextLevel, wanted } from './hideout.js';
@@ -10,14 +11,20 @@ import { TASKS, openTasks, raidProgress } from './tasks.js';
 import { MARKUP, RESTOCK_MINUTES, VENDORS, trustFrom } from './vendors.js';
 import { makeBase, powered, runHideout } from './workshop.js';
 
-const KEY = 'greyline-save-1';
+const KEY = 'greyline-raider-1';
 const STASH_W = 10;
 const STASH_ROWS = 16;
-/** Minutes between scav runs. */
+/** Minutes between drifter runs. */
 export const SCAV_WAIT = 20;
 /** Of each kind of gear, how many of the best are kept when the stash gets full. */
 const SPARE_GEAR = 3;
-export const WORN = ['gun', 'armor', 'helmet', 'eyes', 'pack'];
+export const WORN = SLOTS;
+/** Boxes of rounds packed for each weapon when gearing up. */
+const PACKED_BOXES = 2;
+/** What a player with nothing left is given: a worn pistol and one box to go with it. */
+const issue = (id) => Object.assign(makeItem(id), { issued: true });
+const POCKETS = { w: 5, h: 1 };
+const emptyKit = (pouch) => ({ ...Object.fromEntries(SLOTS.map((s) => [s, null])), packGrid: makeGrid({ w: 0, h: 0 }), pockets: makeGrid(POCKETS), pouch });
 /** Cover for worn gear: what it costs against its value, how much comes back and how many minutes it takes. */
 export const COVER = {
   basic: { name: 'Basic cover', vendor: 'quartermaster', rate: 0.09, chance: 0.6, minutes: 240 },
@@ -31,11 +38,11 @@ export class Profile {
   constructor(saved, now = Date.now()) {
     Object.assign(this, {
       money: 25000, xp: 0, level: 1, rooms: {}, skills: {}, luck: { misses: 0, found: 0 }, trophies: [],
-      stash: makeGrid({ w: STASH_W, h: STASH_ROWS }), kit: { gun: null, armor: null, helmet: null, eyes: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pouch: makeGrid(POUCHES[0]) },
+      stash: makeGrid({ w: STASH_W, h: STASH_ROWS }), kit: emptyKit(makeGrid(POUCHES[0])),
       tasks: { done: [], progress: {} }, stock: { at: 0, left: {} }, market: makeMarket(), record: { raids: 0, survived: 0, kills: 0, streak: 0, best: 0, longest: 0, scavs: 0 },
       base: makeBase(now), scavAt: 0, claims: [], settings: {},
     }, saved);
-    this.settings = { stance: 'careful', plan: [], autoSell: true, autoRaid: false, sound: false, autoFuel: true, eat: false, stim: false, night: false, ammo: 'standard', cover: 'none', ...this.settings };
+    this.settings = { plan: [], autoSell: true, sound: true, volume: 0.7, autoFuel: true, eat: false, stim: false, night: false, cover: 'none', ...this.settings };
     if (!this.next) this.#lookAhead();
     delete this.income;
     if (saved) reserveIds(Math.max(0, ...this.#everything().map((i) => i.uid)));
@@ -61,14 +68,16 @@ export class Profile {
   }
 
   #everything() {
-    return [...this.stash.items, ...WORN.map((s) => this.kit[s]).filter(Boolean), ...this.kit.packGrid.items, ...this.kit.pouch.items, ...this.market.listings.map((l) => l.item), ...this.market.mine.map((l) => l.item), ...this.claims.map((c) => c.item), ...Object.values(this.base.jobs).flatMap((j) => j.items ?? [])];
+    return [...this.stash.items, ...WORN.map((s) => this.kit[s]).filter(Boolean), ...this.kit.packGrid.items, ...this.kit.pockets.items, ...this.kit.pouch.items, ...this.market.listings.map((l) => l.item), ...this.market.mine.map((l) => l.item), ...this.claims.map((c) => c.item), ...Object.values(this.base.jobs).flatMap((j) => j.items ?? [])];
   }
 
   #firstKit() {
     this.kit.gun = makeItem('kr5', { sight: 'dot' });
     this.kit.armor = makeItem('vest2');
-    this.#wearPack(makeItem('field'));
-    const spare = [makeItem('longbow', { sight: 'scope8' }), makeItem('kestrel'), makeItem('vest2'), makeItem('cap2'), makeItem('sling'), makeItem('brake'), makeItem('fastmag'), makeItem('bolts'), makeItem('planks'), makeItem('pills')];
+    this.kit.gun.loaded = { type: 'std', n: 30 };
+    wearPack(this.kit, makeItem('field'));
+    for (let i = 0; i < 3; i++) autoPut(this.kit.pockets, makeItem('rifle_std'));
+    const spare = [makeItem('longbow', { sight: 'scope8' }), makeItem('kestrel'), makeItem('vest2'), makeItem('cap2'), makeItem('sling'), makeItem('brake'), makeItem('fastmag'), makeItem('bolts'), makeItem('planks'), makeItem('pills'), makeItem('rifle_std'), makeItem('heavy_std'), makeItem('pistol_std'), makeItem('pistol_std')];
     for (const item of spare) autoPut(this.stash, item);
   }
 
@@ -107,104 +116,42 @@ export class Profile {
 
   // ---- Moving gear around ---------------------------------------------------
 
+  /** Named grids for `carry.js`. */
+  get grids() {
+    const { pack, packGrid, pockets, pouch } = this.kit;
+    return { stash: this.stash, ...(pack && { pack: packGrid }), pockets, pouch };
+  }
+
+  /** Leftovers from any change go to the stash. */
+  spill(item) {
+    return autoPut(this.stash, item);
+  }
+
   find(uid) {
-    for (const [where, grid] of [['stash', this.stash], ['pack', this.kit.packGrid], ['pouch', this.kit.pouch]]) {
-      const item = grid.items.find((i) => i.uid === uid);
-      if (item) return { item, where, grid };
-    }
-    for (const slot of WORN) if (this.kit[slot]?.uid === uid) return { item: this.kit[slot], where: slot, slot };
-    return null;
+    return find(this, uid);
   }
 
-  #wearPack(pack) {
-    this.kit.pack = pack;
-    this.kit.packGrid = makeGrid(pack ? PACKS[pack.id] : { w: 0, h: 0 });
-  }
-
-  /** Puts something on, sending whatever it replaces to the stash. Returns an error or null. */
-  equip(uid) {
-    const found = this.find(uid);
-    const slot = found && ITEMS[found.item.id].kind;
-    if (!WORN.includes(slot) || found.slot) return 'That can’t be worn.';
-    const at = { x: found.item.x, y: found.item.y, rot: found.item.rot };
-    remove(found.grid, found.item);
-    const error = this.kit[slot] ? this.unequip(slot) : null;
-    if (error) {
-      found.grid.items.push(Object.assign(found.item, at));
-      return error;
-    }
-    if (slot === 'pack') this.#wearPack(found.item);
-    else this.kit[slot] = found.item;
-    return null;
+  equip(uid, slot) {
+    return equip(this, uid, slot);
   }
 
   unequip(slot) {
-    const item = this.kit[slot];
-    if (!item) return null;
-    if (slot === 'pack' && this.kit.packGrid.items.length) {
-      this.unload();
-      if (this.kit.packGrid.items.length) return 'Empty the backpack first. The stash is full.';
-    }
-    if (!autoPut(this.stash, item)) return 'The stash is full.';
-    if (slot === 'pack') this.#wearPack(null);
-    else this.kit[slot] = null;
-    return null;
+    if (!this.kit[slot]) return null;
+    if (slot === 'pack') this.unload();
+    return move(this, this.kit[slot].uid, 'stash');
   }
 
-  /** Moves an item to another grid, into the first gap or a chosen square. */
   move(uid, where, x, y, rot) {
-    const found = this.find(uid);
-    const grid = { stash: this.stash, pack: this.kit.packGrid, pouch: this.kit.pouch }[where];
-    if (!found || !grid) return 'That can’t go there.';
-    if (found.slot === 'pack') return where === 'stash' ? this.unequip('pack') : 'A backpack can’t go inside itself.';
-    const from = found.grid;
-    const before = { x: found.item.x, y: found.item.y, rot: found.item.rot };
-    if (from) remove(from, found.item);
-    const done = x === undefined ? autoPut(grid, found.item) : this.#place(grid, found.item, x, y, rot);
-    if (!done) {
-      if (from) from.items.push(Object.assign(found.item, before));
-      return x === undefined ? 'There is no room for that.' : 'It doesn’t fit there.';
-    }
-    if (found.slot) this.kit[found.slot] = null;
-    return null;
+    if (where === 'stash' && this.kit.pack?.uid === uid) return this.unequip('pack');
+    return move(this, uid, where, x, y, rot);
   }
 
-  #place(grid, item, x, y, rot) {
-    const probe = { ...item, x, y, rot };
-    const [w, h] = rot ? [...ITEMS[item.id].size].reverse() : ITEMS[item.id].size;
-    const clash = x < 0 || y < 0 || x + w > grid.w || y + h > grid.h || grid.items.some((o) => {
-      const [ow, oh] = o.rot ? [...ITEMS[o.id].size].reverse() : ITEMS[o.id].size;
-      return probe.x < o.x + ow && o.x < probe.x + w && probe.y < o.y + oh && o.y < probe.y + h;
-    });
-    if (clash) return false;
-    grid.items.push(Object.assign(item, { x, y, rot }));
-    return true;
-  }
-
-  /** Fits an attachment to a gun, returning the old one to the stash. */
-  attach(modUid, gunUid = this.kit.gun?.uid) {
-    const mod = this.find(modUid);
-    const gun = this.find(gunUid);
-    const slot = mod && MODS[mod.item.id]?.slot;
-    if (!slot) return 'That isn’t an attachment.';
-    if (!gun?.item.mods) return 'Equip a gun first.';
-    remove(mod.grid, mod.item);
-    const old = gun.item.mods[slot];
-    gun.item.mods[slot] = mod.item.id;
-    if (old && !autoPut(this.stash, makeItem(old))) {
-      gun.item.mods[slot] = old;
-      autoPut(mod.grid, mod.item);
-      return 'The stash is full.';
-    }
-    return null;
+  attach(modUid, gunUid = (this.kit.gun ?? this.kit.second)?.uid) {
+    return attach(this, modUid, gunUid);
   }
 
   detach(gunUid, slot) {
-    const gun = this.find(gunUid)?.item;
-    if (!gun?.mods?.[slot]) return null;
-    if (!autoPut(this.stash, makeItem(gun.mods[slot]))) return 'The stash is full.';
-    delete gun.mods[slot];
-    return null;
+    return detach(this, gunUid, slot, 'stash');
   }
 
   unload() {
@@ -260,7 +207,7 @@ export class Profile {
       return n + (next && next.rank <= this.level + 3 ? next.needs[id] ?? 0 : 0);
     }, 0);
     const craft = Math.max(0, ...CRAFTS.filter((c) => c.needs[id] && (this.rooms[c.station] ?? 0) >= c.level).map((c) => c.needs[id]));
-    const spare = { gpu: 12, fuel: 3, ration: 4, stims: 4, moonshine: 2, tag: 6, coin: 1 }[id] ?? { valuable: 0, ammo: 5 }[kind] ?? 1;
+    const spare = { gpu: 12, fuel: 3, ration: 4, stims: 4, moonshine: 2, tag: 6, coin: 1 }[id] ?? { valuable: 0 }[kind] ?? 1;
     return soon + this.#jobNeeds(id) + craft + spare;
   }
 
@@ -350,7 +297,7 @@ export class Profile {
     if (found.slot === 'pack') this.unload();
     if (found.slot === 'pack' && this.kit.packGrid.items.length) return 'Empty the backpack first.';
     const { price } = this.bestOffer(found.item);
-    if (found.slot === 'pack') this.#wearPack(null);
+    if (found.slot === 'pack') wearPack(this.kit, null);
     else if (found.slot) this.kit[found.slot] = null;
     else remove(found.grid, found.item);
     this.money += price;
@@ -370,8 +317,8 @@ export class Profile {
       const { kind } = ITEMS[id];
       if (crowded && WORN.includes(kind)) return best[kind].indexOf(item) >= SPARE_GEAR;
       if (crowded && kind === 'mod') return best.mod.filter((o) => o.id === id).indexOf(item) >= 2;
-      if (kind === 'key') return crowded && (seen[id] = (seen[id] ?? 0) + 1) > 2;
-      if (!['valuable', 'material', 'medical', 'food', 'ammo'].includes(kind)) return false;
+      if (kind === 'key' || kind === 'ammo') return crowded && (seen[id] = (seen[id] ?? 0) + 1) > (kind === 'ammo' ? 6 : 2);
+      if (!['valuable', 'material', 'medical', 'food'].includes(kind)) return false;
       keep[id] ??= this.#keep(id);
       seen[id] = (seen[id] ?? 0) + 1;
       return seen[id] > keep[id];
@@ -475,7 +422,7 @@ export class Profile {
   gearUp() {
     const score = (item) => (item.mods ? gunStats(item).pen * 1e6 : 0) + valueOf(item);
     for (const slot of WORN) {
-      if (this.kit[slot]) continue;
+      if (this.kit[slot] || slot === 'second') continue;
       const spare = this.stash.items.filter((i) => ITEMS[i.id].kind === slot).sort((a, b) => score(b) - score(a))[0];
       if (spare) {
         this.equip(spare.uid);
@@ -491,6 +438,38 @@ export class Profile {
       const item = this.kit[slot];
       if (item && this.repairCost(item) > 0 && this.repairCost(item) < this.money * 0.25) this.repair(item.uid);
     }
+    for (const slot of GUN_SLOTS) if (this.kit[slot]) this.packRounds(this.kit[slot]);
+  }
+
+  /** Rounds of any kind being carried for a gun, not counting its magazine. */
+  roundsFor(gun) {
+    return Object.keys(AMMO).reduce((n, type) => n + roundsOf(this, `${ROUNDS[gun.id]}_${type}`), 0);
+  }
+
+  /** Fills a gun's magazine and packs a couple of boxes for it, buying plain rounds if there are none at home. */
+  packRounds(gun) {
+    const caliber = ROUNDS[gun.id];
+    const plain = `${caliber}_std`;
+    const enough = ITEMS[plain].stack * PACKED_BOXES;
+    for (let tries = 0; tries < 8 && this.roundsFor(gun) < enough; tries++) {
+      let box = this.stash.items.filter((i) => ITEMS[i.id].kind === 'ammo' && i.id.startsWith(`${caliber}_`)).sort((a, b) => (b.id === plain) - (a.id === plain))[0];
+      if (!box) {
+        const seller = Object.keys(VENDORS).find((v) => this.stockOf(v).some((o) => o.item.id === plain && !o.locked && o.left > 0 && o.price <= this.money));
+        if (!seller || this.buy(seller, plain)) break;
+        box = this.stash.items.find((i) => i.id === plain);
+      }
+      if (!box || (this.move(box.uid, 'pockets') && this.move(box.uid, 'pack'))) break;
+    }
+    this.loadUp(gun);
+  }
+
+  /** Tops up a magazine from what is being carried. */
+  loadUp(gun) {
+    const { mag } = gunStats(gun);
+    const type = gun.loaded?.n ? gun.loaded.type : Object.keys(AMMO).find((t) => roundsOf(this, `${ROUNDS[gun.id]}_${t}`) > 0);
+    if (!type) return;
+    const had = gun.loaded?.n ?? 0;
+    gun.loaded = { type, n: had + takeRounds(this, `${ROUNDS[gun.id]}_${type}`, Math.max(0, mag - had)) };
   }
 
   /** Everything `new Raid()` needs. The kit is handed over, and comes back in `finishRaid`. */
@@ -505,10 +484,12 @@ export class Profile {
     const use = (id, on) => on && this.count(id) > 0 && (this.spend({ [id]: 1 }), true);
     this.base.boost = { fed: use('ration', this.settings.eat), stim: use('stims', this.settings.stim) };
     if (this.base.boost.stim) effects.damage *= 0.8;
-    return {
-      seed, kit: this.kit, stance: settings.stance, plan: settings.plan, luck: this.luck, effects, night: settings.night, ...this.#outside(),
-      ammo: this.#loadAmmo(), keys: this.stash.items.filter((i) => ITEMS[i.id].kind === 'key'), avoid: settings.stance === 'bold' ? [] : this.next.rumors.filter((id) => !this.hunting(id)).map((id) => BOSSES[id].home),
-      wants: (id) => this.wants(id) };
+    if (!this.kit.gun && !this.kit.second) {
+      this.kit.gun = issue('pm9');
+      autoPut(this.kit.pockets, issue('pistol_std')) || autoPut(this.kit.packGrid, issue('pistol_std'));
+    }
+    for (const slot of GUN_SLOTS) if (this.kit[slot]) this.loadUp(this.kit[slot]);
+    return { seed, kit: this.kit, plan: settings.plan, luck: this.luck, effects, night: settings.night, ...this.#outside(), keys: this.stash.items.filter((i) => ITEMS[i.id].kind === 'key') };
   }
 
   /** Rolls the weather and who is around for the next raid. Rumors are mostly right. */
@@ -525,28 +506,9 @@ export class Profile {
     return { weather: this.next.weather, bosses: this.next.bosses };
   }
 
-  /** Whether a job asks for this boss, which is reason enough to go near them. */
+  /** Whether a job asks for this boss. */
   hunting(id) {
     return this.openJobs.some((t) => t.goal.kind === id);
-  }
-
-  /** The box of rounds that fits the gun being taken, for a kind of ammo. */
-  ammoItem(type) {
-    return type === 'standard' ? null : `${ROUNDS[this.kit.gun?.id ?? 'pm9']}_${type}`;
-  }
-
-  /** Uses up a box, buying one if there is none at home. Falls back to standard rounds. */
-  #loadAmmo() {
-    const { ammo: type } = this.settings;
-    const id = this.ammoItem(type);
-    if (!id) return null;
-    if (!this.count(id)) {
-      const seller = Object.keys(VENDORS).find((v) => this.stockOf(v).some((o) => o.item.id === id && !o.locked && !o.trade && o.left > 0 && o.price < this.money * 0.15));
-      if (seller) this.buy(seller, id);
-    }
-    if (!this.count(id)) return null;
-    this.spend({ [id]: 1 });
-    return { rounds: ROUNDS[this.kit.gun?.id ?? 'pm9'], type };
   }
 
   coverLocked(id) {
@@ -568,13 +530,13 @@ export class Profile {
 
   /** A stranger with whatever they had on them. Nothing of the player's is at risk. */
   scavSetup(seed) {
-    return { seed, scav: true, night: this.settings.night, ...this.#outside(), kit: scavKit(seed, this.settings.night), stance: this.settings.stance, luck: this.luck, effects: { medkits: -1, bandages: -1, grenades: -1 }, wants: (id) => this.wants(id) };
+    return { seed, scav: true, night: this.settings.night, ...this.#outside(), kit: scavKit(seed, this.settings.night), plan: this.settings.plan, luck: this.luck, effects: { medkits: -1, bandages: -1, grenades: -1 } };
   }
 
-  /** Banks a scav run. They hand over everything if they make it out. */
+  /** Banks a drifter run. They hand over everything if they make it out. */
   finishScav(result, now = Date.now()) {
-    const { survived, stats, kit, pockets } = result;
-    const items = survived ? [...WORN.map((s) => kit[s]).filter(Boolean), ...kit.packGrid.items, ...pockets.items] : [];
+    const { survived, stats, kit } = result;
+    const items = survived ? [...WORN.map((s) => kit[s]).filter(Boolean), ...kit.packGrid.items, ...kit.pockets.items] : [];
     const report = { ...result, scav: true, kills: stats.killList.length, items, levels: 0, skills: {}, tasks: [], recovered: [], lootValue: items.reduce((s, i) => s + valueOf(i), 0) };
     report.xp = Math.round((stats.searched * 12 + stats.places.length * 40 + report.kills * 30 + (survived ? 150 : 0)) * this.effects.xpGain);
     report.levels = this.addXp(report.xp / this.effects.xpGain);
@@ -586,12 +548,13 @@ export class Profile {
     return report;
   }
 
-  /** Loot goes home, dearest first, and anything that won't fit is sold on the spot. */
+  /** Loot goes home, dearest first, and anything that won't fit is sold on the spot. Rounds stay packed for next time. */
   #bringHome(items, report) {
     report.left = 0;
     for (const item of items.sort((a, b) => valueOf(b) - valueOf(a))) {
       if (ITEMS[item.id].kind === 'trophy' && !this.trophies.includes(item.id)) this.trophies.push(item.id);
       remove(this.kit.packGrid, item);
+      remove(this.kit.pockets, item);
       remove(this.kit.pouch, item);
       if (autoPut(this.stash, item)) continue;
       this.money += this.bestOffer(item).price;
@@ -602,11 +565,11 @@ export class Profile {
 
   /** Banks a finished raid. Returns what to show on the report. */
   finishRaid(result, now = Date.now()) {
-    const { survived, stats, kit, pockets } = result;
+    const { survived, stats, kit } = result;
     const fx = this.effects;
     const kills = stats.killList.length;
-    const pack = kit.packGrid.items;
-    const brought = survived ? [...pack, ...pockets.items, ...kit.pouch.items] : [...kit.pouch.items];
+    const pack = kit.packGrid.items.filter((i) => ITEMS[i.id].kind !== 'ammo');
+    const brought = survived ? [...pack, ...kit.pockets.items.filter((i) => ITEMS[i.id].kind !== 'ammo'), ...kit.pouch.items] : [...kit.pouch.items];
     const report = { ...result, kills, items: brought, xp: 0, levels: 0, skills: {}, tasks: [], recovered: [] };
     report.xp = Math.round((stats.killList.reduce((s, k) => s + ({ scav: 40, deserter: 65, guard: 95, crew: 110, rival: 130 }[k.kind] ?? 500), 0) + stats.searched * 18 + stats.places.length * 60 + stats.vaults * 150 + (survived ? 300 : 0)) * (survived ? 1 : 0.6) * (this.base.boost.fed ? 1.25 : 1) * (result.night ? NIGHT.xp : 1));
     this.base.boost = {};
@@ -626,13 +589,16 @@ export class Profile {
     }
     if (survived) {
       this.kit = kit;
+      // Issued kit is handed back.
+      for (const slot of GUN_SLOTS) if (kit[slot]?.issued) kit[slot] = null;
+      for (const grid of [kit.pockets, kit.packGrid, kit.pouch]) grid.items = grid.items.filter((i) => !i.issued);
     } else {
       // Friends of the hideout sometimes get to the body first.
       report.recovered = WORN.map((s) => kit[s]).filter((item) => item && Math.random() < fx.recover);
       const cover = COVER[this.cover];
       report.insured = cover ? cover.minutes : 0;
-      if (cover) for (const item of WORN.map((s) => kit[s])) if (item && !report.recovered.includes(item) && Math.random() < cover.chance) this.claims.push({ item, at: now + cover.minutes * 60e3 });
-      this.kit = { gun: null, armor: null, helmet: null, eyes: null, pack: null, packGrid: makeGrid({ w: 0, h: 0 }), pouch: kit.pouch };
+      if (cover) for (const item of WORN.map((s) => kit[s])) if (item && !item.issued && !report.recovered.includes(item) && Math.random() < cover.chance) this.claims.push({ item, at: now + cover.minutes * 60e3 });
+      this.kit = emptyKit(kit.pouch);
     }
     this.cover = null;
     this.#dropSpentKeys();

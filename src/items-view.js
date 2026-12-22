@@ -1,4 +1,4 @@
-import { ARMORS, GUNS, HELMETS, MODS, MOD_SLOTS, PACKS, RARITIES } from './config.js';
+import { AMMO, ARMORS, GUNS, HELMETS, MODS, MOD_SLOTS, PACKS, RARITIES } from './config.js';
 import { CRAFTS } from './crafts.js';
 import { h, money } from './dom.js';
 import { sizeOf } from './grid.js';
@@ -50,6 +50,8 @@ function tile(item, { selected, wanted, onpick, onquick, ondrag }) {
     itemPicture(item, { class: turned ? 'turned' : '', style: { '--iw': info.size[0], '--ih': info.size[1] } }),
     w > 1 && h('span', { class: 'label' }, info.name.replace(/ \(class \d\)/, '')),
     worn && h('span', { class: 'worn' }, `${Math.round((item.points / full(item.id)) * 100)}%`),
+    item.count > 0 && h('span', { class: 'worn count' }, String(item.count)),
+    item.loaded && h('span', { class: 'worn count' }, String(item.loaded.n)),
     wanted && h('span', { class: 'needed', title: 'Needed for the hideout or a job' }),
   );
 }
@@ -101,6 +103,8 @@ export function itemCard(profile, item, actions = [], { price, onclose } = {}) {
     GUNS[item.id] && gunBars(item),
     GUNS[item.id] && h('p', { class: 'mods' }, MOD_SLOTS.map((slot) => h('span', null, `${slot}: `, h('b', null, item.mods?.[slot] ? ITEMS[item.mods[slot]].name : 'empty')))),
     armor && h('p', { class: 'mods' }, h('span', null, 'protection: ', h('b', null, `class ${armor.class}`)), h('span', null, 'condition: ', h('b', null, `${Math.round(item.points)} of ${armor.points}`))),
+    item.loaded && h('p', { class: 'mods' }, h('span', null, 'loaded: ', h('b', null, `${item.loaded.n} ${AMMO[item.loaded.type].name.toLowerCase()} rounds`))),
+    item.count > 0 && h('p', { class: 'mods' }, h('span', null, 'in the box: ', h('b', null, `${item.count} of ${info.stack} rounds`))),
     PACKS[item.id] && h('p', { class: 'mods' }, h('span', null, 'holds: ', h('b', null, `${PACKS[item.id].w * PACKS[item.id].h} squares`))),
     item.uses && h('p', { class: 'mods' }, h('span', null, 'works: ', h('b', null, `${item.uses} more ${item.uses === 1 ? 'time' : 'times'}`))),
     mod?.slot && h('p', { class: 'mods' }, h('span', null, 'fits: ', h('b', null, `${mod.slot} slot of any gun`))),

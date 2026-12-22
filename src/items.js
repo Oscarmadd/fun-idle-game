@@ -39,15 +39,19 @@ export const ITEMS = {
   torch: { name: 'Headlamp', kind: 'eyes', size: [1, 1], value: 2600, rarity: 'common', about: 'Two hours of light, and everyone can see it.', use: 'Wear it at night. See farther, but enemies spot you sooner.' },
   nvg: { name: 'Night vision goggles', kind: 'eyes', size: [2, 1], value: 27000, rarity: 'rare', about: 'Green, grainy and worth every coin.', use: 'Wear it at night to see almost as far as by day.' },
   thermal: { name: 'Thermal goggles', kind: 'eyes', size: [2, 1], value: 82000, rarity: 'epic', about: 'Warm things glow. It feels like cheating.', use: 'Wear it to see through darkness, fog and storms.' },
-  // Rounds
-  pistol_hp: { name: 'Pistol hollow-points', kind: 'ammo', size: [1, 1], value: 900, rarity: 'common', about: 'Opens up on impact. Hates armor.', use: 'One box lasts a raid in the PM-9 and Kestrel. Best against scavengers.' },
-  pistol_ap: { name: 'Pistol AP rounds', kind: 'ammo', size: [1, 1], value: 2800, rarity: 'rare', about: 'Hardened tips, sold by the box and counted twice.', use: 'One box lasts a raid in the PM-9 and Kestrel. Best against armored enemies.' },
-  shell_hp: { name: 'Shotgun hollow-points', kind: 'ammo', size: [1, 1], value: 1000, rarity: 'common', about: 'Opens up on impact. Hates armor.', use: 'One box lasts a raid in the Breaker 12. Best against scavengers.' },
-  shell_ap: { name: 'Shotgun slugs', kind: 'ammo', size: [1, 1], value: 2700, rarity: 'rare', about: 'Hardened tips, sold by the box and counted twice.', use: 'One box lasts a raid in the Breaker 12. Best against armored enemies.' },
-  rifle_hp: { name: 'Rifle hollow-points', kind: 'ammo', size: [1, 1], value: 1300, rarity: 'common', about: 'Opens up on impact. Hates armor.', use: 'One box lasts a raid in the KR-5, Wisp and Mauler. Best against scavengers.' },
-  rifle_ap: { name: 'Rifle AP rounds', kind: 'ammo', size: [1, 1], value: 4200, rarity: 'rare', about: 'Hardened tips, sold by the box and counted twice.', use: 'One box lasts a raid in the KR-5, Wisp and Mauler. Best against armored enemies.' },
-  heavy_hp: { name: 'Heavy rifle hollow-points', kind: 'ammo', size: [1, 1], value: 1700, rarity: 'common', about: 'Opens up on impact. Hates armor.', use: 'One box lasts a raid in the VK-308, Harrow and Longbow. Best against scavengers.' },
-  heavy_ap: { name: 'Heavy rifle AP rounds', kind: 'ammo', size: [1, 1], value: 6800, rarity: 'rare', about: 'Hardened tips, sold by the box and counted twice.', use: 'One box lasts a raid in the VK-308, Harrow and Longbow. Best against armored enemies.' },
+  // Rounds. A box holds up to `stack`, and boxes of the same kind top each other up.
+  pistol_std: { name: 'Pistol rounds', kind: 'ammo', size: [1, 1], stack: 50, value: 450, rarity: 'common', about: 'Plain, dependable and never quite enough.', use: 'Loads the PM-9 and Kestrel.' },
+  pistol_hp: { name: 'Pistol hollow-points', kind: 'ammo', size: [1, 1], stack: 50, value: 900, rarity: 'uncommon', about: 'Opens up on impact. Hates armor.', use: 'Loads the PM-9 and Kestrel. Half as much damage again, but worse against armor.' },
+  pistol_ap: { name: 'Pistol AP rounds', kind: 'ammo', size: [1, 1], stack: 50, value: 2800, rarity: 'rare', about: 'Hardened tips, counted twice before they are sold.', use: 'Loads the PM-9 and Kestrel. Goes through armor 2 classes heavier.' },
+  shell_std: { name: 'Shotgun rounds', kind: 'ammo', size: [1, 1], stack: 20, value: 400, rarity: 'common', about: 'Plain, dependable and never quite enough.', use: 'Loads the Breaker 12.' },
+  shell_hp: { name: 'Shotgun hollow-points', kind: 'ammo', size: [1, 1], stack: 20, value: 1000, rarity: 'uncommon', about: 'Opens up on impact. Hates armor.', use: 'Loads the Breaker 12. Half as much damage again, but worse against armor.' },
+  shell_ap: { name: 'Shotgun slugs', kind: 'ammo', size: [1, 1], stack: 20, value: 2700, rarity: 'rare', about: 'Hardened tips, counted twice before they are sold.', use: 'Loads the Breaker 12. Goes through armor 2 classes heavier.' },
+  rifle_std: { name: 'Rifle rounds', kind: 'ammo', size: [1, 1], stack: 60, value: 900, rarity: 'common', about: 'Plain, dependable and never quite enough.', use: 'Loads the KR-5, Wisp and Mauler.' },
+  rifle_hp: { name: 'Rifle hollow-points', kind: 'ammo', size: [1, 1], stack: 60, value: 1300, rarity: 'uncommon', about: 'Opens up on impact. Hates armor.', use: 'Loads the KR-5, Wisp and Mauler. Half as much damage again, but worse against armor.' },
+  rifle_ap: { name: 'Rifle AP rounds', kind: 'ammo', size: [1, 1], stack: 60, value: 4200, rarity: 'rare', about: 'Hardened tips, counted twice before they are sold.', use: 'Loads the KR-5, Wisp and Mauler. Goes through armor 2 classes heavier.' },
+  heavy_std: { name: 'Heavy rifle rounds', kind: 'ammo', size: [1, 1], stack: 40, value: 1200, rarity: 'common', about: 'Plain, dependable and never quite enough.', use: 'Loads the VK-308, Harrow and Longbow.' },
+  heavy_hp: { name: 'Heavy rifle hollow-points', kind: 'ammo', size: [1, 1], stack: 40, value: 1700, rarity: 'uncommon', about: 'Opens up on impact. Hates armor.', use: 'Loads the VK-308, Harrow and Longbow. Half as much damage again, but worse against armor.' },
+  heavy_ap: { name: 'Heavy rifle AP rounds', kind: 'ammo', size: [1, 1], stack: 40, value: 6800, rarity: 'rare', about: 'Hardened tips, counted twice before they are sold.', use: 'Loads the VK-308, Harrow and Longbow. Goes through armor 2 classes heavier.' },
   // Keys
   key_farm: { name: 'Farm cellar key', kind: 'key', size: [1, 1], value: 14000, rarity: 'rare', about: 'The tag is worn, but you can still read it.', use: 'Opens the farm cellar. Your operator uses it when a raid goes there.' },
   key_motel: { name: 'Motel strongroom key', kind: 'key', size: [1, 1], value: 22000, rarity: 'rare', about: 'The tag is worn, but you can still read it.', use: 'Opens the motel strongroom. Your operator uses it when a raid goes there.' },
@@ -108,7 +112,7 @@ export const ITEMS = {
   badge: { name: 'The Warden’s badge', kind: 'trophy', size: [1, 1], value: 45000, rarity: 'epic', about: 'Number 0001. Of course it is.' },
   hook: { name: 'The Butcher’s hook', kind: 'trophy', size: [1, 2], value: 38000, rarity: 'epic', about: 'Polished daily. Better not to ask.' },
   vial: { name: 'Vesna’s relic vial', kind: 'trophy', size: [1, 1], value: 34000, rarity: 'epic', about: 'Nobody knows what is in it, including her.' },
-  rangefinder: { name: 'Kilo’s rangefinder', kind: 'trophy', size: [1, 1], value: 42000, rarity: 'epic', about: 'Forty-one notches along one side.' },
+  rangefinder: { name: 'The Heron’s rangefinder', kind: 'trophy', size: [1, 1], value: 42000, rarity: 'epic', about: 'Forty-one notches along one side.' },
   // Legendaries
   icon: { name: 'Silver-framed icon', kind: 'trophy', size: [1, 1], value: 95000, rarity: 'legendary', about: 'Taken from a cathedral that no longer stands.' },
   bonds: { name: 'Pre-war bearer bonds', kind: 'trophy', size: [1, 1], value: 110000, rarity: 'legendary', about: 'Worthless or priceless, depending on who you ask.' },
@@ -122,7 +126,7 @@ const DEFAULT_USE = {
   food: 'Food for the hideout, its kitchen and your crews.',
   valuable: 'Only worth money. Sell it to a vendor or on the flea market.',
   key: 'Opens one locked room.',
-  ammo: 'Better rounds for your gun.',
+  ammo: 'Loads a gun.',
   trophy: 'A collector’s piece. Keep it for your trophy count, or sell it for a fortune.',
 };
 export const useOf = (id) => ITEMS[id].use ?? DEFAULT_USE[ITEMS[id].kind];
@@ -140,8 +144,10 @@ let lastId = 0;
 export const reserveIds = (upTo) => {
   lastId = Math.max(lastId, upTo);
 };
-export function makeItem(id, mods) {
+/** `count` is for rounds, which otherwise come as a full box. */
+export function makeItem(id, mods, count) {
   const item = { id, uid: ++lastId };
+  if (ITEMS[id].stack) item.count = count ?? ITEMS[id].stack;
   if (ITEMS[id].kind === 'gun') item.mods = { ...mods };
   if (ITEMS[id].kind === 'key') item.uses = KEY_USES;
   if (ITEMS[id].kind === 'armor') item.points = ARMORS[id].points;
@@ -149,15 +155,22 @@ export function makeItem(id, mods) {
   return item;
 }
 
+/** Share of its price that a gun off a body is worth. */
+const BATTERED = 0.3;
+
+/** What an item would go for. Issued kit is worthless, or it could be sold every raid. */
 export function valueOf(item) {
+  if (item.issued) return 0;
   const mods = Object.values(item.mods ?? {}).reduce((sum, id) => sum + (id ? ITEMS[id].value : 0), 0);
   const full = ARMORS[item.id]?.points ?? HELMETS[item.id]?.points;
   const wear = full ? 0.4 + (0.6 * item.points) / full : 1;
-  return Math.round(ITEMS[item.id].value * wear * ((item.uses ?? KEY_USES) / KEY_USES) + mods);
+  const part = item.count === undefined ? 1 : item.count / ITEMS[item.id].stack;
+  const base = ITEMS[item.id].value * (item.battered ? BATTERED : 1);
+  return Math.round(base * wear * part * ((item.uses ?? KEY_USES) / KEY_USES) + mods);
 }
 
 /** The gun's numbers with its attachments, and the rounds in it, counted in. */
-export function gunStats(item, ammo = 'standard') {
+export function gunStats(item, ammo = item.loaded?.type ?? 'std') {
   const out = { ...GUNS[item.id], view: MODS.iron.view };
   for (const id of Object.values(item.mods ?? {})) {
     if (!id) continue;
@@ -174,11 +187,11 @@ export function gunStats(item, ammo = 'standard') {
 // ---- Where things are found --------------------------------------------------
 
 export const CONTAINERS = {
-  crate: { name: 'Supply crate', time: 3, rolls: [2, 4], loot: { bolts: 9, planks: 7, tape: 8, hose: 7, wires: 6, lamp: 5, battery: 3, smokes: 4, fuel: 2, pipe: 6, cloth: 7, paint: 4, cement: 3, fan: 2 } },
+  crate: { name: 'Supply crate', time: 3, rolls: [2, 4], loot: { rifle_std: 2, shell_std: 1.5, bolts: 9, planks: 7, tape: 8, hose: 7, wires: 6, lamp: 5, battery: 3, smokes: 4, fuel: 2, pipe: 6, cloth: 7, paint: 4, cement: 3, fan: 2 } },
   toolbox: { name: 'Toolbox', time: 2.6, rolls: [1, 3], loot: { bolts: 9, tape: 7, wires: 7, hose: 5, toolkit: 3, battery: 3, circuit: 2, fuel: 2, pipe: 5, fuse: 4, gauge: 4, motor: 2, fan: 3, parts: 3, filter: 3 } },
   medbox: { name: 'Medical bag', time: 2.6, rolls: [1, 3], loot: { pills: 9, saline: 7, surgery: 2.4, reagent: 3, cloth: 3, stims: 0.15 } },
-  drawers: { name: 'Drawers', time: 2.4, rolls: [1, 2], loot: { key_farm: 0.25, key_sawmill: 0.25, key_motel: 0.2, key_fuel: 0.2, smokes: 8, pills: 5, tape: 4, lighter: 4, lamp: 4, watch: 2, drive: 1, gold: 0.7, usb: 2, coffee: 3, cloth: 3 } },
-  guncase: { name: 'Weapon case', time: 3.6, rolls: [1, 2], loot: { pistol_hp: 2, shell_hp: 2, rifle_hp: 3, pistol_ap: 1.5, shell_ap: 1.5, rifle_ap: 2, heavy_ap: 1, parts: 7, powder: 6, dot: 6, brake: 5, fastmag: 6, bigmag: 5, scope4: 3, suppressor: 1.6, scope8: 1.4, breaker: 4, kestrel: 3, kr5: 2, vk308: 0.7, longbow: 0.7, harrow: 1.6, mauler: 0.35, wisp: 0.3 } },
+  drawers: { name: 'Drawers', time: 2.4, rolls: [1, 2], loot: { pistol_std: 2, shell_std: 1.5, key_farm: 0.25, key_sawmill: 0.25, key_motel: 0.2, key_fuel: 0.2, smokes: 8, pills: 5, tape: 4, lighter: 4, lamp: 4, watch: 2, drive: 1, gold: 0.7, usb: 2, coffee: 3, cloth: 3 } },
+  guncase: { name: 'Weapon case', time: 3.6, rolls: [2, 3], loot: { pistol_std: 6, shell_std: 5, rifle_std: 7, heavy_std: 4, pistol_hp: 2, shell_hp: 2, rifle_hp: 3, pistol_ap: 1.5, shell_ap: 1.5, rifle_ap: 2, heavy_ap: 1, parts: 7, powder: 6, dot: 6, brake: 5, fastmag: 6, bigmag: 5, scope4: 3, suppressor: 1.6, scope8: 1.4, breaker: 4, kestrel: 3, kr5: 2, vk308: 0.7, longbow: 0.7, harrow: 1.6, mauler: 0.35, wisp: 0.3 } },
   gearbox: { name: 'Gear locker', time: 3.6, rolls: [1, 1], loot: { vest2: 6, cap2: 6, sling: 4, field: 3, plate3: 2.4, helm3: 1.4, heavy4: 0.7, hauler: 0.8, fort5: 0.15, helm4: 0.3, trek: 0.25, torch: 3, nvg: 0.5, thermal: 0.08 } },
   fridge: { name: 'Fridge', time: 2.2, rolls: [1, 3], loot: { stew: 9, sugar: 7, coffee: 5, water: 4, moonshine: 0.7, ration: 1 } },
   computer: { name: 'Computer', time: 3.4, rolls: [1, 2], loot: { fan: 6, wires: 5, circuit: 5, usb: 5, psu: 3, drive: 2, gpu: 0.9 } },
@@ -230,11 +243,17 @@ export function openContainer(rng, type, luck) {
 export function searchBody(rng, enemy) {
   const items = [];
   const strong = enemy.kind !== 'scav';
-  if (rng.chance(strong ? 0.75 : 0.4)) items.push(makeItem(enemy.gun.id, enemy.gun.mods));
+  // Everyone carries rounds for the gun they were using, and some are left in the magazine.
+  const rounds = ROUNDS[enemy.gun.id];
+  const { stack } = ITEMS[`${rounds}_std`];
+  const type = strong && rng.chance(0.18) ? rng.pick(['hp', 'ap']) : 'std';
+  const gun = makeItem(enemy.gun.id, enemy.gun.mods);
+  gun.battered = true;
+  gun.loaded = { type: 'std', n: rng.int(0, Math.ceil(gunStats(gun).mag * 0.6)) };
+  items.push(gun, makeItem(`${rounds}_${type}`, undefined, rng.int(Math.ceil(stack * 0.15), Math.ceil(stack * (strong ? 0.7 : 0.45)))));
   if (rng.chance(0.55)) items.push(makeItem(pickFrom(rng, CONTAINERS.drawers.loot)));
   if (strong && rng.chance(0.3)) items.push(makeItem(enemy.type.armor >= 4 ? 'heavy4' : enemy.type.armor === 3 ? 'plate3' : 'vest2'));
   if (enemy.kind === 'rival') items.push(makeItem('tag'), makeItem(pickFrom(rng, CONTAINERS.crate.loot)), makeItem(pickFrom(rng, CONTAINERS.guncase.loot)));
-  if (enemy.kind !== 'scav' && rng.chance(0.16)) items.push(makeItem(`${ROUNDS[enemy.gun.id]}_${rng.chance(0.5) ? 'ap' : 'hp'}`));
   if (BOSSES[enemy.kind]) items.push(...(rng.chance(0.6) ? [makeItem(BOSSES[enemy.kind].drops)] : []), makeItem(rng.pick(KEYS)), makeItem(pickFrom(rng, CONTAINERS.safe.loot)), makeItem(pickFrom(rng, CONTAINERS.safe.loot)), makeItem('helm3'));
   for (const item of items) {
     const full = ARMORS[item.id]?.points;

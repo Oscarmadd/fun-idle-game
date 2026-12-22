@@ -1,6 +1,6 @@
-import { PACKS } from './config.js';
+import { PACKS, ROUNDS } from './config.js';
 import { autoPut, makeGrid } from './grid.js';
-import { CONTAINERS, makeItem, randomMods } from './items.js';
+import { CONTAINERS, ITEMS, gunStats, makeItem, randomMods } from './items.js';
 import { makeRng } from './rng.js';
 
 /** What a scavenger happens to own today: usually rubbish, now and then something good. */
@@ -13,5 +13,9 @@ export function scavKit(seed, night = false) {
   const pack = makeItem(pick({ sling: 60, field: 34, hauler: 6 }));
   const packGrid = makeGrid(PACKS[pack.id]);
   for (let i = rng.int(1, 3); i > 0; i--) autoPut(packGrid, makeItem(pick(rng.pick([CONTAINERS.crate, CONTAINERS.drawers, CONTAINERS.fridge]).loot)));
-  return { gun, armor, helmet: rng.chance(0.25) ? makeItem('cap2') : null, eyes: night ? makeItem('torch') : null, pack, packGrid, pouch: makeGrid({ w: 0, h: 0 }) };
+  gun.loaded = { type: 'std', n: Math.ceil(gunStats(gun).mag * 0.7) };
+  const pockets = makeGrid({ w: 5, h: 1 });
+  const rounds = `${ROUNDS[gun.id]}_std`;
+  autoPut(pockets, makeItem(rounds, undefined, Math.ceil(ITEMS[rounds].stack * rng.range(0.6, 1))));
+  return { gun, armor, helmet: rng.chance(0.25) ? makeItem('cap2') : null, eyes: night ? makeItem('torch') : null, pack, packGrid, pockets, pouch: makeGrid({ w: 0, h: 0 }) };
 }

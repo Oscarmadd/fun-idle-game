@@ -9,7 +9,7 @@
  *   craft:  collect finished crafts, at one `station` or anywhere
  *   vault:  locked rooms opened
  *   night:  come home from night raids
- *   scavrun: come home from scav runs
+ *   scavrun: come home from drifter runs
  */
 export const TASKS = [
   { id: 'g1', vendor: 'gunsmith', name: 'Prove yourself', text: 'Every scavenger you drop is one less on my doorstep.', goal: { type: 'kill', kind: 'scav', count: 5 }, money: 6000, xp: 500 },
@@ -61,7 +61,7 @@ export const TASKS = [
   { id: 'x3', vendor: 'operator', name: 'Clean power', text: 'I need a relay that never goes dark. Put it on your roof.', goal: { type: 'build', room: 'solar', count: 1 }, money: 160000, xp: 7000, item: 'fort5' },
   { id: 'x4', vendor: 'operator', name: 'The last signal', text: 'Everyone at the checkpoint. Then switch off your radio.', goal: { type: 'kill', kind: 'guard', count: 40 }, money: 250000, xp: 12000, item: 'cell' },
   { id: 'm7', vendor: 'medic', name: 'Bad medicine', text: 'Mother Vesna calls what she does healing. I have seen her patients.', goal: { type: 'kill', kind: 'vesna', count: 1 }, money: 60000, xp: 4000, item: 'stims' },
-  { id: 'e5', vendor: 'electrician', name: 'Off the air', text: 'Kilo shot my antenna. Personally.', goal: { type: 'kill', kind: 'kilo', count: 1 }, money: 65000, xp: 4000, item: 'nvg' },
+  { id: 'e5', vendor: 'electrician', name: 'Off the air', text: 'The Heron shot my antenna. Personally.', goal: { type: 'kill', kind: 'heron', count: 1 }, money: 65000, xp: 4000, item: 'nvg' },
   { id: 'o5', vendor: 'outfitter', name: 'Tenderised', text: 'The Butcher owes me for an apron. I will take it out of him.', goal: { type: 'kill', kind: 'butcher', count: 1 }, money: 70000, xp: 4200, item: 'fort5' },
   { id: 's5', vendor: 'smuggler', name: 'Behind closed doors', text: 'Five locked rooms. I only want to know what was in them.', goal: { type: 'vault', count: 5 }, money: 60000, xp: 3500, item: 'key_checkpoint' },
   { id: 'h5', vendor: 'hunter', name: 'Night walker', text: 'Come home in the dark, five times. Then you may call yourself a hunter.', goal: { type: 'night', count: 5 }, money: 55000, xp: 3400, item: 'nvg' },

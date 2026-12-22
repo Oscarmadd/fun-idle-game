@@ -1,4 +1,4 @@
-import { BOSSES, EYES, TILE } from './config.js';
+import { BOSSES, EXTRACT_TIME, EYES, TILE } from './config.js';
 import { MAP_H, MAP_W } from './map.js';
 import { Terrain } from './terrain.js';
 
@@ -12,7 +12,7 @@ const LOOKS = {
   boss: { coat: '#6e6047', vest: '#3a2a22', head: '#4d1f18', pack: null },
   butcher: { coat: '#6b2f25', vest: '#3b3a36', head: '#8a6c55', pack: '#2c2a26' },
   vesna: { coat: '#a09a88', vest: '#6d6a5e', head: '#7d2430', pack: null },
-  kilo: { coat: '#4a5236', vest: '#5c6342', head: '#3b4530', pack: '#3f4630' },
+  heron: { coat: '#4a5236', vest: '#5c6342', head: '#3b4530', pack: '#3f4630' },
   crew: { coat: '#35352f', vest: '#1f1f1c', head: '#22231f', pack: null },
 };
 const GUN_LENGTH = { pm9: 6, breaker: 15, kestrel: 11, kr5: 14, vk308: 17, longbow: 20, harrow: 19, mauler: 18, wisp: 14 };
@@ -27,8 +27,10 @@ export class Renderer {
     this.fog = document.createElement('canvas');
     this.fogC = this.fog.getContext('2d');
     this.cam = { x: 0, y: 0, zoom: 2 };
-    /** Set by the player with the wheel or buttons. Null follows the action. */
-    this.wantZoom = null;
+    /** Set by the player with the wheel, on top of what the view is already doing. */
+    this.wantZoom = 1;
+    this.mouse = { x: 0, y: 0 };
+    this.view = { x: 0, y: 0 };
     this.look = { x: 0, y: 0 };
     this.resize();
     this.reset();
@@ -39,12 +41,13 @@ export class Renderer {
     this.stains = [];
     this.casings = [];
     this.flashes = [];
-    this.words = [];
+    /** Where the latest hits came from, and marks for the player's own. */
+    this.wounds = [];
+    this.mark = null;
     this.pings = [];
     this.shake = 0;
     this.hurt = 0;
     this.fresh = true;
-    this.wantZoom = null;
     this.look = { x: 0, y: 0 };
   }
 
@@ -66,9 +69,13 @@ export class Renderer {
     return { far, near: Math.max(4.5, far * 1.2) };
   }
 
-  zoomBy(raid, factor) {
-    const { near, far } = this.zoomRange(raid);
-    this.wantZoom = Math.min(near, Math.max(far, (this.wantZoom ?? this.cam.zoom) * factor));
+  zoomBy(factor) {
+    this.wantZoom = Math.min(1.8, Math.max(0.55, this.wantZoom * factor));
+  }
+
+  /** The point on the map under a point on the screen. */
+  toWorld({ x, y }) {
+    return { x: this.cam.x + (x - this.w / 2) / this.cam.zoom, y: this.cam.y + (y - this.h / 2) / this.cam.zoom };
   }
 
   /** Turns things that happened in the raid into sparks, smoke and shaking. */
@@ -86,7 +93,7 @@ export class Renderer {
         puff(x, y, 2, (a, r) => ({ vx: Math.cos(e.angle) * 22 + Math.cos(a) * 6, vy: Math.sin(e.angle) * 22 + Math.sin(a) * 6, life: 0.7 + r * 0.6, size: 2, grow: 8, color: '150,148,138', alpha: 0.2 }));
         this.casings.push({ x: e.x, y: e.y, vx: Math.cos(e.angle + 1.7) * 36, vy: Math.sin(e.angle + 1.7) * 36, a: Math.random() * 6, t: 0 });
         if (this.casings.length > 160) this.casings.shift();
-        if (e.friendly) this.shake = Math.max(this.shake, e.gun === 'longbow' || e.gun === 'breaker' ? 3.2 : 1.1);
+        if (e.friendly) this.shake = Math.max(this.shake, e.gun === 'longbow' || e.gun === 'breaker' ? 4 : 1.6);
       }
       if (e.type === 'spark') {
         puff(e.x, e.y, 3, (a, r) => ({ vx: -Math.cos(e.angle) * 40 + Math.cos(a) * 45, vy: -Math.sin(e.angle) * 40 + Math.sin(a) * 45, life: 0.12 + r * 0.16, size: 0.8, grow: 0, color: '226,184,120', alpha: 0.9 }));
@@ -100,7 +107,9 @@ export class Renderer {
       if (e.type === 'hurt') {
         this.shake = Math.max(this.shake, 5);
         this.hurt = Math.min(1, this.hurt + 0.5);
+        if (e.angle !== undefined) this.wounds.push({ angle: e.angle + Math.PI, t: 0 });
       }
+      if (e.type === 'hit' || e.type === 'kill') this.mark = { t: 0, kill: e.type === 'kill', head: e.head, stopped: e.stopped };
       if (e.type === 'kill') this.#stain(e.x, e.y, 7);
       if (e.type === 'heard') this.pings.push({ x: e.x, y: e.y, t: 0 });
       if (e.type === 'boom') {
@@ -109,9 +118,6 @@ export class Renderer {
         this.stains.push({ x: e.x, y: e.y, r: 20, a: 0, burn: true });
         puff(e.x, e.y, 26, (a, r) => ({ vx: Math.cos(a) * 90 * r, vy: Math.sin(a) * 90 * r, life: 0.9 + r * 1.3, size: 5, grow: 17, color: r > 0.6 ? '56,52,46' : '98,90,78', alpha: 0.5 }));
         puff(e.x, e.y, 18, (a, r) => ({ vx: Math.cos(a) * 210 * r, vy: Math.sin(a) * 210 * r, life: 0.3 + r * 0.4, size: 1.4, grow: 0, color: '232,164,88', alpha: 1 }));
-      }
-      if (e.type === 'loot') {
-        e.found.forEach(({ item, where }, i) => this.words.push({ x: e.x, y: e.y - 12, delay: i * 0.35, t: 0, item, where }));
       }
     }
   }
@@ -125,20 +131,16 @@ export class Renderer {
     const { op } = raid;
     const { cam, map } = this;
     const { near, far } = this.zoomRange(raid);
-    const foe = op.contact;
-    // Looks toward trouble, or a little way ahead when there is none.
-    const lead = foe ? { x: (foe.x - op.x) * 0.42, y: (foe.y - op.y) * 0.42 } : { x: Math.cos(op.angle) * 34, y: Math.sin(op.angle) * 34 };
-    const reach = Math.min(this.w, this.h) * 0.3 / cam.zoom;
-    const len = Math.hypot(lead.x, lead.y);
-    const cut = len > reach ? reach / len : 1;
-    const ease = 1 - Math.exp(-dt * 1.6);
-    this.look.x = smooth(this.look.x, lead.x * cut, ease);
-    this.look.y = smooth(this.look.y, lead.y * cut, ease);
-    const spread = foe ? Math.hypot(foe.x - op.x, foe.y - op.y) : 0;
-    const base = Math.min(this.w, this.h) / 330;
-    const auto = foe ? Math.min(base, (Math.min(this.w, this.h) * 0.62) / Math.max(120, spread)) : base;
-    const zoom = Math.min(near, Math.max(far, this.wantZoom ?? auto));
-    cam.zoom = this.fresh ? zoom : smooth(cam.zoom, zoom, 1 - Math.exp(-dt * 2.6));
+    // Leans toward the cursor, and further while aiming, which also opens the view up as far as the sights reach.
+    const size = Math.min(this.w, this.h);
+    const scoped = op.ads ? op.aim : 0;
+    const base = size / 340;
+    const zoom = Math.min(near, Math.max(far, (base + (Math.min(base, size / Math.min(820, op.view * 1.25)) - base) * scoped) * this.wantZoom));
+    cam.zoom = this.fresh ? zoom : smooth(cam.zoom, zoom, 1 - Math.exp(-dt * 6));
+    const lean = (0.2 + 0.28 * scoped) / cam.zoom;
+    const ease = this.fresh ? 1 : 1 - Math.exp(-dt * 9);
+    this.look.x = smooth(this.look.x, (this.mouse.x - this.w / 2) * lean, ease);
+    this.look.y = smooth(this.look.y, (this.mouse.y - this.h / 2) * lean, ease);
     const vw = this.w / cam.zoom;
     const vh = this.h / cam.zoom;
     // Runs a little past the map's edge, so the operator is never stuck under the buttons.
@@ -167,8 +169,9 @@ export class Renderer {
     }
     for (const f of this.flashes) f.t -= dt;
     this.flashes = this.flashes.filter((f) => f.t > 0);
-    for (const w of this.words) w.t += dt;
-    this.words = this.words.filter((w) => w.t < 2.6 + w.delay);
+    for (const o of this.wounds) o.t += dt;
+    this.wounds = this.wounds.filter((o) => o.t < 1.4);
+    if (this.mark && (this.mark.t += dt) > 0.28) this.mark = null;
     for (const p of this.pings) p.t += dt;
     this.pings = this.pings.filter((p) => p.t < 1.2);
     for (const r of this.terrain.roofs) {
@@ -207,11 +210,12 @@ export class Renderer {
     c.fillStyle = '#a88b4a';
     if (cam.zoom > 1.4) for (const s of this.casings) if (visible(s, 5)) { c.save(); c.translate(s.x, s.y); c.rotate(s.a); c.fillRect(-1, -0.4, 2, 0.8); c.restore(); }
     for (const b of raid.bodies) if (visible(b, 20)) this.#corpse(b);
+    for (const b of raid.piles) if (visible(b, 20)) this.#pile(b);
     this.#marks(raid, visible);
     this.#exits(raid);
     for (const b of map.bushes) if (visible(b, 20)) c.drawImage(terrain.bushes[b.variant], b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
     for (const e of raid.spotted) if (visible(e, 30)) this.#person(e, LOOKS[e.kind], raid.time, e.gun.id);
-    this.#person(op, { ...LOOKS.op, head: raid.kit.helmet ? '#5b6044' : '#3b3128', vest: raid.kit.armor ? '#4a4c3a' : null, pack: raid.kit.pack ? '#565c3f' : null }, raid.time, op.gun.id);
+    this.#person(op, { ...LOOKS.op, head: raid.kit.helmet ? '#5b6044' : '#3b3128', vest: raid.kit.armor ? '#4a4c3a' : null, pack: raid.kit.pack ? '#565c3f' : null }, raid.time, op.bare ? null : op.gun.id);
     for (const g of raid.grenades) {
       const up = Math.sin(Math.min(1, g.t / g.fuse) * 3.14) * 14;
       c.fillStyle = 'rgba(0,0,0,.4)';
@@ -309,6 +313,24 @@ export class Renderer {
     c.stroke();
   }
 
+  /** A bundle of dropped things. */
+  #pile(b) {
+    const { c } = this;
+    c.fillStyle = 'rgba(0,0,0,.4)';
+    c.beginPath();
+    c.ellipse(b.x + 1.5, b.y + 2, 7, 5, 0, 0, 7);
+    c.fill();
+    c.fillStyle = '#57523c';
+    c.beginPath();
+    c.roundRect(b.x - 6, b.y - 4, 12, 8, 3);
+    c.fill();
+    c.strokeStyle = '#2a281e';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(b.x - 5, b.y - 1); c.lineTo(b.x + 5, b.y + 1);
+    c.stroke();
+  }
+
   #corpse(b) {
     const { c } = this;
     const look = LOOKS[b.kind];
@@ -372,17 +394,17 @@ export class Renderer {
       c.stroke();
     }
     // Gun and arms.
-    const kick = f.shotIn > 0 && f.burst > 0 ? -1.2 : 0;
+    const kick = f.shotIn > 0.03 && f.reload <= 0 ? -1.2 : 0;
     const low = f.reload > 0 ? 0.55 : 0;
-    const len = GUN_LENGTH[gun];
+    const len = GUN_LENGTH[gun] ?? 0;
     c.save();
     c.translate(3 + kick, 2);
     c.rotate(low);
     c.fillStyle = '#191a18';
     c.fillRect(0, -0.9, len, 1.5);
     c.fillStyle = gun === 'kr5' ? '#6f6247' : ['vk308', 'breaker', 'harrow'].includes(gun) ? '#5a3f28' : gun === 'longbow' ? '#474d35' : '#2b2c2a';
-    c.fillRect(-1, -1.4, len * 0.55, 2.6);
-    if (f.gun?.mods?.sight) { c.fillStyle = '#0f100f'; c.fillRect(2, -1.9, f.gun.mods.sight === 'dot' ? 2 : 5, 1.6); }
+    if (gun) c.fillRect(-1, -1.4, len * 0.55, 2.6);
+    if (gun && f.gun?.mods?.sight) { c.fillStyle = '#0f100f'; c.fillRect(2, -1.9, f.gun.mods.sight === 'dot' ? 2 : 5, 1.6); }
     c.restore();
     c.strokeStyle = look.coat;
     c.lineCap = 'round';
@@ -467,12 +489,14 @@ export class Renderer {
     };
     for (const o of raid.map.containers) {
       if (!visible(o, 20) || Math.hypot(o.x - op.x, o.y - op.y) > 170) continue;
+      if (raid.near?.spot === o) bracket(o.x, o.y, 12, 'rgba(240,226,180,.95)');
       if (raid.opened.has(o)) {
         c.fillStyle = 'rgba(10,10,8,.55)';
         c.fillRect(o.x - 6, o.y - 5, 12, 10);
       } else bracket(o.x, o.y, 10.5, 'rgba(214,208,189,.4)');
     }
     for (const b of raid.bodies) if (!b.searched && visible(b, 20)) bracket(b.x, b.y, 13, 'rgba(214,208,189,.3)');
+    for (const b of [...raid.bodies, ...raid.piles]) if (raid.near?.spot === b) bracket(b.x, b.y, 14, 'rgba(240,226,180,.95)');
   }
 
   /** Steel doors on the rooms nobody has opened yet, with a lamp to say so. */
@@ -538,13 +562,12 @@ export class Renderer {
 
   #exits(raid) {
     const { c } = this;
-    if (!raid.leaving) return;
     for (const e of raid.exits) {
       c.strokeStyle = 'rgba(143,165,107,.7)';
       c.lineWidth = 1.2;
       c.setLineDash([5, 4]);
       c.beginPath();
-      c.arc(e.x, e.y, 22, raid.time * 0.4, raid.time * 0.4 + 6.28);
+      c.arc(e.x, e.y, 24, raid.time * 0.4, raid.time * 0.4 + 6.28);
       c.stroke();
       c.setLineDash([]);
     }
@@ -560,7 +583,7 @@ export class Renderer {
     f.setTransform(1, 0, 0, 1, 0, 0);
     f.globalCompositeOperation = 'source-over';
     f.clearRect(0, 0, w, h);
-    f.fillStyle = raid.night ? 'rgba(5,7,12,.62)' : raid.weather.view < 0.7 ? 'rgba(78,82,78,.72)' : 'rgba(9,11,11,.5)';
+    f.fillStyle = raid.night ? 'rgba(5,7,12,.62)' : raid.weather.view < 0.7 ? 'rgba(78,82,78,.72)' : 'rgba(9,11,11,.4)';
     f.fillRect(0, 0, w, h);
     f.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
     f.globalCompositeOperation = 'destination-out';
@@ -622,35 +645,18 @@ export class Renderer {
         c.stroke();
       }
     }
+    // Only friends and the people everyone knows by sight get a name.
     for (const e of raid.spotted) {
+      if (!e.calm && !BOSSES[e.kind]) continue;
       const [x, y] = at(e.x, e.y);
-      const top = y - (12 * cam.zoom + 7) * dpr;
-      const w = 26 * dpr;
-      if (e.hp < e.maxHp) {
-        c.fillStyle = 'rgba(8,8,6,.75)';
-        c.fillRect(x - w / 2 - dpr, top - dpr, w + 2 * dpr, 5 * dpr);
-        c.fillStyle = '#a5402a';
-        c.fillRect(x - w / 2, top, (w * Math.max(0, e.hp)) / e.maxHp, 3 * dpr);
-      }
-      const metres = Math.round(Math.hypot(e.x - op.x, e.y - op.y) / TILE);
-      font(12);
-      c.fillStyle = e.calm ? '#a8c47a' : BOSSES[e.kind] ? '#e27a5c' : e === op.target ? '#e0b48e' : 'rgba(214,208,189,.75)';
+      font(13);
+      c.fillStyle = e.calm ? '#a8c47a' : '#e27a5c';
       c.shadowColor = '#000';
       c.shadowBlur = 4 * dpr;
-      c.fillText(`${e.type.name}${e.calm ? ' (friendly)' : ''}  ${metres} m`, x, top - 8 * dpr);
+      c.fillText(e.calm ? 'Friendly' : e.type.name, x, y - (12 * cam.zoom + 12) * dpr);
       c.shadowBlur = 0;
-      if (e === op.target) {
-        const r = (9 * cam.zoom + 8 * (1 - op.aim)) * dpr;
-        c.strokeStyle = 'rgba(224,180,142,.7)';
-        c.lineWidth = 1.3 * dpr;
-        c.beginPath();
-        for (let i = 0; i < 4; i++) {
-          c.moveTo(x + Math.cos(i * 1.571) * r, y + Math.sin(i * 1.571) * r);
-          c.lineTo(x + Math.cos(i * 1.571) * (r + 6 * dpr), y + Math.sin(i * 1.571) * (r + 6 * dpr));
-        }
-        c.stroke();
-      }
     }
+    this.#pointers(raid, at, font);
     if (cam.zoom < 1.1) {
       const [x, y] = at(op.x, op.y);
       c.fillStyle = '#d6d0bd';
@@ -661,7 +667,7 @@ export class Renderer {
       c.fill();
     }
     // A ring for anything that takes time.
-    const part = op.action ? 1 - op.actionFor / op.actionTotal : op.reload > 0 ? 1 - op.reload / op.stats.reload : op.search > 0 ? op.search / op.searchTotal : 0;
+    const part = op.action ? 1 - op.actionFor / op.actionTotal : op.reload > 0 ? 1 - op.reload / op.reloadTotal : op.search > 0 ? op.search / op.searchTotal : Math.min(1, op.extract / EXTRACT_TIME);
     if (part > 0) {
       const [x, y] = at(op.x, op.y);
       const r = (13 * cam.zoom + 5) * dpr;
@@ -670,7 +676,7 @@ export class Renderer {
       c.beginPath();
       c.arc(x, y, r, 0, 7);
       c.stroke();
-      c.strokeStyle = op.action ? '#8fa56b' : '#d6d0bd';
+      c.strokeStyle = op.action || op.extract > 0 ? '#8fa56b' : '#d6d0bd';
       c.beginPath();
       c.arc(x, y, r, -1.571, -1.571 + part * 6.283);
       c.stroke();
@@ -689,8 +695,92 @@ export class Renderer {
     const edge = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.56);
     const pain = Math.max(this.hurt, op.body.chest < 30 ? 0.35 + Math.sin(raid.time * 4) * 0.1 : 0);
     edge.addColorStop(0, 'rgba(0,0,0,0)');
-    edge.addColorStop(1, `rgba(${Math.round(70 * pain)},${Math.round(6 * pain)},0,${0.38 + pain * 0.4})`);
+    edge.addColorStop(1, `rgba(${Math.round(70 * pain)},${Math.round(6 * pain)},0,${0.24 + pain * 0.5})`);
     c.fillStyle = edge;
     c.fillRect(0, 0, W, H);
+    for (const o of this.wounds) {
+      c.strokeStyle = `rgba(200,62,38,${0.85 * (1 - o.t / 1.4)})`;
+      c.lineWidth = 7 * dpr;
+      const [x, y] = at(op.x, op.y);
+      c.beginPath();
+      c.arc(x, y, Math.min(W, H) * 0.2, o.angle - 0.28, o.angle + 0.28);
+      c.stroke();
+    }
+    if (!this.busy) this.#crosshair(raid);
+  }
+
+  /** Marks for exits and waypoints, held at the edge of the screen while they're out of view. */
+  #pointers(raid, at, font) {
+    const { c, dpr } = this;
+    const { op } = raid;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const point = (o, name, color) => {
+      const [x, y] = at(o.x, o.y);
+      const edge = 70 * dpr;
+      const dx = x - W / 2;
+      const dy = y - H / 2;
+      // Clear of the bars along the bottom.
+      const over = Math.max(Math.abs(dx) / (W / 2 - edge), Math.abs(dy) / (H / 2 - (dy > 0 ? 165 * dpr : edge)));
+      const out = over > 1;
+      const px = out ? W / 2 + dx / over : x;
+      const py = out ? H / 2 + dy / over : y - 30 * dpr;
+      const metres = Math.round(Math.hypot(o.x - op.x, o.y - op.y) / TILE);
+      c.globalAlpha = out ? 0.75 : 1;
+      c.fillStyle = color;
+      c.save();
+      c.translate(px, py);
+      c.rotate(out ? Math.atan2(dy, dx) : Math.PI / 2);
+      c.beginPath();
+      c.moveTo(9 * dpr, 0); c.lineTo(-5 * dpr, -6 * dpr); c.lineTo(-5 * dpr, 6 * dpr);
+      c.fill();
+      c.restore();
+      font(13);
+      c.shadowColor = '#000';
+      c.shadowBlur = 4 * dpr;
+      c.textAlign = px < W * 0.15 ? 'left' : px > W * 0.85 ? 'right' : 'center';
+      c.fillText(`${name}  ${metres} m`, px, py - 17 * dpr);
+      c.shadowBlur = 0;
+      c.textAlign = 'center';
+      c.globalAlpha = 1;
+    };
+    for (const e of raid.exits) point(e, e.name, '#9dbb70');
+    for (const m of raid.markers) point(m, m.name ?? 'Marker', '#c79a48');
+  }
+
+  /** The gap in the middle is where shots can land at that distance. */
+  #crosshair(raid) {
+    const { c, dpr, cam } = this;
+    const { op } = raid;
+    const x = this.mouse.x * dpr;
+    const y = this.mouse.y * dpr;
+    const aim = this.toWorld(this.mouse);
+    const gap = Math.max(4, raid.spread * Math.hypot(aim.x - op.x, aim.y - op.y) * cam.zoom) * dpr;
+    const idle = op.bare || op.reload > 0 || op.swapFor > 0 || op.sprint;
+    const lines = (color, width) => {
+      c.strokeStyle = color;
+      c.lineWidth = width * dpr;
+      c.beginPath();
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        c.moveTo(x + a * gap, y + b * gap);
+        c.lineTo(x + a * (gap + 8 * dpr), y + b * (gap + 8 * dpr));
+      }
+      c.stroke();
+    };
+    c.globalAlpha = idle ? 0.4 : 1;
+    lines('rgba(0,0,0,.7)', 4);
+    lines(op.mag === 0 ? '#e2704f' : '#ece5cf', 1.8);
+    c.fillStyle = '#ece5cf';
+    c.fillRect(x - dpr, y - dpr, 2 * dpr, 2 * dpr);
+    c.globalAlpha = 1;
+    if (!this.mark) return;
+    c.strokeStyle = this.mark.kill ? '#e2553a' : this.mark.stopped ? '#9aa3a5' : '#ffffff';
+    c.lineWidth = (this.mark.kill ? 3 : 2) * dpr;
+    c.beginPath();
+    for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      c.moveTo(x + a * 6 * dpr, y + b * 6 * dpr);
+      c.lineTo(x + a * 13 * dpr, y + b * 13 * dpr);
+    }
+    c.stroke();
   }
 }

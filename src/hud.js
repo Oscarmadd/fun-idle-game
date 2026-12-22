@@ -1,7 +1,10 @@
-import { AMMO, ARMORS, BODY, BOSSES, COMMANDS, ENEMIES, RARITIES, ROUNDS, TILE } from './config.js';
-import { clock, h, money, plural } from './dom.js';
-import { ITEMS, valueOf } from './items.js';
-import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
+import { AMMO, ARMORS, BODY, BOSSES, ENEMIES, EXTRACT_TIME, MOD_SLOTS, PLAYER, RARITIES, TILE } from './config.js';
+import { GUN_SLOTS, SLOTS, find, kindOf } from './carry.js';
+import { KEYS } from './controls.js';
+import { clock, h, money } from './dom.js';
+import { Dragger } from './drag.js';
+import { ITEMS, gunStats, useOf, valueOf } from './items.js';
+import { gridView, itemPicture, purposes } from './items-view.js';
 import { MAP_H, MAP_W } from './map.js';
 import { paintMap } from './terrain.js';
 
@@ -31,112 +34,97 @@ const icon = (name) => {
   el.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>`;
   return el;
 };
-const NAMES = [['grenade', 'Grenade', '1'], ['heal', 'Heal', '2'], ['hold', 'Hold', '3'], ['extract', 'Extract', '4']];
+const SLOT_NAMES = { gun: 'Weapon 1', second: 'Weapon 2', armor: 'Body armor', helmet: 'Helmet', eyes: 'Night gear', pack: 'Backpack' };
 
 /** What's drawn over a raid, and the panels that open during one. */
 export class Hud {
   panel = null;
-  selected = null;
 
-  constructor(root, profile, { zoom, speed, sound, toast }) {
-    Object.assign(this, { root, profile, zoom, speed, sound, toast });
+  constructor(root, profile, { sound, toast, resume, abandon }) {
+    Object.assign(this, { root, profile, sound, toast });
+    this.dragger = new Dragger((item, to, under) => this.#drop(item, to, under));
     const body = h('div', { class: 'body' });
     body.innerHTML = `<svg viewBox="8 0 84 160" role="img" aria-label="Injuries">${Object.entries(PARTS).map(([id, d]) => `<path data-part="${id}" d="${d}"/>`).join('')}</svg>`;
     this.parts = Object.fromEntries([...body.querySelectorAll('path')].map((p) => [p.dataset.part, p]));
     this.status = h('b');
     this.sub = h('span');
-    this.route = h('span', { class: 'route' });
-    this.now = h('div', { class: 'now' }, this.status, this.sub, this.route);
-    this.gauges = Object.fromEntries([['health', 'Health'], ['armor', 'Armor']].map(([id, name]) => [id, { row: null, bar: h('i'), text: h('b'), name }]));
+    this.now = h('div', { class: 'now' }, this.status, this.sub);
+    this.gauges = Object.fromEntries([['health', 'Health'], ['armor', 'Armor'], ['stamina', 'Stamina']].map(([id, name]) => [id, { row: null, bar: h('i'), text: h('b'), name }]));
     for (const [id, g] of Object.entries(this.gauges)) g.row = h('div', { class: `gauge ${id}` }, h('span', null, g.name), h('em', null, g.bar), g.text);
-    this.counts = Object.fromEntries([['medkits', 'heal', 'Medkits'], ['bandages', 'bandage', 'Bandages']].map(([id, art, name]) => [id, { el: h('span', { title: name, 'aria-label': name }, icon(art), h('b')) }]));
     this.bleeding = h('span', { class: 'bleeding', hidden: true }, 'Bleeding');
+    this.stance = h('span', { class: 'stance' });
     this.gunArt = h('div', { class: 'gun-art' });
     this.gun = h('b', { class: 'gun-name' });
     this.mag = h('b', { class: 'mag' });
     this.ammo = h('span', { class: 'rounds' });
     this.clip = h('i', { class: 'clip' });
+    this.other = h('div', { class: 'other', hidden: true });
     this.feed = h('ol', { class: 'feed', 'aria-live': 'polite' });
-    this.pack = h('b');
-    this.haul = h('small');
-    this.fill = h('i', { class: 'fill' });
-    this.speedLabel = h('b');
-    this.buttons = Object.fromEntries(NAMES.map(([id, name, key]) => [id, h('button', { type: 'button', class: `cmd ${id}`, onclick: () => this.command(id) }, h('i', { class: 'wait' }), icon(id), h('b', null, name), h('small', null, key))]));
+    this.tools = Object.fromEntries([['grenades', 'grenade', 'G', 'Grenades'], ['bandages', 'bandage', 'Q', 'Bandages'], ['medkits', 'heal', 'Q', 'Medkits'], ['bag', 'pack', 'Tab', 'Backpack'], ['map', 'map', 'M', 'Map']].map(([id, art, key, name]) => [id, { el: h('div', { class: `cmd ${id}`, title: name }, h('small', null, key), icon(art), h('b')) }]));
+    this.tools.map.el.lastChild.textContent = 'Map';
+    this.prompt = h('div', { class: 'prompt', hidden: true });
     this.drawer = h('div', { class: 'drawer', hidden: true });
     this.banner = h('div', { class: 'banner', hidden: true });
+    const { settings } = profile;
+    const volume = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: settings.volume, oninput: (e) => { settings.volume = Number(e.target.value); sound.volume = settings.volume; } });
+    this.sure = h('button', { type: 'button', class: 'btn', onclick: () => {
+      if (this.sure.dataset.armed) return abandon();
+      this.sure.dataset.armed = 'yes';
+      this.sure.textContent = 'Sure? You lose what you’re carrying';
+    } });
+    this.pauseMenu = h('div', { class: 'pause', hidden: true }, h('div', { class: 'pause-box' }, h('h2', null, 'Paused'),
+      h('dl', { class: 'keys' }, KEYS.map(([key, what]) => h('div', null, h('dt', null, key), h('dd', null, what)))),
+      h('label', { class: 'volume' }, 'Volume', volume),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn main', onclick: resume }, 'Back to the raid'), this.sure)));
     root.replaceChildren(
-      h('div', { class: 'hud-top' }, this.now,
-        h('div', { class: 'hud-tools' },
-          h('button', { type: 'button', class: 'tool bag', 'aria-label': 'Backpack', onclick: () => this.open('pack') }, icon('pack'), h('span', null, this.pack, this.haul), this.fill),
-          h('button', { type: 'button', class: 'tool', onclick: () => this.open('map') }, icon('map'), 'Map'),
-          h('span', { class: 'zoom' },
-            h('button', { type: 'button', class: 'tool', 'aria-label': 'Raid speed', onclick: () => this.speed() }, this.speedLabel),
-            h('button', { type: 'button', class: 'tool', 'aria-label': 'Zoom out', onclick: () => this.zoom(0.75) }, '−'), h('button', { type: 'button', class: 'tool', 'aria-label': 'Zoom in', onclick: () => this.zoom(1.33) }, '+')))),
-      this.feed,
+      h('div', { class: 'hud-top' }, this.now), this.feed, this.prompt,
       h('div', { class: 'hud-low' },
-        h('div', { class: 'vitals' }, body,
-          h('div', { class: 'condition' }, Object.values(this.gauges).map((g) => g.row), h('div', { class: 'supplies' }, Object.values(this.counts).map((n) => n.el), this.bleeding)),
-          h('div', { class: 'weapon' }, this.gunArt, h('div', null, this.gun, h('div', { class: 'shots' }, this.mag, this.ammo), this.clip))),
-        h('div', { class: 'cmds' }, Object.values(this.buttons))),
-      this.drawer, this.banner,
+        h('div', { class: 'vitals' }, body, h('div', { class: 'condition' }, Object.values(this.gauges).map((g) => g.row), h('div', { class: 'supplies' }, this.stance, this.bleeding))),
+        h('div', { class: 'cmds' }, Object.values(this.tools).map((t) => t.el)),
+        h('div', { class: 'guns' }, this.other, h('div', { class: 'vitals' }, h('div', { class: 'weapon' }, this.gunArt, h('div', null, this.gun, h('div', { class: 'shots' }, this.mag, this.ammo), this.clip))))),
+      this.drawer, this.banner, this.pauseMenu,
     );
-    window.addEventListener('keydown', (e) => {
-      if (this.root.hidden || e.ctrlKey || e.metaKey) return;
-      const command = NAMES.find(([, , key]) => key === e.key);
-      if (command) this.command(command[0]);
-      if (e.key === 'Tab' || e.key === 'b') { e.preventDefault(); this.open('pack'); }
-      if (e.key === 'm') this.open('map');
-      if (e.key === 'Escape' && this.panel) this.open(this.panel);
-    });
   }
 
   start(raid) {
     this.raid = raid;
     this.feed.replaceChildren();
     this.panel = null;
-    this.drawer.hidden = true;
-    this.banner.hidden = true;
+    this.drawer.hidden = this.banner.hidden = this.pauseMenu.hidden = true;
     this.root.hidden = false;
+    this.shown = null;
     if (raid.scav) this.say('You look like one of them. Scavengers won’t shoot unless you do.', '#8fa56b');
-    this.say(`${raid.scav ? 'Scav run' : 'Raid'} started. Exits today: ${raid.exits.map((e) => e.name).join(' and ')}.`);
+    this.say(`Ways out today: ${raid.exits.map((e) => e.name).join(' and ')}. Press M for the map.`, '#8fa56b', icon('extract'));
     this.update();
   }
 
-  command(id) {
-    if (this.raid.use(id)) this.sound.play('click');
-    this.update();
+  pause(on) {
+    this.pauseMenu.hidden = !on;
+    this.dragger.cancel();
+    delete this.sure.dataset.armed;
+    this.sure.textContent = 'Give up this raid';
   }
 
   say(content, tint, picture) {
     const line = h('li', { style: tint ? { '--tint': tint } : {} }, picture, h('span', { class: 'said' }, content));
     this.feed.append(line);
-    while (this.feed.children.length > 6) this.feed.firstChild.remove();
-    setTimeout(() => line.classList.add('old'), 6000);
-    setTimeout(() => line.remove(), 7200);
+    while (this.feed.children.length > 5) this.feed.firstChild.remove();
+    setTimeout(() => line.classList.add('old'), 5000);
+    setTimeout(() => line.remove(), 6200);
   }
 
   react(events) {
+    const { raid } = this;
     for (const e of events) {
-      if (e.type === 'loot') {
-        if (!e.found.length) this.say('Nothing left in there.');
-        const left = e.found.filter((f) => f.where === 'left');
-        if (left.length) this.say([h('b', null, `No room for ${plural(left.length, 'item')}`), h('small', null, left.map(({ item }) => ITEMS[item.id].name).join(', '))], '#7e7b6b', icon('pack'));
-        for (const { item, where } of e.found) {
-          if (where === 'left') continue;
-          const info = ITEMS[item.id];
-          const need = purposes(this.profile, item.id).find((n) => n.now);
-          const why = need ? need.short : { gun: 'Weapon', mod: 'Attachment for a gun', armor: 'Wear or sell', helmet: 'Wear or sell', pack: 'Wear or sell', material: 'Hideout material', medical: 'Hideout medical supply', food: 'Food for the hideout', valuable: 'Sell for money', trophy: 'Trophy', eyes: 'Night gear', key: 'Opens a locked room', ammo: 'Better rounds' }[info.kind];
-          const fate = { equipped: 'Put on. ', pouch: 'Safe in the pouch. ', bag: '' }[where];
-          this.say([h('b', null, info.name), h('small', null, `${fate}${need ? 'For ' : ''}${why}`), h('em', null, money(valueOf(item)))], RARITIES[info.rarity].color, itemPicture(item));
-        }
-        if (this.panel === 'pack') this.show();
-      }
       if (e.type === 'kill') this.say([h('b', null, `${e.name} down`), h('small', null, `${e.range} m${e.head ? ', headshot' : ''}`)], BOSSES[e.kind] ? '#e27a5c' : undefined, icon('kill'));
       if (e.type === 'hurt') this.say(e.stopped ? `Armor stopped a round (${BODY[e.part].name.toLowerCase()})` : `Hit in the ${BODY[e.part].name.toLowerCase()}`, '#d9694a', icon(e.stopped ? 'hold' : 'hurt'));
       if (e.type === 'spotted' && BOSSES[e.kind]) this.say(`That’s ${ENEMIES[e.kind].name}. ${BOSSES[e.kind].style}`, '#e27a5c');
       if (e.type === 'unlock') this.say(`Unlocked a room at the ${e.place.name}. ${e.left ? `The key works ${e.left} more ${e.left === 1 ? 'time' : 'times'}.` : 'The key snapped in the lock.'}`, '#c0a65c');
       if (e.type === 'place') this.say(`Reached the ${e.place.name}`, undefined, icon('place'));
-      if (e.type === 'leaving') this.say(`${e.reason}. Heading for an exit.`, '#8fa56b', icon('extract'));
+      if (e.type === 'opened') this.open('pack', true);
+      if (e.type === 'dry' && !raid.nextRounds) this.say(raid.kit.gun && raid.kit.second ? 'Out of rounds for this gun. Press 1 or 2 to switch.' : 'Out of rounds. Bodies usually have some.', '#d9694a');
+      if (e.type === 'locked') this.say('It’s locked, and you don’t have the key.', '#c0a65c');
+      if (e.type === 'extracting') this.say('Stay here until your ride is ready.', '#8fa56b', icon('extract'));
       if (e.type === 'legendary') this.#legendary(e.item);
     }
   }
@@ -148,32 +136,15 @@ export class Hud {
     this.bannerOff = setTimeout(() => { this.banner.hidden = true; }, 5200);
   }
 
-  #swap(button, name) {
-    const path = button.querySelector('.icon path');
-    if (path.getAttribute('d') !== ICONS[name]) path.setAttribute('d', ICONS[name]);
-  }
-
-  get #rounds() {
-    const { ammo, op } = this.raid;
-    return ammo && ammo.rounds === ROUNDS[op.gun.id] ? AMMO[ammo.type].name.toLowerCase() : 'standard';
-  }
-
-  setSpeed(n) {
-    this.speedLabel.textContent = `${n}×`;
-  }
-
   update() {
     const { raid } = this;
     const { op, kit } = raid;
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
     set(this.status, raid.status);
-    this.now.dataset.mood = op.contact ? 'fight' : op.action ? 'heal' : raid.leaving ? 'leave' : '';
-    set(this.sub, `${clock(raid.time)}   ${raid.night ? `Night, ${raid.weather.name.toLowerCase()}` : raid.weather.name}`);
-    const stops = raid.leaving ? [op.exit?.name ?? 'Nearest exit'] : raid.plan.slice(0, 3).map((p) => p.name);
-    if (this.stops !== stops.join()) {
-      this.stops = stops.join();
-      this.route.replaceChildren(...stops.map((name) => h('span', null, name)));
-    }
+    this.now.dataset.mood = op.sinceHurt < 4 ? 'fight' : op.action ? 'heal' : op.extract > 0 ? 'leave' : '';
+    const left = PLAYER.limit - raid.time;
+    set(this.sub, `${clock(left)} left   ${raid.night ? `Night, ${raid.weather.name.toLowerCase()}` : raid.weather.name}`);
+    this.sub.classList.toggle('late', left < 180);
     for (const [id, el] of Object.entries(this.parts)) {
       const v = op.body[id] / BODY[id].hp;
       el.style.fill = v <= 0 ? '#1c1613' : `color-mix(in oklab, #b8432b ${Math.round((1 - v) * 100)}%, #a3a68c)`;
@@ -181,89 +152,186 @@ export class Hud {
     const gauge = (id, part, text) => {
       const g = this.gauges[id];
       g.bar.style.setProperty('--v', Math.max(0, Math.min(1, part)));
-      g.row.classList.toggle('low', part < 0.4);
+      g.row.classList.toggle('low', part < 0.35);
       set(g.text, text);
     };
     gauge('health', raid.health, `${Math.ceil(raid.health * 100)}%`);
     const plate = kit.armor && kit.armor.points / ARMORS[kit.armor.id].points;
     gauge('armor', plate || 0, kit.armor ? `${Math.round(plate * 100)}%` : 'None');
     this.gauges.armor.row.classList.toggle('none', !kit.armor);
-    for (const [id, n] of Object.entries(this.counts)) {
-      set(n.el.lastChild, String(op[id]));
-      n.el.classList.toggle('out', op[id] === 0);
-    }
+    gauge('stamina', op.stamina, op.winded ? 'Winded' : '');
     this.bleeding.hidden = !(op.bleeding > 0);
-    if (this.shown !== op.gun) {
-      this.shown = op.gun;
-      this.gunArt.replaceChildren(itemPicture(op.gun));
+    set(this.stance, op.crouch ? 'Crouching' : op.sprint ? 'Sprinting' : 'Standing');
+
+    const key = op.bare ? 'none' : `${op.gun.uid}${JSON.stringify(op.gun.mods)}`;
+    if (this.shown !== key) {
+      this.shown = key;
+      this.gunArt.replaceChildren(...(op.bare ? [] : [itemPicture(op.gun)]));
     }
-    set(this.gun, ITEMS[op.gun.id].name);
-    set(this.mag, op.reload > 0 ? 'Reloading' : String(op.mag));
-    this.mag.classList.toggle('busy', op.reload > 0);
-    set(this.ammo, op.reload > 0 ? '' : `/ ${op.stats.mag} ${this.#rounds}`);
-    this.clip.style.setProperty('--v', op.reload > 0 ? 1 - op.reload / op.stats.reload : op.mag / op.stats.mag);
+    const type = op.gun.loaded?.type ?? raid.nextRounds ?? 'std';
+    set(this.gun, op.bare ? 'No weapon' : ITEMS[op.gun.id].name);
+    const slow = op.reload > 0 && op.gun.id !== 'breaker';
+    set(this.mag, op.bare ? '–' : slow ? 'Reloading' : String(op.mag));
+    this.mag.classList.toggle('busy', slow);
+    set(this.ammo, op.bare || slow ? '' : `/ ${raid.spare()} ${AMMO[type].name.toLowerCase()}`);
+    this.ammo.classList.toggle('out', raid.spare() === 0);
+    this.clip.style.setProperty('--v', slow ? 1 - op.reload / op.reloadTotal : op.mag / op.stats.mag);
     this.clip.style.setProperty('--n', op.stats.mag);
-    this.clip.classList.toggle('low', op.reload <= 0 && op.mag <= op.stats.mag * 0.25);
+    this.clip.classList.toggle('low', !slow && op.mag <= op.stats.mag * 0.25);
+    const spare = kit[GUN_SLOTS.find((s) => s !== op.slot)];
+    this.other.hidden = !spare;
+    if (spare && this.otherShown !== spare.uid) {
+      this.otherShown = spare.uid;
+      this.other.replaceChildren(h('small', null), itemPicture(spare), h('b'));
+    }
+    if (spare) {
+      set(this.other.firstChild, op.slot === 'gun' ? '2' : '1');
+      set(this.other.lastChild, String(spare.loaded?.n ?? 0));
+    }
+
+    const count = { grenades: raid.grenadesLeft, bandages: op.bandages, medkits: op.medkits };
+    for (const [id, n] of Object.entries(count)) {
+      set(this.tools[id].el.lastChild, String(n));
+      this.tools[id].el.classList.toggle('out', n === 0);
+    }
     const used = kit.packGrid.items.reduce((s, i) => s + ITEMS[i.id].size[0] * ITEMS[i.id].size[1], 0);
     const room = kit.pack ? kit.packGrid.w * kit.packGrid.h : 0;
-    set(this.pack, money([...kit.packGrid.items, ...raid.pockets.items, ...kit.pouch.items].reduce((s, i) => s + valueOf(i), 0)));
-    set(this.haul, room ? `${used} of ${room} full` : 'Pockets only');
-    this.fill.style.setProperty('--v', room ? used / room : 0);
-    this.fill.classList.toggle('full', room > 0 && used >= room);
-    for (const [id, el] of Object.entries(this.buttons)) {
-      el.disabled = !raid.canUse(id);
-      el.style.setProperty('--wait', raid.cooldowns[id] / COMMANDS[id].cooldown);
-      if (id === 'grenade') set(el.querySelector('b'), `Grenade ×${raid.grenadesLeft}`);
-      if (id === 'hold') { set(el.querySelector('b'), raid.holding ? 'Move on' : 'Hold'); el.classList.toggle('on', raid.holding); this.#swap(el, raid.holding ? 'go' : 'hold'); }
-      if (id === 'extract') set(el.querySelector('b'), raid.leaving ? 'Leaving' : 'Extract');
+    set(this.tools.bag.el.lastChild, room ? `${Math.round((used / room) * 100)}%` : 'None');
+
+    const { near } = raid;
+    const text = op.extract > 0 ? `Leaving in ${Math.ceil(EXTRACT_TIME - op.extract)}` : op.searching || this.panel || !near ? '' : near.label;
+    this.prompt.hidden = !text;
+    if (text && this.prompted !== text) {
+      this.prompted = text;
+      this.prompt.replaceChildren(...(op.extract > 0 || near?.locked ? [] : [h('kbd', null, 'E')]), text);
+    }
+    if (this.panel === 'pack' && this.lootShown !== raid.looting?.spot) {
+      if (raid.looting || !this.lootShown) this.show();
+      else this.open('pack');
     }
     if (this.panel === 'map') this.#markMap();
   }
 
   /** Opens a panel, or closes it if it's already open. The raid carries on behind it. */
-  open(panel) {
-    this.sound.play('click');
-    this.panel = this.panel === panel ? null : panel;
-    this.selected = null;
+  open(panel, keep = false) {
+    this.panel = this.panel === panel && !keep ? null : panel;
+    if (this.panel !== 'pack') this.raid.looting = null;
+    this.dragger.cancel();
+    this.sound.play(this.panel === 'pack' ? 'bag' : 'click');
     this.show();
   }
 
   show() {
     this.drawer.hidden = !this.panel;
     this.drawer.className = `drawer ${this.panel ?? ''}`;
+    this.lootShown = this.panel ? this.raid.looting?.spot : undefined;
     if (!this.panel) return;
-    const close = h('button', { class: 'close', type: 'button', 'aria-label': 'Close', onclick: () => this.open(this.panel) }, '×');
-    this.drawer.replaceChildren(close, ...(this.panel === 'pack' ? this.#packPanel() : this.#mapPanel()));
+    const scroll = this.drawer.querySelector('.loot .scroll')?.scrollTop;
+    this.drawer.replaceChildren(...(this.panel === 'pack' ? this.#packPanel() : this.#mapPanel()));
+    if (scroll) this.drawer.querySelector('.loot .scroll').scrollTop = scroll;
+  }
+
+  /** Runs a change to what's being carried, and shows the reason if it didn't work. */
+  #act(run) {
+    const error = run();
+    if (error) this.toast(error, 'bad');
+    else this.sound.play('put');
+    if (this.panel) this.show();
+  }
+
+  takeAll() {
+    if (this.raid.looting?.grid.items.length) this.#act(() => this.raid.takeAll());
+  }
+
+  #drop(item, to, under) {
+    const { raid } = this;
+    if (this.root.hidden) return;
+    const { kind } = ITEMS[item.id];
+    if (to?.grid) this.#act(() => raid.move(item.uid, to.grid, to.x, to.y, to.rot));
+    else if (to?.slot && kind === 'mod' && raid.kit[to.slot]?.mods) this.#act(() => raid.attach(item.uid, raid.kit[to.slot].uid));
+    else if (to?.slot && kindOf(to.slot) === kind) this.#act(() => raid.equip(item.uid, to.slot));
+    else if (to?.slot || (under?.closest('.drawer') && !under.closest('.ground'))) this.show();
+    else if (find(raid, item.uid)?.where === 'loot') this.show();
+    else this.#act(() => raid.drop(item.uid));
+  }
+
+  /** A double-click on something carried: use it, or put it in whatever is open. */
+  #quick(item) {
+    const { raid } = this;
+    const { kind } = ITEMS[item.id];
+    if (kind === 'mod' && !raid.op.bare) this.#act(() => raid.attach(item.uid));
+    else if (SLOTS.includes(kind)) this.#act(() => raid.equip(item.uid));
+    else if (raid.looting) this.#act(() => raid.move(item.uid, 'loot'));
   }
 
   #packPanel() {
     const { raid, profile } = this;
-    const { kit } = raid;
-    const pick = (item) => { this.selected = this.selected === item.uid ? null : item.uid; this.show(); this.drawer.querySelector('.card')?.scrollIntoView({ block: 'nearest' }); };
-    const options = { selected: this.selected, onpick: pick, wants: (id) => profile.wants(id) > 0 || purposes(profile, id).some((n) => n.now) };
-    const all = [...kit.packGrid.items, ...raid.pockets.items, ...kit.pouch.items, ...['gun', 'armor', 'helmet', 'eyes', 'pack'].map((s) => kit[s]).filter(Boolean)];
-    const item = all.find((i) => i.uid === this.selected);
-    const carried = [...kit.packGrid.items, ...raid.pockets.items, ...kit.pouch.items];
-    const loose = item && carried.includes(item);
-    const inPouch = item && kit.pouch.items.includes(item);
-    const run = (fn, error) => () => { if (!fn()) this.toast(error, 'bad'); this.selected = null; this.show(); };
-    return [
+    const { kit, looting } = raid;
+    const tip = h('div', { class: 'tip' });
+    const about = (item) => {
+      const info = ITEMS[item.id];
+      const need = purposes(profile, item.id).find((n) => n.now);
+      const stats = info.kind === 'gun' && gunStats(item);
+      tip.replaceChildren(h('b', { style: { color: RARITIES[info.rarity].color } }, info.name), h('em', null, money(valueOf(item))),
+        h('span', null, stats ? `Damage ${stats.damage}${stats.pellets > 1 ? ` × ${stats.pellets}` : ''}, beats class ${stats.pen} armor, holds ${stats.mag}. ${item.loaded?.n ?? 0} loaded.` : useOf(item.id)),
+        need && h('span', { class: 'need' }, need.text));
+    };
+    const hint = () => tip.replaceChildren(h('span', null, 'Drag things to move, wear or fit them. Drag them off the panel or right-click to drop them. R turns what you’re dragging.'));
+    hint();
+    const hover = (el) => {
+      el.addEventListener('pointerover', (e) => {
+        const uid = Number(e.target.closest('[data-uid]')?.dataset.uid);
+        const found = uid && find(raid, uid);
+        if (found) about(found.item);
+      });
+      el.addEventListener('pointerleave', hint);
+      el.addEventListener('contextmenu', (e) => {
+        const uid = Number(e.target.closest('[data-uid]')?.dataset.uid);
+        e.preventDefault();
+        if (uid && find(raid, uid)?.where !== 'loot') this.#act(() => raid.drop(uid));
+      });
+      return el;
+    };
+    const options = {
+      wants: (id) => profile.wants(id) > 0 || purposes(profile, id).some((n) => n.now),
+      onquick: (item) => this.#quick(item), ondrag: (e, item) => this.dragger.start(e, item),
+    };
+    const cell = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell'));
+    const slot = (name) => {
+      const item = kit[name];
+      return h('div', { class: `slot slot-${kindOf(name)} ${raid.op.slot === name && item ? 'held' : ''}`, 'data-slot': name },
+        h('span', { class: 'slot-name' }, SLOT_NAMES[name]),
+        item ? h('button', { type: 'button', class: 'worn-item', 'data-uid': item.uid, onpointerdown: (e) => this.dragger.start(e, item, cell()) }, itemPicture(item), h('span', null, ITEMS[item.id].name)) : h('span', { class: 'empty' }, 'Empty'),
+        item?.mods && h('div', { class: 'gun-mods' }, MOD_SLOTS.map((s) => {
+          const id = item.mods[s];
+          return h('button', { type: 'button', class: id ? 'full' : '', title: id ? `Take off the ${ITEMS[id].name}` : `Drag a ${s} here`, onclick: () => id && this.#act(() => raid.detach(item.uid, s)) }, id ? itemPicture({ id }) : h('i', null, '+'), h('span', null, id ? ITEMS[id].name : s));
+        })));
+    };
+    return [hover(h('div', { class: 'pack-body' },
+      h('div', { class: 'rig' }, h('div', { class: 'worn-row' }, ['helmet', 'eyes', 'armor'].map(slot)), slot('gun'), slot('second')),
       h('div', { class: 'carry' },
-        h('h2', null, 'Wearing'),
-        h('div', { class: 'wearing' }, ['gun', 'armor', 'helmet', 'eyes'].map((s) => kit[s] ? h('button', { type: 'button', class: this.selected === kit[s].uid ? 'on' : '', onclick: () => pick(kit[s]) }, itemPicture(kit[s]), h('small', null, ITEMS[kit[s].id].name)) : null)),
-        h('h2', null, kit.pack ? ITEMS[kit.pack.id].name : 'No backpack', h('small', null, `Loot worth ${money(carried.reduce((s, i) => s + valueOf(i), 0))}`)),
-        kit.pack && gridView(kit.packGrid, 'pack', options),
-        h('div', { class: 'two' }, h('div', null, h('h2', null, 'Pockets'), gridView(raid.pockets, 'pockets', options)), kit.pouch.w > 0 && h('div', null, h('h2', null, 'Safe pouch'), gridView(kit.pouch, 'pouch', options)))),
-      item ? itemCard(profile, item, [loose && kit.pouch.w > 0 && [inPouch ? 'To backpack' : 'To safe pouch', run(() => raid.shift(item.uid), 'There is no room for that.')], loose && ['Drop it', run(() => raid.drop(item.uid), 'It’s gone.')]], {})
-        : h('p', { class: 'note' }, 'The raid carries on while you look. Pick an item to see what it’s for. A gold corner means something needs it.'),
-    ];
+        h('h2', null, kit.pack ? ITEMS[kit.pack.id].name : 'No backpack'), kit.pack ? h('div', { class: 'scroll' }, gridView(kit.packGrid, 'pack', options)) : slot('pack'),
+        h('div', { class: 'two' }, h('div', null, h('h2', null, 'Pockets'), gridView(kit.pockets, 'pockets', options)), h('div', null, h('h2', null, 'Safe pouch'), gridView(kit.pouch, 'pouch', options)))),
+      h('div', { class: `loot ${looting ? '' : 'ground'}` }, h('h2', null, looting?.name ?? 'Ground', looting && h('button', { type: 'button', class: 'mini', onclick: () => this.takeAll() }, 'Take all (F)')),
+        looting ? h('div', { class: 'scroll' }, gridView(looting.grid, 'loot', { ...options, onpick: (item) => { if (!this.dragger.moved) this.#act(() => raid.take(item.uid)); }, onquick: undefined }))
+          : h('p', { class: 'note' }, 'Drag something here to leave it behind.')))),
+      tip];
   }
 
   #mapPanel() {
     this.picture ??= paintMap(this.raid.map, 8);
-    this.mapCanvas = h('canvas', { width: this.picture.width, height: this.picture.height });
+    this.mapCanvas = h('canvas', { width: this.picture.width, height: this.picture.height, onclick: (e) => this.#mark(e) });
     this.#markMap();
-    return [h('h2', null, 'Ardov valley'), this.mapCanvas, h('p', { class: 'note' }, 'White is you, dashed is your route, and green marks today’s exits.')];
+    return [h('h2', null, 'Ardov valley'), this.mapCanvas, h('p', { class: 'note' }, 'White is you, green is a way out. Click anywhere to leave yourself a marker, and click it again to clear it.')];
+  }
+
+  #mark(e) {
+    const box = this.mapCanvas.getBoundingClientRect();
+    const at = { x: ((e.clientX - box.left) / box.width) * MAP_W * TILE, y: ((e.clientY - box.top) / box.height) * MAP_H * TILE };
+    const { raid } = this;
+    const old = raid.markers.find((p) => Math.hypot(p.x - at.x, p.y - at.y) < 60);
+    raid.markers = old ? raid.markers.filter((p) => p !== old) : [...raid.markers, at].slice(-4);
+    this.#markMap();
   }
 
   #markMap() {
@@ -272,15 +340,14 @@ export class Hud {
     const { raid } = this;
     const s = 8 / TILE;
     c.drawImage(this.picture, 0, 0);
-    c.strokeStyle = '#d6d0bd';
-    c.lineWidth = 3;
-    c.setLineDash([9, 8]);
-    c.beginPath();
-    c.moveTo(raid.op.x * s, raid.op.y * s);
-    for (const p of raid.leaving ? [] : raid.plan) c.lineTo((p.x + p.w / 2) * 8, (p.y + p.h / 2) * 8);
-    if (raid.op.exit) c.lineTo(raid.op.exit.x * s, raid.op.exit.y * s);
-    c.stroke();
-    c.setLineDash([]);
+    for (const p of raid.markers) {
+      c.fillStyle = '#c79a48';
+      c.beginPath();
+      c.moveTo(p.x * s, p.y * s);
+      c.lineTo(p.x * s - 9, p.y * s - 22);
+      c.lineTo(p.x * s + 9, p.y * s - 22);
+      c.fill();
+    }
     c.font = `600 ${window.innerWidth < 640 ? 38 : 24}px "Barlow Condensed", sans-serif`;
     c.textAlign = 'center';
     c.shadowColor = '#000';
@@ -296,7 +363,13 @@ export class Hud {
     c.shadowBlur = 0;
     c.fillStyle = '#fff';
     c.beginPath();
-    c.arc(raid.op.x * s, raid.op.y * s, 8, 0, 7);
+    c.arc(raid.op.x * s, raid.op.y * s, 7, 0, 7);
     c.fill();
+    c.strokeStyle = '#fff';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(raid.op.x * s, raid.op.y * s);
+    c.lineTo(raid.op.x * s + Math.cos(raid.op.angle) * 20, raid.op.y * s + Math.sin(raid.op.angle) * 20);
+    c.stroke();
   }
 }

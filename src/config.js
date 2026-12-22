@@ -20,9 +20,9 @@ export const GUNS = {
 
 /** Which rounds each gun takes. Boxes of better rounds are items called `<rounds>_hp` and `<rounds>_ap`. */
 export const ROUNDS = { pm9: 'pistol', kestrel: 'pistol', breaker: 'shell', kr5: 'rifle', wisp: 'rifle', mauler: 'rifle', vk308: 'heavy', harrow: 'heavy', longbow: 'heavy' };
-/** Standard rounds are free and endless. One box of the others lasts a raid. */
+/** The kinds of round. Each comes in boxes, one item per caliber: `rifle_std`, `rifle_hp` and so on. */
 export const AMMO = {
-  standard: { name: 'Standard', note: 'Free, and does what the gun says', damage: 1, pen: 0 },
+  std: { name: 'Standard', note: 'Does what the gun says', damage: 1, pen: 0 },
   hp: { name: 'Hollow-point', note: '50% more damage, but 1 class worse against armor', damage: 1.5, pen: -1 },
   ap: { name: 'Armor-piercing', note: 'Beats armor 2 classes higher, and 20% more damage', damage: 1.2, pen: 2 },
 };
@@ -87,7 +87,7 @@ export const BODY = {
 };
 
 /** Share of a round's damage the operator takes, so one bad second doesn't end a five minute raid. */
-export const TOUGHNESS = 0.33;
+export const TOUGHNESS = 0.42;
 
 export const MEDICAL = {
   medkits: 2,
@@ -110,7 +110,7 @@ export const ENEMIES = {
   boss: { name: 'The Warden', hp: 230, armor: 4, react: 0.7, shake: 4.2, guns: ['vk308'], view: 240 },
   butcher: { name: 'The Butcher', hp: 250, armor: 4, react: 0.9, shake: 6, guns: ['mauler'], view: 220, rush: 0.95 },
   vesna: { name: 'Mother Vesna', hp: 190, armor: 3, react: 0.8, shake: 5, guns: ['breaker', 'kestrel'], view: 220, mends: 6 },
-  kilo: { name: 'Kilo', hp: 150, armor: 3, react: 0.9, shake: 5, guns: ['longbow'], view: 460, rush: 0.05 },
+  heron: { name: 'The Heron', hp: 150, armor: 3, react: 0.9, shake: 5, guns: ['longbow'], view: 460, rush: 0.05 },
   crew: { name: 'Bodyguard', hp: 105, armor: 3, react: 1, shake: 6, guns: ['kr5', 'kestrel', 'breaker'], view: 220 },
 };
 
@@ -119,22 +119,25 @@ export const BOSSES = {
   boss: { home: 'checkpoint', chance: 0.28, crew: 0, drops: 'badge', rumor: 'The Warden’s car was seen at the checkpoint.', style: 'A battle rifle, thick armor and his whole garrison.' },
   butcher: { home: 'warehouse', chance: 0.18, crew: 2, drops: 'hook', rumor: 'Machine-gun fire from the freight warehouse last night.', style: 'Heavy armor, a machine gun and no patience. He comes to you.' },
   vesna: { home: 'clinic', chance: 0.18, crew: 2, drops: 'vial', rumor: 'Candles are burning in the clinic again.', style: 'She patches herself up if you give her time.' },
-  kilo: { home: 'radio', chance: 0.18, crew: 1, drops: 'rangefinder', rumor: 'Someone is sniping from the radio station.', style: 'A marksman who never comes close.' },
+  heron: { home: 'radio', chance: 0.18, crew: 1, drops: 'rangefinder', rumor: 'Someone is sniping from the radio station.', style: 'A marksman who never comes close.' },
 };
 
 /** How the operator carries themselves. `stops` is places visited when no plan is set. */
-export const STANCES = {
-  careful: { name: 'Careful', note: 'Slow, scans often, leaves early', stops: 2, pace: 0.9, scan: 1.5, aim: 1, healBelow: 0.75, eyes: 1.35, nerve: -1 },
-  standard: { name: 'Standard', note: 'Balanced', stops: 3, pace: 1, scan: 1, aim: 1, healBelow: 0.6, eyes: 1.1, nerve: 0 },
-  bold: { name: 'Bold', note: 'Fast, pushes fights, stays longer', stops: 4, pace: 1.15, scan: 0.55, aim: 0.85, healBelow: 0.45, eyes: 0.9, nerve: 1 },
+/** How the player moves. Speeds are units a second, and noise is how far away a step can be heard. */
+export const PLAYER = {
+  walk: 64, run: 108, sneak: 32, aiming: 0.55, treating: 0.5,
+  stamina: 9, rest: 7,
+  noise: { walk: 80, run: 180, sneak: 14 },
+  /** Things closer than this are noticed without looking at them. */
+  near: 56,
+  reach: 28, throw: 230, swap: 0.5,
+  /** The valley floods at the end. Anyone still in it is lost. */
+  limit: 1800,
 };
+/** Guns that keep firing while the trigger is held. */
+export const AUTO = ['kestrel', 'kr5', 'mauler', 'wisp'];
 
-export const COMMANDS = {
-  grenade: { cooldown: 25, damage: 130, radius: 56, count: 2 },
-  heal: { cooldown: 3 },
-  hold: { cooldown: 1 },
-  extract: { cooldown: 2 },
-};
+export const GRENADE = { damage: 130, radius: 56, count: 2, fuse: 0.9 };
 
 export const EXTRACT_TIME = 7;
 export const BODY_SEARCH_TIME = 2.4;

@@ -356,7 +356,7 @@ Object.assign(ART, {
 });
 // Boxes of rounds: the tip's color says what they do, its shape what they are for.
 for (const [rounds, width, length] of [['pistol', 4, 8], ['shell', 6, 11], ['rifle', 3.4, 13], ['heavy', 4.6, 16]]) {
-  for (const [type, tip] of [['hp', '#a5402a'], ['ap', '#2c3238']]) {
+  for (const [type, tip] of [['std', '#c9a45a'], ['hp', '#a5402a'], ['ap', '#2c3238']]) {
     ART[`${rounds}_${type}`] = (p) => {
       for (let i = 0; i < 4; i++) {
         const x = 7 + i * 6 - width / 2;
@@ -364,8 +364,8 @@ for (const [rounds, width, length] of [['pistol', 4, 8], ['shell', 6, 11], ['rif
         if (rounds === 'shell') p.box(x, 17 - length, width, 4, tip, 1);
         else p.poly(tip, x, 20 - length, x + width / 2, 14 - length * 0.9, x + width, 20 - length);
       }
-      p.box(3, 17, 26, 12, type === 'ap' ? '#3d443d' : '#6b5a3b', 1);
-      p.text(type.toUpperCase(), 16, 23.6, 9, '#d6d0bd');
+      p.box(3, 17, 26, 12, { std: '#4a4a3a', hp: '#6b5a3b', ap: '#3d443d' }[type], 1);
+      p.text({ std: 'STD', hp: 'HP', ap: 'AP' }[type], 16, 23.6, 9, '#d6d0bd');
     };
   }
 }

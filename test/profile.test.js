@@ -8,6 +8,7 @@ import { ITEMS, makeItem, valueOf } from '../src/items.js';
 import { FLEA_LEVEL, goingRate } from '../src/market.js';
 import { Profile, WORN } from '../src/profile.js';
 import { Raid } from '../src/raid.js';
+import { playOut } from '../scripts/bot.mjs';
 import { TASKS } from '../src/tasks.js';
 import { MARKUP, VENDORS } from '../src/vendors.js';
 import { collect, offer, sendCrew, startCraft } from '../src/workshop.js';
@@ -16,7 +17,7 @@ const NOW = 1.7e12;
 const fresh = () => new Profile(null, NOW);
 const inStash = (p, id) => p.stash.items.find((i) => i.id === id);
 const add = (p, id, mods) => { const item = makeItem(id, mods); assert.ok(autoPut(p.stash, item)); return item; };
-const result = (p, survived, extra = {}) => ({ survived, time: 100, kit: p.kit, pockets: { items: [] }, lootValue: 0, stats: { killList: [], containers: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, vaults: 0, damage: 0, ...extra } });
+const result = (p, survived, extra = {}) => ({ survived, time: 100, kit: p.kit, lootValue: 0, stats: { killList: [], containers: 0, searched: 0, places: [], shots: 0, hits: 0, longest: 0, spotted: 0, treated: 0, walked: 0, vaults: 0, damage: 0, ...extra } });
 
 test('a save survives being written out and read back', () => {
   const p = fresh();
@@ -31,9 +32,13 @@ test('a save survives being written out and read back', () => {
 test('equipping swaps with what was worn', () => {
   const p = fresh();
   const old = p.kit.gun;
-  assert.equal(p.equip(inStash(p, 'longbow').uid), null);
-  assert.equal(p.kit.gun.id, 'longbow');
-  assert.ok(p.stash.items.includes(old));
+  const rifle = inStash(p, 'longbow');
+  assert.equal(p.equip(rifle.uid), null);
+  assert.equal(p.kit.second, rifle, 'a second gun goes in the empty slot');
+  assert.equal(p.equip(rifle.uid, 'gun'), null);
+  assert.deepEqual([p.kit.gun, p.kit.second], [rifle, old]);
+  assert.equal(p.equip(inStash(p, 'kestrel').uid, 'gun'), null);
+  assert.ok(p.stash.items.includes(rifle));
 });
 
 test('attachments swap and come off', () => {
@@ -177,7 +182,7 @@ test('ten raids in a row keep the stash tidy and every item unique', () => {
   for (let i = 1; i <= 10; i++) {
     p.gearUp();
     const raid = new Raid(p.raidSetup(i));
-    while (!raid.result) raid.step(1 / 30);
+    playOut(raid);
     p.finishRaid(raid.result);
     const uids = p.stash.items.map((o) => o.uid);
     assert.equal(new Set(uids).size, uids.length, `raid ${i}`);
@@ -274,9 +279,9 @@ test('a save from before the big hideout still loads', () => {
   delete old.scavAt;
   old.income = { at: NOW };
   old.rooms = { medbay: 3, workbench: 2, storage: 2, radio: 2, generator: 2 };
-  old.settings = { stance: 'bold', plan: [], autoSell: true, autoRaid: false, sound: false };
+  old.settings = { volume: 0.2, plan: [], autoSell: true, autoRaid: false, sound: false };
   const p = new Profile(old, NOW);
-  assert.equal(p.settings.stance, 'bold');
+  assert.equal(p.settings.volume, 0.2);
   assert.equal(p.settings.autoFuel, true);
   assert.equal(p.stash.h, 26);
   p.catchUp(NOW + 1e6);
@@ -304,7 +309,7 @@ test('a scav run risks nothing and then needs a rest', () => {
   let kept = 0;
   for (let i = 1; i <= 12; i++) {
     const raid = new Raid(p.scavSetup(i));
-    while (!raid.result) raid.step(1 / 30);
+    playOut(raid);
     const before = p.stash.items.length + p.money;
     p.finishScav(raid.result, NOW);
     if (raid.result.survived) { kept += 1; assert.ok(p.stash.items.length + p.money > before); }
@@ -315,16 +320,38 @@ test('a scav run risks nothing and then needs a rest', () => {
   assert.equal(Math.round(p.scavMinutes(NOW)), 20);
 });
 
-test('a raid uses one box of rounds, and falls back to standard without any', () => {
+test('gearing up packs rounds that fit and fills the magazine', () => {
   const p = fresh();
-  p.settings.ammo = 'hp';
-  p.money = 0;
-  assert.equal(p.raidSetup(1).ammo, null);
-  const box = p.ammoItem('hp');
-  add(p, box);
-  const before = p.count(box);
-  assert.equal(p.raidSetup(1).ammo.type, 'hp');
-  assert.equal(p.count(box), before - 1);
+  p.kit.pockets.items = [];
+  p.kit.gun = makeItem('vk308');
+  p.kit.second = null;
+  p.gearUp();
+  assert.ok(p.kit.gun.loaded.n > 0);
+  assert.ok(p.roundsFor(p.kit.gun) > 0);
+  p.kit.gun.loaded.n = 1;
+  p.raidSetup(1);
+  assert.ok(p.kit.gun.loaded.n > 1);
+});
+
+test('someone with nothing is lent a pistol, which is worth nothing and goes back', () => {
+  const p = fresh();
+  p.kit.gun = p.kit.second = null;
+  p.kit.pockets.items = [];
+  const { kit } = p.raidSetup(1);
+  assert.equal(kit.gun.id, 'pm9');
+  assert.ok(kit.gun.loaded.n > 0);
+  assert.equal(p.repairCost(kit.gun), 0);
+  p.finishRaid(result(p, true), NOW);
+  assert.equal(p.kit.gun, null);
+  assert.ok(![...p.kit.pockets.items, ...p.stash.items].some((i) => i.issued));
+});
+
+test('rounds stay packed after getting out', () => {
+  const p = fresh();
+  const boxes = p.kit.pockets.items.length;
+  assert.ok(boxes > 0);
+  p.finishRaid(result(p, true), NOW);
+  assert.equal(p.kit.pockets.items.length, boxes);
 });
 
 test('insurance costs money, and sends gear back later', () => {
@@ -381,7 +408,7 @@ test('a save from before night raids and insurance still loads and raids', () =>
   p.catchUp(NOW);
   p.gearUp();
   const raid = new Raid(p.raidSetup(4));
-  while (!raid.result) raid.step(1 / 30);
+  playOut(raid);
   p.finishRaid(raid.result, NOW);
   assert.equal(p.record.raids, 1);
 });

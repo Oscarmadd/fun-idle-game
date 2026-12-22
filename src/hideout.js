@@ -127,7 +127,7 @@ export const ROOMS = {
   ]),
   crew: station('Salvage crew', 'edge', 'Three people and a handcart. Pay them and they come back with something, eventually.', [
     [30000, 30, { planks: 3, stew: 3, usb: 1 }, 'Send a crew out for loot', {}, { intel: 1 }, 10],
-    [90000, 120, { battery: 2, fuel: 2, coffee: 3, motor: 1 }, 'Crews can take richer jobs, and scav runs come back 20% sooner', { scavWait: 0.8 }, { intel: 2, kitchen: 2 }, 18],
+    [90000, 120, { battery: 2, fuel: 2, coffee: 3, motor: 1 }, 'Crews can take richer jobs, and drifter runs come back 20% sooner', { scavWait: 0.8 }, { intel: 2, kitchen: 2 }, 18],
   ]),
   shrine: station('Old shrine', 'edge', 'It was here before the bunker. Leave something on it and see what is there in the morning.', [
     [66000, 60, { cement: 2, lamp: 3, gold: 1 }, 'Offer items and get something different back', {}, { wall: 3, intel: 1 }, 17],

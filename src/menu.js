@@ -1,5 +1,7 @@
-import { AMMO, BOSSES, COMMANDS, ENEMIES, MEDICAL, MODS, MOD_SLOTS, RARITIES, STANCES, WEATHER } from './config.js';
+import { BOSSES, ENEMIES, GRENADE, MEDICAL, MODS, MOD_SLOTS, PLAYER, RARITIES, ROUNDS, WEATHER } from './config.js';
+import { GUN_SLOTS, SLOTS, kindOf } from './carry.js';
 import { clock, h, money, plural } from './dom.js';
+import { Dragger } from './drag.js';
 import { HideoutView } from './hideout-view.js';
 import { ROOMS } from './hideout.js';
 import { drawOperator, iconFor } from './icons.js';
@@ -7,7 +9,7 @@ import { ITEMS, valueOf } from './items.js';
 import { gridView, itemCard, itemPicture, purposes } from './items-view.js';
 import { MAP_H, MAP_W } from './map.js';
 import { FLEA_LEVEL, goingRate, history } from './market.js';
-import { COVER, WORN, xpNeed } from './profile.js';
+import { COVER, xpNeed } from './profile.js';
 import { SKILLS, SKILL_CAP, skillLevel } from './skills.js';
 import { TASKS } from './tasks.js';
 import { paintMap } from './terrain.js';
@@ -16,7 +18,7 @@ import { waiting } from './workshop.js';
 
 const TABS = [['home', 'Main menu'], ['character', 'Character'], ['vendors', 'Vendors'], ['flea', 'Flea market'], ['jobs', 'Jobs'], ['hideout', 'Hideout'], ['skills', 'Skills']];
 const DANGER = ['', 'Low', 'Medium', 'High', 'Extreme'];
-const SLOT_NAMES = { gun: 'Weapon', armor: 'Body armor', helmet: 'Helmet', eyes: 'Night gear', pack: 'Backpack' };
+const SLOT_NAMES = { gun: 'Weapon 1', second: 'Weapon 2', armor: 'Body armor', helmet: 'Helmet', eyes: 'Night gear', pack: 'Backpack' };
 
 const TROPHY_COUNT = Object.values(ITEMS).filter((i) => i.kind === 'trophy').length;
 
@@ -30,10 +32,10 @@ export class Menu {
   constructor(root, profile, map, { deploy, sound, toast }) {
     Object.assign(this, { root, profile, map, deploy, sound, toast });
     this.hideout = new HideoutView(this);
+    this.dragger = new Dragger((item, to) => this.#drop(item, to));
     window.addEventListener('keydown', (e) => {
       if (this.root.hidden) return;
       if (e.key === 'Escape') this.selected ? this.pick(null) : this.go('home');
-      if ((e.key === 'r' || e.key === 'R') && this.drag) this.#turnDrag();
     });
   }
 
@@ -63,7 +65,7 @@ export class Menu {
 
   render(fresh = false) {
     const { root } = this;
-    if (root.hidden || this.drag) return;
+    if (root.hidden || this.dragger.held) return;
     const kept = fresh ? [] : [...root.querySelectorAll('[data-scroll]')].map((el) => [el.dataset.scroll, el.scrollTop, el.scrollLeft]);
     const screen = { home: () => this.#home(), character: () => this.#character(), vendors: () => this.#vendors(), flea: () => this.#flea(), jobs: () => this.#jobs(), hideout: () => this.hideout.draw(), skills: () => this.#skills(), deploy: () => this.#deploy() }[this.screen]();
     root.replaceChildren(this.#bar(), h('main', { class: `screen ${this.screen}` }, screen));
@@ -110,24 +112,24 @@ export class Menu {
       h('div', { class: 'home-list' },
         h('h1', null, 'Greyline'),
         h('p', { class: 'tag' }, 'Everything in the valley belongs to whoever walks out with it.'),
-        entry('Enter raid', 'Plan a route and deploy', () => this.go('deploy'), 'go'),
+        entry('Enter raid', 'Check your gear and go in', () => this.go('deploy'), 'go'),
         this.#scavEntry(entry),
         entry('Character', `${p.stash.items.length} items in the stash`, () => this.go('character')),
         entry('Vendors', 'Buy, sell and earn trust', () => this.go('vendors')),
         entry('Flea market', p.fleaOpen ? `${p.market.listings.length} offers from other players` : `Opens at level ${FLEA_LEVEL}. You are level ${p.level}`, () => this.go('flea'), p.fleaOpen ? '' : 'locked'),
         entry('Jobs', this.#ready ? `${plural(this.#ready, 'job')} ready to hand in` : 'Work from the vendors', () => this.go('jobs')),
         entry('Hideout', waiting(p).length ? `${plural(waiting(p).length, 'station')} ready to collect from` : 'Build, craft and send out crews', () => this.go('hideout')),
-        h('div', { class: 'switches' }, this.#switch('Sound', 'sound', (on) => this.sound.enable(on)), this.#switch('Raid again automatically', 'autoRaid'), this.#switch('Sell spare loot automatically', 'autoSell')),
+        h('div', { class: 'switches' }, this.#switch('Sound', 'sound', (on) => this.sound.enable(on)), this.#switch('Sell spare loot automatically', 'autoSell')),
       ),
       h('div', { class: 'home-figure' }, this.#operator('figure'),
         h('dl', { class: 'record' }, [['Raids', record.raids], ['Got out alive', record.raids ? `${Math.round((record.survived / record.raids) * 100)}%` : 'None yet'], ['Kills', record.kills], ['Longest shot', `${record.longest} m`], ['Best haul', money(record.best)], ['Trophies', `${p.trophies.length} of ${TROPHY_COUNT}`]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b)))))),
     ];
   }
 
-  /** Out as a scavenger: free, random gear, and a wait between goes. */
+  /** Out as a drifter: free, random gear, and a wait between goes. */
   #scavEntry(entry) {
     const minutes = Math.ceil(this.profile.scavMinutes());
-    return entry('Scav run', minutes ? `Ready in ${plural(minutes, 'minute')}` : 'Ready. Random gear, nothing of yours at risk', () => (minutes ? this.toast(`Your scav is resting for ${plural(minutes, 'more minute')}.`, 'bad') : this.deploy(true)), minutes ? 'locked' : 'scav');
+    return entry('Drifter run', minutes ? `Ready in ${plural(minutes, 'minute')}` : 'Ready. Random gear, nothing of yours at risk', () => (minutes ? this.toast(`Your drifter is resting for ${plural(minutes, 'more minute')}.`, 'bad') : this.deploy(true)), minutes ? 'locked' : 'scav');
   }
 
   #switch(label, key, then) {
@@ -140,8 +142,8 @@ export class Menu {
   #gridOptions(extra = {}) {
     return {
       selected: this.selected, wants: (id) => purposes(this.profile, id).some((n) => n.now) || this.profile.wants(id) > 0,
-      onpick: (item) => this.moved ? (this.moved = false) : this.pick(this.selected === item.uid ? null : item.uid),
-      onquick: (item) => this.#quick(item), ondrag: (e, item) => this.#startDrag(e, item), ...extra,
+      onpick: (item) => this.dragger.moved || this.pick(this.selected === item.uid ? null : item.uid),
+      onquick: (item) => this.#quick(item), ondrag: (e, item) => this.dragger.start(e, item), ...extra,
     };
   }
 
@@ -152,9 +154,9 @@ export class Menu {
     if (!found) return;
     const { kind } = ITEMS[item.id];
     if (found.where !== 'stash') this.act(() => p.move(item.uid, 'stash'));
-    else if (WORN.includes(kind)) this.act(() => p.equip(item.uid));
+    else if (SLOTS.includes(kind)) this.act(() => p.equip(item.uid));
     else if (kind === 'mod') this.act(() => p.attach(item.uid));
-    else this.act(() => p.move(item.uid, 'pack'));
+    else this.act(() => p.move(item.uid, kind === 'ammo' ? 'pockets' : 'pack') && p.move(item.uid, kind === 'ammo' ? 'pack' : 'pockets'));
   }
 
   #character() {
@@ -164,23 +166,25 @@ export class Menu {
       const item = kit[name];
       return h('div', { class: `slot slot-${name} ${item && this.selected === item.uid ? 'on' : ''}`, 'data-slot': name },
         h('span', { class: 'slot-name' }, SLOT_NAMES[name]),
-        item ? h('button', { type: 'button', class: 'worn-item', title: ITEMS[item.id].name, onclick: () => this.pick(item.uid), ondblclick: () => this.act(() => p.unequip(name)) }, itemPicture(item), h('span', null, ITEMS[item.id].name))
-          : h('span', { class: 'empty' }, name === 'gun' ? 'None. Takes a basic PM-9.' : 'Empty'));
+        item ? h('button', { type: 'button', class: 'worn-item', title: ITEMS[item.id].name, 'data-uid': item.uid, onpointerdown: (e) => this.dragger.start(e, item, 42), onclick: () => this.dragger.moved || this.pick(item.uid), ondblclick: () => this.act(() => p.unequip(name)) }, itemPicture(item), h('span', null, ITEMS[item.id].name))
+          : h('span', { class: 'empty' }, name === 'gun' && !kit.second ? 'None. You’ll be lent a PM-9.' : 'Empty'),
+        item?.mods && modSlots(item, name));
     };
-    const modSlots = kit.gun && h('div', { class: 'gun-mods' }, MOD_SLOTS.map((s) => {
-      const id = kit.gun.mods[s];
+    const modSlots = (gun, name) => h('div', { class: 'gun-mods' }, MOD_SLOTS.map((s) => {
+      const id = gun.mods[s];
       const spare = p.stash.items.filter((i) => MODS[i.id]?.slot === s);
-      return h('button', { type: 'button', class: id ? 'full' : '', 'data-slot': 'gun', title: id ? `Take off the ${ITEMS[id].name}` : `Fit something from the stash`, onclick: () => (id ? this.act(() => p.detach(kit.gun.uid, s)) : spare.length ? this.act(() => p.attach(spare[0].uid)) : this.toast(`No spare ${s} attachments in the stash.`, 'bad')) },
+      return h('button', { type: 'button', class: id ? 'full' : '', 'data-slot': name, title: id ? `Take off the ${ITEMS[id].name}` : `Fit something from the stash`, onclick: () => (id ? this.act(() => p.detach(gun.uid, s)) : spare.length ? this.act(() => p.attach(spare[0].uid, gun.uid)) : this.toast(`No spare ${s} attachments in the stash.`, 'bad')) },
         id ? itemPicture({ id }) : h('i', null, '+'), h('span', null, id ? ITEMS[id].name : `${s}${spare.length ? ` (${spare.length})` : ''}`));
     }));
-    const value = WORN.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0) + kit.packGrid.items.reduce((s, i) => s + valueOf(i), 0);
+    const value = SLOTS.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0) + [...kit.packGrid.items, ...kit.pockets.items].reduce((s, i) => s + valueOf(i), 0);
     return [
-      h('section', { class: 'panel doll' }, h('h2', null, 'Loadout'), h('div', { class: 'doll-body' }, this.#operator('figure small'), h('div', { class: 'slots' }, ['helmet', 'eyes', 'armor', 'gun'].map(slot), modSlots, slot('pack'))),
+      h('section', { class: 'panel doll' }, h('h2', null, 'Loadout'), h('div', { class: 'doll-body' }, this.#operator('figure small'), h('div', { class: 'slots' }, ['gun', 'second', 'helmet', 'eyes', 'armor', 'pack'].map(slot))),
         h('p', { class: 'note' }, 'At risk if you die: ', h('b', null, money(value)))),
       h('section', { class: 'panel carry' },
         h('h2', null, 'Backpack', kit.packGrid.items.length > 0 && h('button', { type: 'button', class: 'mini', onclick: () => this.act(() => p.unload()) }, 'Empty into stash')),
         kit.pack ? gridView(kit.packGrid, 'pack', this.#gridOptions()) : h('p', { class: 'note' }, 'No backpack. You can only fill your pockets.'),
-        h('h2', null, 'Safe pouch'), gridView(kit.pouch, 'pouch', this.#gridOptions()), h('p', { class: 'note' }, 'Kept even if you die. Small expensive finds go here by themselves.')),
+        h('h2', null, 'Pockets'), gridView(kit.pockets, 'pockets', this.#gridOptions()), h('p', { class: 'note' }, 'Reloads use any rounds you carry.'),
+        h('h2', null, 'Safe pouch'), gridView(kit.pouch, 'pouch', this.#gridOptions()), h('p', { class: 'note' }, 'Kept even if you die.')),
       this.#stash('Stash', [['Tidy', () => this.act(() => p.tidyStash())], p.junk.length > 0 && [`Sell spare (${p.junk.length})`, () => { const before = p.money; this.act(() => { p.sellJunk(); }, null); this.toast(`Sold spare loot for ${money(p.money - before)}`); }]]),
       this.#detail(),
     ];
@@ -193,84 +197,33 @@ export class Menu {
   #detail() {
     const { profile: p } = this;
     const found = typeof this.selected === 'number' ? p.find(this.selected) : null;
-    if (!found) return h('aside', { class: 'detail none' }, h('p', null, 'Pick an item to see what it is and what it’s for.'), h('p', { class: 'mouse' }, 'With a mouse you can also drag items around, press R to turn them, or double-click to equip.'));
+    if (!found) return h('aside', { class: 'detail none' }, h('p', null, 'Pick an item to see what it is and what it’s for.'), h('p', { class: 'mouse' }, 'With a mouse you can also drag items around, press R to turn them, or double-click to equip. Rounds go in your pockets or backpack.'));
     const { item, where, slot } = found;
     const { kind } = ITEMS[item.id];
     const offer = p.bestOffer(item);
     const cost = p.repairCost(item);
     return h('aside', { class: 'detail' }, itemCard(p, item, [
-      !slot && WORN.includes(kind) && ['Equip', () => this.act(() => p.equip(item.uid)), 'main'],
+      !slot && SLOTS.includes(kind) && ['Equip', () => this.act(() => p.equip(item.uid)), 'main'],
       slot && ['Take off', () => this.act(() => p.unequip(slot))],
-      kind === 'mod' && ['Fit to weapon', () => this.act(() => p.attach(item.uid)), 'main', !p.kit.gun],
+      kind === 'mod' && ['Fit to weapon', () => this.act(() => p.attach(item.uid)), 'main', !p.kit.gun && !p.kit.second],
       cost > 0 && [`Repair ${money(cost)}`, () => this.act(() => p.repair(item.uid)), '', cost > p.money],
       !slot && where !== 'stash' && ['To stash', () => this.act(() => p.move(item.uid, 'stash'))],
       !slot && where !== 'pack' && p.kit.pack && ['To backpack', () => this.act(() => p.move(item.uid, 'pack'))],
+      !slot && where !== 'pockets' && ['To pockets', () => this.act(() => p.move(item.uid, 'pockets'))],
       !slot && where !== 'pouch' && ITEMS[item.id].size[0] * ITEMS[item.id].size[1] <= 4 && ['To pouch', () => this.act(() => p.move(item.uid, 'pouch'))],
       p.fleaOpen && where === 'stash' && ['List on flea', () => { this.flea.view = 'sell'; const uid = item.uid; this.go('flea'); this.pick(uid); }],
       [`Sell ${money(offer.price)}`, () => this.act(() => p.sell(item.uid), `Sold to ${VENDORS[offer.vendor].name} for ${money(offer.price)}`), 'sell'],
     ], { onclose: () => this.pick(null) }));
   }
 
-  // ---- Dragging, for a mouse ---------------------------------------------------------
-
-  #startDrag(e, item) {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    this.moved = false;
-    const from = e.currentTarget;
-    const box = from.getBoundingClientRect();
-    const cell = from.parentElement.getBoundingClientRect().width / Number(from.parentElement.style.getPropertyValue('--cols'));
-    const start = { x: e.clientX, y: e.clientY };
-    const move = (ev) => {
-      if (!this.drag && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
-      if (!this.drag) {
-        const ghost = h('div', { class: 'ghost' }, from.cloneNode(true));
-        document.body.append(ghost);
-        from.classList.add('lifted');
-        this.drag = { item, ghost, cell, rot: Boolean(item.rot), grab: { x: start.x - box.left, y: start.y - box.top } };
-      }
-      this.drag.at = { x: ev.clientX, y: ev.clientY };
-      this.#showDrag();
-    };
-    const drop = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', drop);
-      if (!this.drag) return;
-      const { ghost, at, rot, grab } = this.drag;
-      ghost.remove();
-      this.drag = null;
-      this.moved = true;
-      setTimeout(() => { this.moved = false; });
-      const under = document.elementFromPoint(at.x, at.y);
-      const grid = under?.closest('[data-grid]');
-      const slot = under?.closest('[data-slot]')?.dataset.slot;
-      if (grid) {
-        const b = grid.getBoundingClientRect();
-        this.act(() => this.profile.move(item.uid, grid.dataset.grid, Math.round((at.x - grab.x - b.left) / cell), Math.round((at.y - grab.y - b.top) / cell), rot));
-      } else if (slot && ITEMS[item.id].kind === 'mod' && slot === 'gun') this.act(() => this.profile.attach(item.uid));
-      else if (slot === ITEMS[item.id].kind) this.act(() => this.profile.equip(item.uid));
-      else this.render();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', drop);
-  }
-
-  #turnDrag() {
-    const { drag } = this;
-    drag.rot = !drag.rot;
-    drag.grab = { x: drag.cell / 2, y: drag.cell / 2 };
-    this.#showDrag();
-  }
-
-  #showDrag() {
-    const { ghost, at, grab, rot, item } = this.drag;
-    const el = ghost.firstChild;
-    const [w, ht] = rot ? [...ITEMS[item.id].size].reverse() : ITEMS[item.id].size;
-    el.style.setProperty('--w', w);
-    el.style.setProperty('--h', ht);
-    el.style.setProperty('--x', 0);
-    el.style.setProperty('--y', 0);
-    el.querySelector('img').classList.toggle('turned', rot);
-    ghost.style.transform = `translate(${at.x - grab.x}px, ${at.y - grab.y}px)`;
+  #drop(item, to) {
+    const { profile: p } = this;
+    const { kind } = ITEMS[item.id];
+    if (this.root.hidden) return;
+    if (to?.grid) this.act(() => p.move(item.uid, to.grid, to.x, to.y, to.rot));
+    else if (to?.slot && kind === 'mod' && p.kit[to.slot]?.mods) this.act(() => p.attach(item.uid, p.kit[to.slot].uid));
+    else if (to?.slot && kindOf(to.slot) === kind) this.act(() => p.equip(item.uid, to.slot));
+    else this.render();
   }
 
   // ---- Vendors ---------------------------------------------------------------------------
@@ -389,7 +342,7 @@ export class Menu {
     if (goal.type === 'search') return `Search ${goal.count} containers`;
     if (goal.type === 'build') return `Get the ${ROOMS[goal.room].name.toLowerCase()} to level ${goal.count} in your hideout`;
     if (goal.type === 'craft') return `Craft ${goal.count} things${goal.station ? ` at the ${ROOMS[goal.station].name.toLowerCase()}` : ''}`;
-    if (goal.type === 'scavrun') return `Come home from ${goal.count} scav runs`;
+    if (goal.type === 'scavrun') return `Come home from ${goal.count} drifter runs`;
     if (goal.type === 'survive') return `Get out alive ${goal.count} times`;
     return 'Hand over items from your stash';
   }
@@ -436,14 +389,6 @@ export class Menu {
     const canvas = h('canvas', { class: 'valley', width: this.picture.width, height: this.picture.height, 'aria-hidden': 'true' });
     const c = canvas.getContext('2d');
     c.drawImage(this.picture, 0, 0);
-    if (settings.plan.length) {
-      c.strokeStyle = '#d6d0bd';
-      c.lineWidth = 3;
-      c.setLineDash([10, 8]);
-      c.beginPath();
-      for (const id of settings.plan) { const o = map.places.find((x) => x.id === id); c.lineTo((o.x + o.w / 2) * 8, (o.y + o.h / 2) * 8); }
-      c.stroke();
-    }
     const toggle = (id) => {
       this.sound.play('click');
       settings.plan = settings.plan.includes(id) ? settings.plan.filter((x) => x !== id) : [...settings.plan, id];
@@ -453,32 +398,31 @@ export class Menu {
     const rumored = p.next.rumors.map((id) => BOSSES[id].home);
     const about = (o) => [`${DANGER[o.danger]} danger`, goals.includes(o.id) && 'Job here', p.count(`key_${o.id}`) > 0 && 'You have the key', rumored.includes(o.id) && 'Boss rumored'].filter(Boolean).join('. ');
     const weather = WEATHER[p.next.weather];
-    const risk = WORN.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0);
+    const guns = GUN_SLOTS.map((s) => kit[s]).filter(Boolean);
+    const risk = SLOTS.reduce((s, n) => s + (kit[n] ? valueOf(kit[n]) : 0), 0);
     return [
-      h('section', { class: 'panel map-panel' }, h('h2', null, 'Ardov valley', h('small', null, 'Tap places to plan a route, or let your operator choose')),
+      h('section', { class: 'panel map-panel' }, h('h2', null, 'Ardov valley', h('small', null, 'Pick places to mark on your map')),
         h('div', { class: 'map-wrap' }, canvas, map.places.map((o) => {
           const at = settings.plan.indexOf(o.id);
           return h('button', { type: 'button', class: `pin danger-${o.danger} ${at >= 0 ? 'on' : ''} ${rumored.includes(o.id) ? 'rumored' : ''}`, style: { left: `${((o.x + o.w / 2) / MAP_W) * 100}%`, top: `${((o.y + o.h / 2) / MAP_H) * 100}%` }, onclick: () => toggle(o.id) }, h('i', null, at >= 0 ? String(at + 1) : ''), h('b', null, o.name), h('small', null, about(o)));
         }))),
-      h('section', { class: 'panel brief' }, h('h2', null, 'Approach'),
-        this.#options('stance', Object.entries(STANCES).map(([id, s]) => [id, s.name, s.note])),
-        h('h2', null, 'When to go'),
+      h('section', { class: 'panel brief' }, h('h2', null, 'When to go'),
         this.#options('night', [[false, 'By day', `${weather.name}. ${weather.note}.`], [true, 'By night', `${weather.name}. ${weather.note}. The dark cuts your view in half, but there is more loot and 25% more experience.`]]),
-        p.next.rumors.map((id) => h('p', { class: 'rumor' }, `${BOSSES[id].rumor} ${p.hunting(id) ? 'You have a job to take them down.' : settings.stance === 'bold' ? '' : 'Your operator stays away unless you plan a route there.'}`)),
+        p.next.rumors.map((id) => h('p', { class: 'rumor' }, `${BOSSES[id].rumor} ${p.hunting(id) ? 'You have a job to take them down.' : ''}`)),
         h('h2', null, 'Taking in', h('button', { type: 'button', class: 'mini', onclick: () => this.go('character') }, 'Change')),
-        h('div', { class: 'taking' }, WORN.filter((s) => s !== 'eyes' || kit.eyes || settings.night).map((s) => h('div', null, kit[s] ? itemPicture(kit[s]) : h('i', null, '–'), h('span', null, kit[s] ? ITEMS[kit[s].id].name : s === 'gun' ? 'Basic PM-9 pistol' : `No ${SLOT_NAMES[s].toLowerCase()}`)))),
-        h('button', { type: 'button', class: 'mini wide', onclick: () => this.act(() => p.gearUp(), 'Filled empty slots and repaired your armor') }, 'Fill empty slots and repair for me'),
+        h('div', { class: 'taking' }, SLOTS.filter((s) => kit[s] || (s === 'second' ? false : s !== 'eyes' || settings.night)).map((s) => h('div', null, kit[s] ? itemPicture(kit[s]) : h('i', null, '–'), h('span', null, kit[s] ? ITEMS[kit[s].id].name : s === 'gun' ? (kit.second ? 'Nothing in slot 1' : 'A borrowed PM-9') : `No ${SLOT_NAMES[s].toLowerCase()}`)))),
+        h('button', { type: 'button', class: 'mini wide', onclick: () => this.act(() => p.gearUp(), 'Filled empty slots, packed rounds and repaired your armor') }, 'Fill slots, pack rounds and repair for me'),
         h('h2', null, 'Rounds'),
-        this.#options('ammo', Object.entries(AMMO).map(([id, a]) => {
-          const box = p.ammoItem(id);
-          return [id, a.name, box ? `${a.note}. Uses one box of ${ITEMS[box].name} a raid (${p.count(box)} in stash). Buys one if you run out and a vendor has it.` : `${a.note}.`];
-        })),
+        guns.length ? guns.map((gun) => {
+          const loose = p.roundsFor(gun);
+          const n = loose + (gun.loaded?.n ?? 0);
+          return h('p', { class: `note rounds-line ${n < 40 && ROUNDS[gun.id] !== 'shell' || n < 12 ? 'short' : ''}` }, `${ITEMS[gun.id].name}: `, h('b', null, `${n} rounds`), n === 0 ? '. You have nothing to fire.' : loose === 0 ? '. That is one magazine and no more.' : '.');
+        }) : h('p', { class: 'note' }, 'The borrowed PM-9 comes with one box.'),
         h('h2', null, 'Insurance'),
         this.#options('cover', [['none', 'None', 'What you lose stays lost.'], ...Object.entries(COVER).map(([id, o]) => [id, o.name, p.coverLocked(id) ? `${VENDORS[o.vendor].name} sells this. ${this.#opensText(o.vendor)}.` : `${money(p.coverPrice(id))} a raid to ${VENDORS[o.vendor].name}. If you die, each thing you wear has a ${o.chance * 100}% chance to come back after ${o.minutes >= 120 ? `${o.minutes / 60} hours` : 'an hour'}.`, p.coverLocked(id)])]),
         p.claims.length > 0 && h('p', { class: 'note' }, `${plural(p.claims.length, 'insured item')} on the way back to you.`),
         h('h2', null, 'Before you go'), this.#boost('ration', 'eat', 'Eat a hot ration', '25% more experience'), this.#boost('stims', 'stim', 'Take a stimulant', '20% less damage'),
-        h('p', { class: 'note' }, `${plural(COMMANDS.grenade.count + p.effects.grenades, 'grenade')}, ${plural(MEDICAL.medkits + p.effects.medkits, 'medkit')} and ${plural(MEDICAL.bandages + p.effects.bandages, 'bandage')} are included. `, h('b', null, money(risk)), ' is lost if you die.'),
-        this.#switch('Raid again automatically', 'autoRaid'),
+        h('p', { class: 'note' }, `${plural(GRENADE.count + p.effects.grenades, 'grenade')}, ${plural(MEDICAL.medkits + p.effects.medkits, 'medkit')} and ${plural(MEDICAL.bandages + p.effects.bandages, 'bandage')} are included. `, h('b', null, money(risk)), ` is lost if you die or stay past ${PLAYER.limit / 60} minutes.`),
         h('button', { type: 'button', class: 'btn main deploy-go', onclick: () => this.deploy() }, 'Deploy')),
     ];
   }
@@ -499,14 +443,13 @@ export class Menu {
   // ---- After a raid ----------------------------------------------------------------------------------------
 
   /** Shows how a raid went. */
-  report(r, next) {
+  report(r, again) {
     const { profile: p } = this;
-    const close = () => { next.stop(); sheet.remove(); this.root.hidden = false; this.go('home'); };
+    const close = () => { sheet.remove(); this.root.hidden = false; this.go('home'); };
     const best = r.items.slice(0, 14);
-    const auto = h('span', { class: 'note' });
     const sheet = h('div', { class: `report ${r.survived ? 'lived' : 'died'}` }, h('div', { class: 'report-box' },
-      h('h2', null, r.scav ? (r.survived ? 'Your scav made it' : 'Your scav didn’t make it') : r.survived ? 'Extracted' : 'Killed in action'),
-      h('p', { class: 'tag' }, r.survived ? `Out by the ${r.exit} after ${clock(r.time)}.` : r.killer.gun ? `${r.killer.name} got you with a ${ITEMS[r.killer.gun].name} after ${clock(r.time)}. ${r.scav ? 'Nothing of yours was lost.' : `Gear worth ${money(r.lostValue)} is gone.`}` : `You bled out after ${clock(r.time)}.`),
+      h('h2', null, r.scav ? (r.survived ? 'Your drifter made it' : 'Your drifter didn’t make it') : r.survived ? 'Extracted' : { time: 'Missing in action', quit: 'Gave up' }[r.killer.how] && !r.killer.gun ? { time: 'Missing in action', quit: 'Gave up' }[r.killer.how] : 'Killed in action'),
+      h('p', { class: 'tag' }, r.survived ? `Out by the ${r.exit} after ${clock(r.time)}.` : r.killer.gun ? `${r.killer.name} got you with a ${ITEMS[r.killer.gun].name} after ${clock(r.time)}. ${r.scav ? 'Nothing of yours was lost.' : `Gear worth ${money(r.lostValue)} is gone.`}` : `${{ time: 'You were still in the valley when the way out closed.', quit: `You walked away after ${clock(r.time)}.`, blood: `You died of your wounds after ${clock(r.time)}.` }[r.killer.how]} ${r.scav ? 'Nothing of yours was lost.' : `Gear worth ${money(r.lostValue)} is gone.`}`),
       h('dl', { class: 'record' }, [['Kills', r.kills], ['Containers', r.stats.containers], r.stats.vaults > 0 && ['Locked rooms', r.stats.vaults], ['Longest shot', `${r.stats.longest} m`], ['Experience', `+${r.xp}`], [r.survived || r.scav ? 'Haul' : 'Saved in pouch', money(r.lootValue)]].filter(Boolean).map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, String(b))))),
       r.levels > 0 && h('p', { class: 'gain' }, `Level ${p.level}${p.level >= FLEA_LEVEL && p.level - r.levels < FLEA_LEVEL ? '. The flea market is open!' : ''}`),
       Object.entries(r.skills).map(([id, n]) => h('p', { class: 'gain' }, `${SKILLS[id].name} ${n}: ${SKILLS[id].gives(n).toLowerCase()}`)),
@@ -520,10 +463,7 @@ export class Menu {
       }), r.items.length > 14 && h('div', { class: 'more' }, `and ${r.items.length - 14} more`)),
       r.sold > 0 && h('p', { class: 'note' }, `Spare loot sold for ${money(r.sold)}.`),
       r.left > 0 && h('p', { class: 'note' }, `Your stash is full, so ${plural(r.left, 'item')} went straight to the vendors.`),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn main', onclick: () => { next.stop(); sheet.remove(); next.again(); } }, r.scav ? 'Raid with your own gear' : 'Raid again'), h('button', { type: 'button', class: 'btn', onclick: close }, 'Main menu'), auto)));
-    sheet.addEventListener('pointerdown', () => next.stop(), { once: true });
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn main', onclick: () => { sheet.remove(); again(); } }, r.scav ? 'Raid with your own gear' : 'Raid again'), h('button', { type: 'button', class: 'btn', onclick: close }, 'Main menu'))));
     document.body.append(sheet);
-    next.onTick = (s) => { auto.textContent = s > 0 ? `Raiding again in ${s}` : ''; };
-    next.close = () => sheet.remove();
   }
 }

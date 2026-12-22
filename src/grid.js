@@ -25,8 +25,25 @@ export function put(grid, item, x, y, rot = false) {
   return true;
 }
 
-/** Drops an item into the first gap it fits, turning it if that helps. */
+const alike = (a, b) => a.count && a.id === b.id && a.uid !== b.uid && Boolean(a.issued) === Boolean(b.issued);
+
+/** Pours one box of rounds into another. True once nothing is left over. */
+function pour(from, into) {
+  const some = Math.min(from.count, ITEMS[into.id].stack - into.count);
+  into.count += some;
+  from.count -= some;
+  return from.count === 0;
+}
+
+/** Tops up the box of the same rounds on a square, if there is one. */
+export function merge(grid, item, x, y) {
+  const under = grid.items.find((o) => alike(item, o) && o.x === x && o.y === y);
+  return Boolean(under) && pour(item, under);
+}
+
+/** Drops an item into the first gap it fits, turning it if that helps. Rounds top up open boxes first. */
 export function autoPut(grid, item) {
+  if (item.count) for (const o of grid.items) if (alike(item, o) && pour(item, o)) return true;
   for (const rot of ITEMS[item.id].size[0] === ITEMS[item.id].size[1] ? [false] : [false, true]) {
     for (let y = 0; y < grid.h; y++) for (let x = 0; x < grid.w; x++) if (put(grid, item, x, y, rot)) return true;
   }

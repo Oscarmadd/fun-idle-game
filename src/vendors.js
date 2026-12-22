@@ -11,7 +11,7 @@ const FIXER = 0.38;
 export const VENDORS = {
   gunsmith: {
     name: 'Anton Reyk', job: 'Gunsmith', about: 'Guns, sights and everything you screw onto them.', buys: { gun: PAYS, mod: PAYS, ammo: PAYS },
-    stock: [['pm9', 1, 5], ['breaker', 1, 3], ['kestrel', 1, 3], ['dot', 1, 3], ['fastmag', 1, 3], ['parts', 1, 4], ['kr5', 2, 3], ['brake', 2, 3], ['bigmag', 2, 3], ['scope4', 2, 2], ['powder', 2, 4], ['suppressor', 3, 2], ['vk308', 3, 2], ['longbow', 3, 1, { mods: { sight: 'scope8' } }], ['scope8', 3, 1], ['pistol_hp', 1, 4], ['shell_hp', 1, 4], ['rifle_hp', 1, 4], ['pistol_ap', 1, 3], ['heavy_hp', 2, 4], ['shell_ap', 2, 3], ['rifle_ap', 2, 3], ['heavy_ap', 3, 3]],
+    stock: [['pm9', 1, 5], ['breaker', 1, 3], ['kestrel', 1, 3], ['dot', 1, 3], ['fastmag', 1, 3], ['parts', 1, 4], ['kr5', 2, 3], ['brake', 2, 3], ['bigmag', 2, 3], ['scope4', 2, 2], ['powder', 2, 4], ['suppressor', 3, 2], ['vk308', 3, 2], ['longbow', 3, 1, { mods: { sight: 'scope8' } }], ['scope8', 3, 1], ['pistol_std', 1, 10], ['shell_std', 1, 10], ['rifle_std', 1, 10], ['heavy_std', 1, 8], ['pistol_hp', 1, 4], ['shell_hp', 1, 4], ['rifle_hp', 1, 4], ['pistol_ap', 1, 3], ['heavy_hp', 2, 4], ['shell_ap', 2, 3], ['rifle_ap', 2, 3], ['heavy_ap', 3, 3]],
   },
   medic: {
     name: 'Dr. Ilse Marrow', job: 'Medic', about: 'Medical supplies, bought and sold without questions.', buys: { medical: GOOD },
@@ -35,7 +35,7 @@ export const VENDORS = {
   },
   hunter: {
     name: 'Old Hesk', job: 'Hunter', about: 'Lives past the tree line. Trades in meat, fuel and patience.', buys: { food: GOOD, gun: 0.42 }, opens: { level: 7 },
-    stock: [['stew', 1, 8], ['sugar', 1, 6], ['ration', 1, 3], ['fuel', 1, 4], ['harrow', 1, 2], ['water', 1, 4], ['planks', 1, 8], ['powder', 2, 5], ['scope4', 2, 2], ['longbow', 2, 1, { trade: { harrow: 1, scope4: 1, moonshine: 1 } }], ['stims', 3, 1, { trade: { moonshine: 1 } }], ['trek', 3, 1, { trade: { hauler: 1, cloth: 8, ration: 4 } }], ['heavy_hp', 1, 4], ['key_sawmill', 1, 1], ['heavy_ap', 2, 4]],
+    stock: [['stew', 1, 8], ['sugar', 1, 6], ['ration', 1, 3], ['fuel', 1, 4], ['harrow', 1, 2], ['water', 1, 4], ['planks', 1, 8], ['powder', 2, 5], ['scope4', 2, 2], ['longbow', 2, 1, { trade: { harrow: 1, scope4: 1, moonshine: 1 } }], ['stims', 3, 1, { trade: { moonshine: 1 } }], ['trek', 3, 1, { trade: { hauler: 1, cloth: 8, ration: 4 } }], ['heavy_std', 1, 10], ['shell_std', 1, 10], ['heavy_hp', 1, 4], ['key_sawmill', 1, 1], ['heavy_ap', 2, 4]],
   },
   smuggler: {
     name: 'Mirko Vale', job: 'Smuggler', about: 'Runs a boat nobody has seen. Pays best for small shiny things.', buys: { valuable: 0.54, trophy: GOOD, key: GOOD }, opens: { level: 10 },
