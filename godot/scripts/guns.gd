@@ -13,7 +13,7 @@ const BORE := 0.028
 ## barrel reaches, `hold` where the left hand goes, `mag` where it takes the magazine, and `bolt` where it works the bolt.
 ## `works` is how it loads: "mag", or "shell" for one at a time. `cycles` marks guns worked by hand after each shot.
 const SPEC := {
-	pm9 = { sight = 0.071, rail = Vector2(0.056, -0.06), muzzle = 0.2, hold = Vector3(-0.007, -0.086, 0.004), mag = Vector3(-0.004, -0.16, 0.05), bolt = Vector3(0, 0.055, 0.0), voice = 1.28 },
+	pm9 = { model = "pistol", fist = Vector3(0, 0.025, 0), sight = 0.0475, rail = Vector2(0.046, -0.04), muzzle = 0.146, hold = Vector3(-0.007, -0.086, 0.004), mag = Vector3(-0.004, -0.16, 0.05), bolt = Vector3(0, 0.055, 0.0), voice = 1.28 },
 	breaker = { sight = 0.071, rail = Vector2(0.055, -0.06), muzzle = 0.74, hold = Vector3(0, -0.045, -0.38), mag = Vector3(0, -0.05, -0.1), bolt = Vector3(0, -0.045, -0.38), works = "shell", cycles = true, voice = 0.8 },
 	kestrel = { sight = 0.09, rail = Vector2(0.065, -0.06), muzzle = 0.42, hold = Vector3(0, -0.005, -0.23), mag = Vector3(-0.004, -0.14, -0.12), bolt = Vector3(-0.055, 0.05, -0.12), voice = 1.16 },
 	kr5 = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.62, hold = Vector3(0, 0, -0.3), mag = Vector3(-0.004, -0.135, -0.13), bolt = Vector3(-0.055, 0.06, -0.14), voice = 1.0 },
@@ -63,16 +63,17 @@ static func build(id: String, mods := {}) -> Node3D:
 	var s: Dictionary = SPEC[id]
 	# The plain gun has iron sights, and one with glass on it does not, so they are kept apart.
 	var bare := mods.has("sight")
-	var body := Models._part("gun_%s%s" % [id, "_bare" if bare else ""], func(b: Blocks) -> void:
+	var model: String = s.get("model", "")
+	var body := Models.found(model + "_body") if model != "" else Models._part("gun_%s%s" % [id, "_bare" if bare else ""], func(b: Blocks) -> void:
 		_body(id, b)
 		if not bare:
 			_irons(b, s), Looks.GUNMETAL)
 	gun.add_child(body)
 	var size: String = mods.get("magazine", "")
-	var mag := Models._part("mag_%s_%s" % [id, size], func(b: Blocks) -> void: _mag(id, size, b), Looks.GUNMETAL)
+	var mag := Models.found(model + "_mag") if model != "" else Models._part("mag_%s_%s" % [id, size], func(b: Blocks) -> void: _mag(id, size, b), Looks.GUNMETAL)
 	mag.name = "Mag"
 	gun.add_child(mag)
-	var bolt := Models._part("bolt_" + id, func(b: Blocks) -> void: _bolt(id, b), Looks.GUNMETAL)
+	var bolt := Models.found(model + "_slide") if model != "" else Models._part("bolt_" + id, func(b: Blocks) -> void: _bolt(id, b), Looks.GUNMETAL)
 	bolt.name = "Bolt"
 	gun.add_child(bolt)
 	if mods.has("sight"):

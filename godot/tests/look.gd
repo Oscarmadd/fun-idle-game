@@ -27,6 +27,7 @@ func _wait(n: int) -> void:
 
 func _shot(title: String) -> void:
 	await _wait(2)
+	print("SHOT %s: %d triangles, %d draws" % [title, Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, title], 0.85)
 
 func menus() -> void:
@@ -50,6 +51,7 @@ func _begin(kit: Dictionary) -> void:
 	var setup: Dictionary = main.profile.raid_setup()
 	setup.kit = kit
 	main.start(setup)
+	main.hud._open = 99.0
 	p.bot = { ready = true }
 
 func _kit(id: String, mods := {}) -> Dictionary:
@@ -91,7 +93,6 @@ func raid() -> void:
 	for part: String in main.hud._up:
 		main.hud._up[part] = 0.0
 		main.hud._shown[part] = 0.0
-	main.hud._open = 99.0
 	await _shot("raid_quiet")
 	await _wait(24)
 	main.open_bag(null)
@@ -116,6 +117,7 @@ func raid() -> void:
 	await _wait(24)
 	await _shot("raid_check")
 	main.start(main.profile.scav_setup())
+	main.hud._open = 99.0
 	p.bot = { ready = true }
 	var e: Enemy = main.enemies.filter(func(x: Enemy) -> bool: return x.kind == "scav")[0]
 	for far: float in [5.0, 30.0]:
@@ -185,6 +187,7 @@ func places() -> void:
 		if part.size() > 2 and part[2] != "bare":
 			setup.kit.eyes = Data.make(part[2])
 		main.start(setup)
+		main.hud._open = 99.0
 		p.bot = { ready = true }
 		for e: Enemy in main.enemies:
 			e.process_mode = Node.PROCESS_MODE_DISABLED
@@ -214,6 +217,7 @@ func doors() -> void:
 	setup.map = asked[0]
 	setup.weather = "clear"
 	main.start(setup)
+	main.hud._open = 99.0
 	p.bot = { ready = true }
 	p.set_physics_process(false)
 	for e: Enemy in main.enemies:
@@ -320,7 +324,7 @@ func opening() -> void:
 		setup.weather = "clear"
 		main.start(setup)
 		main.hud._open = 99.0
-		p.bot = { ready = true }
+			p.bot = { ready = true }
 		p.set_physics_process(false)
 		var at: Vector3 = spot[1]
 		if spot[0] == "valley":

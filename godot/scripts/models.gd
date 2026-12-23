@@ -21,16 +21,26 @@ static func _part(key: String, make: Callable, cover := -1, rim := 0.0) -> MeshI
 	node.material_override = Looks.grunge(0.0, rim, 0.55)
 	return node
 
+## A shape made from a free model, saved in models/. Where each came from is in models/SOURCES.md.
+static func found(name: String) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh: ArrayMesh = load("res://models/%s.res" % name)
+	node.mesh = mesh
+	for i in mesh.get_surface_count():
+		var what := mesh.surface_get_name(i)
+		node.set_surface_override_material(i, Looks.grunge(0.0, 0.0, 0.55) if what == "glove" else Looks.real(what, 0.34 if what == "skin" else 0.34))
+	return node
+
 static func _v(x: float, y: float, z: float) -> Vector3:
 	return Vector3(x, y, z)
 
 ## One stretch of an arm or leg. It hangs down from its joint along -Y.
-static func limb(key: String, length: float, thick: float, color: Color, extra := Callable()) -> MeshInstance3D:
+static func limb(key: String, length: float, thick: float, color: Color, extra := Callable(), sides := 10) -> MeshInstance3D:
 	return _part(key, func(b: Blocks) -> void:
 		# Fuller near the top, with a few folds where the cloth bunches at the joint.
 		var r := thick * 0.5
 		b.loft([[_v(0, -length - r * 0.4, 0), r * 0.7, r * 0.72, color * 0.85], [_v(0, -length + r * 0.6, 0), r * 0.9, r * 0.95], [_v(0, -length * 0.8, 0), r * 0.86, r * 0.92, color * 0.9], [_v(0, -length * 0.7, 0), r * 0.98, r * 1.05],
-			[_v(0, -length * 0.35, 0), r * 1.08, r * 1.16], [_v(0, -length * 0.14, 0), r * 1.03, r * 1.1, color * 0.92], [_v(0, r * 0.1, 0), r * 1.06, r * 1.1], [_v(0, r * 0.8, 0), r * 0.6, r * 0.62], [_v(0, r * 0.95, 0), 0.001, 0.001]], color, Looks.CLOTH, 10)
+			[_v(0, -length * 0.35, 0), r * 1.08, r * 1.16], [_v(0, -length * 0.14, 0), r * 1.03, r * 1.1, color * 0.92], [_v(0, r * 0.1, 0), r * 1.06, r * 1.1], [_v(0, r * 0.8, 0), r * 0.6, r * 0.62], [_v(0, r * 0.95, 0), 0.001, 0.001]], color, Looks.CLOTH, sides)
 		if extra.is_valid():
 			extra.call(b)
 	, Looks.CLOTH, RIM)

@@ -95,6 +95,33 @@ void fragment() {
 	AO = mix(0.34, 1.0, sky) * (up < -0.6 ? 0.6 : 1.0);
 }"
 
+## A photographed surface: its color, bumps and shine all come from pictures. It dims indoors like everything else.
+const REAL := "
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D shine : filter_linear_mipmap;
+uniform float dark = 1.0;
+uniform float bumpy = 1.0;
+varying vec3 world;
+varying vec3 facing;
+" + _LIGHT + "
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	facing = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	vec3 arm = texture(shine, UV).rgb;
+	float sky = sky_at(world + facing * 0.4);
+	ALBEDO = texture(paint, UV).rgb * dark;
+	NORMAL_MAP = texture(bumps, UV).rgb;
+	NORMAL_MAP_DEPTH = bumpy;
+	ROUGHNESS = arm.g;
+	SPECULAR = 0.35 + arm.b * 0.4;
+	AO = arm.r * mix(0.34, 1.0, sky);
+}"
+
 ## Open ground: bare dirt where people walk, and dead grass and needles everywhere else.
 const GROUND := "
 shader_type spatial;
@@ -292,6 +319,19 @@ static func needles() -> ShaderMaterial:
 	if not _made.has("needles"):
 		_keep("needles", from_code(NEEDLES)).set_shader_parameter("bough", load("res://textures/branch.png"))
 	return _made.needles
+
+## The material for a model whose pictures are models/<name>_paint, _bumps and _shine.
+static func real(name: String, dark := 1.0) -> ShaderMaterial:
+	var key := "real_" + name
+	if not _made.has(key):
+		var m := from_code(REAL)
+		for part: String in ["paint", "bumps", "shine"]:
+			var file := "res://models/%s_%s.jpg" % [name, part]
+			if ResourceLoader.exists(file):
+				m.set_shader_parameter(part, load(file))
+		m.set_shader_parameter("dark", dark)
+		_made[key] = _keep(key, m)
+	return _made[key]
 
 static func leaves() -> ShaderMaterial:
 	if not _made.has("leaves"):

@@ -9,8 +9,6 @@ signal died(by: String)
 const STAND := 1.68
 const CROUCH := 1.02
 const KNEEL := 0.92
-## The left hand round an upright grip: fingers across the front, thumb behind, wrist below and back.
-const WRAP := Basis(Vector3(0, -0.5, -0.866), Vector3(1, 0, 0), Vector3(0, -0.866, 0.5))
 const AIM_AT := -0.31
 
 var game: Node
@@ -120,7 +118,10 @@ var _bolt: Node3D
 var _dot: MeshInstance3D
 var _flash: MeshInstance3D
 var _left: Node3D
-var _right: Node3D
+## The shapes the left hand can take, one shown at a time.
+var _shapes := {}
+var _shape_now := ""
+var _right: MeshInstance3D
 var _roll_of_cloth: Node3D
 var _bomb: Node3D
 var _lamp := OmniLight3D.new()
@@ -161,33 +162,20 @@ func _ready() -> void:
 	camera.add_child(_torch)
 
 func _build_hands() -> void:
-	var glove := Color(0.31, 0.29, 0.25)
 	var sleeve := Color(0.25, 0.27, 0.2)
-	var dark := glove * 0.7
-	_right = Models.part("hand_r", func(b: Blocks) -> void:
-		# The palm wraps the back of the grip, and the wrist runs down from it.
-		b.loft([[Vector3(0.012, -0.12, 0.068), 0.026, 0.03], [Vector3(0.012, -0.09, 0.058), 0.034, 0.035], [Vector3(0.012, -0.055, 0.052), 0.034, 0.036], [Vector3(0.01, -0.03, 0.05), 0.026, 0.03], [Vector3(0.008, -0.018, 0.05), 0.012, 0.016]], glove, Looks.CLOTH, 12, 0.8)
-		for i in 3:
-			var y := -0.056 - i * 0.021
-			_finger(b, [Vector3(0.03, y, 0.03), Vector3(0.022, y, -0.001), Vector3(-0.012, y - 0.002, -0.006), Vector3(-0.027, y - 0.003, 0.018)], 0.0112 - i * 0.0004, glove * (1.08 - i * 0.05))
-		_finger(b, [Vector3(0.028, -0.034, 0.03), Vector3(0.027, -0.03, -0.012), Vector3(0.016, -0.032, -0.042), Vector3(0.002, -0.036, -0.046)], 0.0102, glove * 1.08)
-		_finger(b, [Vector3(0.0, -0.036, 0.072), Vector3(-0.024, -0.026, 0.05), Vector3(-0.026, -0.022, 0.012)], 0.0115, glove * 1.05)
-		b.box(Vector3(0.042, -0.066, 0.045), Vector3(0.012, 0.045, 0.045), dark))
+	_right = Models.found("hand_r")
 	camera.add_child(_right)
-	_left = Models.part("hand_l", func(b: Blocks) -> void:
-		# Palm up under the barrel, thumb along one side and fingers up the other.
-		b.loft([[Vector3(0, -0.036, -0.05), 0.028, 0.01], [Vector3(0, -0.037, -0.03), 0.036, 0.0145], [Vector3(0, -0.039, 0.03), 0.036, 0.0165], [Vector3(0, -0.043, 0.08), 0.026, 0.02]].map(Guns._level), glove, Looks.CLOTH, 12, 0.8, Guns.LEVEL)
-		for i in 4:
-			var z := -0.036 + i * 0.0225
-			_finger(b, [Vector3(0.02, -0.042, z), Vector3(0.036, -0.022, z - 0.002), Vector3(0.037, 0.004, z - 0.003), Vector3(0.029, 0.021 - 0.004 * absf(i - 1.5), z - 0.003)], 0.0112 - 0.0004 * i, glove * (1.08 - i * 0.04))
-		_finger(b, [Vector3(-0.024, -0.038, 0.038), Vector3(-0.036, -0.014, 0.018), Vector3(-0.034, 0.012, -0.016)], 0.0122, glove * 1.05)
-		b.box(Vector3(0, -0.054, 0.012), Vector3(0.05, 0.01, 0.05), dark))
+	_left = Node3D.new()
+	for shape: String in ["hand_l", "hand_l_wrap", "hand_l_two"]:
+		_shapes[shape] = Models.found(shape)
+		_left.add_child(_shapes[shape])
+	_take_shape("hand_l")
 	camera.add_child(_left)
 	var cuff := func(b: Blocks) -> void:
-		b.loft([[Vector3(0, -0.33, 0), 0.038, 0.04], [Vector3(0, -0.3, 0), 0.043, 0.045], [Vector3(0, -0.265, 0), 0.044, 0.046], [Vector3(0, -0.262, 0), 0.036, 0.038]], glove * 0.75, Looks.CLOTH, 12)
-		b.loft([[Vector3(0, -0.2, 0), 0.042, 0.045], [Vector3(0, -0.185, 0), 0.047, 0.05], [Vector3(0, -0.165, 0), 0.043, 0.046]], sleeve * 0.92, Looks.CLOTH, 12)
+		b.loft([[Vector3(0, -0.33, 0), 0.038, 0.04], [Vector3(0, -0.3, 0), 0.043, 0.045], [Vector3(0, -0.265, 0), 0.044, 0.046], [Vector3(0, -0.262, 0), 0.036, 0.038]], sleeve * 1.05, Looks.CLOTH, 20)
+		b.loft([[Vector3(0, -0.2, 0), 0.042, 0.045], [Vector3(0, -0.185, 0), 0.047, 0.05], [Vector3(0, -0.165, 0), 0.043, 0.046]], sleeve * 0.92, Looks.CLOTH, 20)
 	for i in 4:
-		var part := Models.limb("own_upper" if i % 2 == 0 else "own_fore", 0.34, 0.1 if i % 2 == 0 else 0.078, sleeve, Callable() if i % 2 == 0 else cuff)
+		var part := Models.limb("own_upper" if i % 2 == 0 else "own_fore", 0.34, 0.1 if i % 2 == 0 else 0.078, sleeve, Callable() if i % 2 == 0 else cuff, 20)
 		camera.add_child(part)
 		_arms.append(part)
 	# A bandage: the roll in one hand and the turns it leaves on the other arm.
@@ -222,14 +210,31 @@ func _build_hands() -> void:
 	for node: Node in camera.find_children("*", "MeshInstance3D", true, false):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-## A bent finger through a few points.
-static func _finger(b: Blocks, points: Array, thick: float, color: Color) -> void:
-	for i in points.size() - 1:
-		var from: Vector3 = points[i]
-		var to: Vector3 = points[i + 1]
-		var length := from.distance_to(to)
-		var r := thick * (1.0 - i * 0.07)
-		b.loft([[Vector3.DOWN * r * 0.6, r * 0.5, r * 0.5], [Vector3.ZERO, r, r], [Vector3.UP * length * 0.5, r * 0.93, r * 0.93], [Vector3.UP * length, r * 0.95, r * 0.95], [Vector3.UP * (length + r * 0.6), r * 0.5, r * 0.5]], color, Looks.CLOTH, 8, 1.0, Transform3D(Basis(Quaternion(Vector3.UP, (to - from).normalized())), from))
+func _take_shape(what: String) -> void:
+	if what == _shape_now:
+		return
+	_shape_now = what
+	for shape: String in _shapes:
+		_shapes[shape].visible = shape == what
+
+## Where the left hand rests on a gun, and which of its shapes it takes there.
+static func rest_on(id: String, mods: Dictionary) -> Array:
+	var s := Guns.spec(id)
+	if id in ["pm9", "rook"]:
+		return ["hand_l_two", Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0.02) + s.get("fist", Vector3.ZERO))]
+	if id in Guns.SMALL or mods.get("grip", "") == "vgrip":
+		var at: Vector3 = s.hold
+		if not id in Guns.SMALL:
+			at += Vector3(0, minf(-at.y, 0.0) - 0.05, 0.012)
+		return ["hand_l_wrap", Transform3D(Basis.IDENTITY, at)]
+	return ["hand_l", Transform3D(Basis.IDENTITY, s.hold)]
+
+## The left hand by itself, resting on a gun.
+static func left_on(id: String, mods: Dictionary) -> Node3D:
+	var how := rest_on(id, mods)
+	var node := Models.found(how[0])
+	node.transform = how[1]
+	return node
 
 static func grenade() -> Node3D:
 	return Models.part("grenade", func(b: Blocks) -> void:
@@ -851,13 +856,9 @@ func _view(dt: float) -> void:
 	# Slung out of the way while you look something over.
 	at += Vector3(0.24, -0.75, 0.2) * reach
 	turn += Vector3(-0.95, -0.35, -0.6) * reach
-	var rest: Vector3 = _spec.hold
-	# How the left hand sits: turned in under the barrel, or wrapped round an upright grip.
-	var rest_basis := Basis.from_euler(Vector3(0.1, -0.3, 0.14))
-	if small or gun.get("mods", {}).get("grip", "") == "vgrip":
-		rest_basis = WRAP
-		if not small:
-			rest += Vector3(-0.012, minf(-rest.y, 0.0) - 0.05, 0.012)
+	var how := rest_on(gun.id, gun.mods) if not gun.is_empty() else ["hand_l", Transform3D(Basis.IDENTITY, _spec.hold)]
+	var rest: Vector3 = how[1].origin
+	var rest_basis: Basis = how[1].basis
 	var hand := rest
 	var hand_turn := Vector3.ZERO
 	## How far the left hand has let go of the gun.
@@ -889,7 +890,7 @@ func _view(dt: float) -> void:
 		turn += Vector3(0.28, 0.12, -0.5)
 		var port: Vector3 = _spec.mag
 		hand = Enemy.keys(t, [[0.0, port + Vector3(0, -0.05, 0.03)], [0.28, Vector3(-0.08, -0.36, 0.16)], [0.36, Vector3(-0.08, -0.36, 0.16)], [0.62, port + Vector3(0, -0.05, 0.02)], [0.78, port + Vector3(0, -0.015, -0.03)], [1.0, port + Vector3(0, -0.05, 0.03)]])
-		hand_turn = Vector3(0.5, 0.1, 0.9)
+		hand_turn = Vector3(0.7, -0.3, -0.3)
 		off = 1.0
 		at.y += _bump(t, 0.76, 0.15) * 0.012
 	elif reloading > 0.0:
@@ -919,8 +920,8 @@ func _view(dt: float) -> void:
 		else:
 			stops.append_array([[1.5, on_mag], [1.85, rest]])
 		hand = Enemy.keys(t, stops)
-		var grip := Vector3(0.35, 0.1, 0.5)
-		hand_turn = Enemy.keys(t, [[0.0, Vector3.ZERO], [0.28, grip], [1.46, grip], [1.68, Vector3(0.1, 0.3, -1.1) if _empty else Vector3.ZERO], [1.95, Vector3(0.1, 0.3, -1.1) if _empty else Vector3.ZERO], [2.25, Vector3.ZERO]])
+		var grip := Vector3(-0.1, -0.35, 0.1)
+		hand_turn = Enemy.keys(t, [[0.0, Vector3.ZERO], [0.28, grip], [1.46, grip], [1.68, Vector3(-0.3, -0.5, -0.3) if _empty else Vector3.ZERO], [1.95, Vector3(-0.3, -0.5, -0.3) if _empty else Vector3.ZERO], [2.25, Vector3.ZERO]])
 		off = Enemy.keys(t, [[0.0, 0.0], [0.26, 1.0], [end - 0.55, 1.0], [end - 0.2, 0.0]])
 		if t > 0.42 and t < 1.22:
 			mag_at = hand - on_mag
@@ -941,7 +942,7 @@ func _view(dt: float) -> void:
 	_bolt.position.z = bolt_at
 	var held := _gun.transform
 	var left := held * Transform3D(rest_basis.slerp(Basis.from_euler(hand_turn), clampf(off, 0.0, 1.0)), hand)
-	var right := held
+	var right := held * Transform3D(Basis.IDENTITY, _spec.get("fist", Vector3.ZERO))
 	if grab > 0.0:
 		var knob: Vector3 = _spec.bolt
 		right = held.interpolate_with(held * Transform3D(Basis.from_euler(Vector3(0.2, -0.2, 0.5)), knob + Vector3(0.015, 0.05, 0.03 + bolt_at)), grab)
@@ -960,8 +961,10 @@ func _view(dt: float) -> void:
 		var tug := _bump(heal_t, 2.45, 0.22)
 		left = left.interpolate_with(Transform3D(Basis.from_euler(Vector3(0.35, -1.25, 0.2)), Vector3(0.1 - 0.02 * tug, -0.1 + sin(heal_t * 7.0) * 0.004, -0.43)), busy)
 	_left.transform = left
+	# It closes round whatever it is holding.
+	_take_shape("hand_l_wrap" if (reloading > 0.0 and off > 0.45) or busy > 0.4 or _throw <= 0.62 else how[0])
 	world = camera.global_transform
-	Models.reach(_arms[2], _arms[3], 0.34, 0.34, world * Vector3(-0.2, -0.36, -0.1).lerp(Vector3(-0.36, -0.2, -0.2), busy).lerp(Vector3(-0.24, -0.26, -0.12), reach), world * (left * Vector3(-0.004, -0.045, 0.075)), world.basis * Vector3(-0.6, -1.0, 0.1))
+	Models.reach(_arms[2], _arms[3], 0.34, 0.34, world * Vector3(-0.2, -0.36, -0.1).lerp(Vector3(-0.36, -0.2, -0.2), busy).lerp(Vector3(-0.24, -0.26, -0.12), reach), world * (left * (_shapes[_shape_now].mesh.get_meta("wrist") as Vector3)), world.basis * Vector3(-0.6, -1.0, 0.1))
 	_roll_of_cloth.visible = busy > 0.3
 	if busy > 0.0:
 		var wound := smoothstep(0.55, 2.3, heal_t)
@@ -975,7 +978,7 @@ func _view(dt: float) -> void:
 		var facing := Basis.from_euler(Vector3(-0.2 + sin(angle) * 0.35, 0.5, 0.9 + cos(angle) * 0.4))
 		right = right.interpolate_with(Transform3D(facing, hold - facing * Vector3(-0.03, -0.05, -0.02)), busy)
 	_right.transform = right
-	Models.reach(_arms[0], _arms[1], 0.34, 0.34, world * Vector3(0.21, -0.38, 0.06).lerp(Vector3(0.22, -0.28, -0.08), reach), world * (right * Vector3(0.012, -0.095, 0.095)), world.basis * Vector3(0.7, -1.0, 0.2))
+	Models.reach(_arms[0], _arms[1], 0.34, 0.34, world * Vector3(0.21, -0.38, 0.06).lerp(Vector3(0.22, -0.28, -0.08), reach), world * (right * (_right.mesh.get_meta("wrist") as Vector3)), world.basis * Vector3(0.7, -1.0, 0.2))
 	# The dot sits where the eye's line, parallel to the bore, crosses the glass.
 	var eye_in_gun := _gun.transform.affine_inverse() * Vector3.ZERO
 	_dot.position = Vector3(eye_in_gun.x, eye_in_gun.y, -0.075)
