@@ -2,7 +2,7 @@ class_name Looks
 ## Shared materials. One shader paints nearly everything, so there is little to switch between.
 
 ## The surfaces in textures/surfaces.png, from top to bottom.
-enum { PAINT, PLASTER, BRICK, STEEL, PLANKS, CLOTH, DIRT, TURF, PAVING, SHEET, BARK, GUNMETAL, SKIN }
+enum { PAINT, PLASTER, BRICK, STEEL, PLANKS, CLOTH, DIRT, TURF, PAVING, SHEET, BARK, GUNMETAL, SKIN, WATER }
 
 ## Metres of wall that one square of texture covers.
 const TILE := 1.6
@@ -33,14 +33,14 @@ varying vec3 world;
 varying vec3 facing;
 varying flat int stuff;
 " + _LIGHT + "
-const vec4 UNDER[13] = vec4[13](vec4(0.12, 0.11, 0.1, 0.35), vec4(0.15, 0.13, 0.115, 0.8), vec4(0.17, 0.165, 0.155, 0.9), vec4(0.115, 0.06, 0.035, 0.9),
+const vec4 UNDER[14] = vec4[14](vec4(0.12, 0.11, 0.1, 0.35), vec4(0.15, 0.13, 0.115, 0.8), vec4(0.17, 0.165, 0.155, 0.9), vec4(0.115, 0.06, 0.035, 0.9),
 	vec4(0.16, 0.15, 0.14, 0.5), vec4(0.06, 0.055, 0.045, 0.45), vec4(0.17, 0.16, 0.145, 0.5), vec4(0.1, 0.095, 0.05, 0.3), vec4(0.1, 0.1, 0.098, 0.2),
-	vec4(0.115, 0.06, 0.035, 0.9), vec4(0.1, 0.11, 0.08, 0.4), vec4(0.05, 0.045, 0.04, 0.35), vec4(0.1, 0.07, 0.055, 0.2));
+	vec4(0.115, 0.06, 0.035, 0.9), vec4(0.1, 0.11, 0.08, 0.4), vec4(0.05, 0.045, 0.04, 0.35), vec4(0.1, 0.07, 0.055, 0.2), vec4(0.0));
 // How far each one is spread out
-const float SCALE[13] = float[13](1.3, 1.9, 1.0, 1.4, 1.0, 0.5, 1.0, 1.0, 1.7, 1.2, 0.7, 0.4, 0.3);
+const float SCALE[14] = float[14](1.3, 1.9, 1.0, 1.4, 1.0, 0.5, 1.0, 1.0, 1.7, 1.2, 0.7, 0.4, 0.3, 1.0);
 // Roughness, shine, and how deep the bumps look
-const vec3 FEEL[13] = vec3[13](vec3(0.7, 0.35, 0.7), vec3(0.95, 0.15, 0.55), vec3(0.95, 0.15, 0.9), vec3(0.62, 0.4, 0.55), vec3(0.88, 0.2, 1.0), vec3(0.98, 0.1, 0.8),
-	vec3(1.0, 0.1, 1.0), vec3(1.0, 0.05, 1.0), vec3(0.93, 0.2, 0.9), vec3(0.6, 0.5, 1.0), vec3(1.0, 0.1, 1.0), vec3(0.42, 0.75, 0.6), vec3(0.72, 0.3, 0.6));
+const vec3 FEEL[14] = vec3[14](vec3(0.7, 0.35, 0.7), vec3(0.95, 0.15, 0.55), vec3(0.95, 0.15, 0.9), vec3(0.62, 0.4, 0.55), vec3(0.88, 0.2, 1.0), vec3(0.98, 0.1, 0.8),
+	vec3(1.0, 0.1, 1.0), vec3(1.0, 0.05, 1.0), vec3(0.93, 0.2, 0.9), vec3(0.6, 0.5, 1.0), vec3(1.0, 0.1, 1.0), vec3(0.42, 0.75, 0.6), vec3(0.72, 0.3, 0.6), vec3(0.3, 0.14, 0.0));
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -68,6 +68,22 @@ void fragment() {
 		feel = mix(feel, vec3(0.12, 0.6, 0.05), pool);
 		feel.x -= wet * 0.25 * smoothstep(0.6, 1.0, sky);
 		EMISSION = vec3(0.3, 0.33, 0.35) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * pool * 0.55;
+	}
+	if (stuff == 13) {
+		// Slow ripples, dark straight down and gray with sky farther off. Fine ones fade out before they shimmer.
+		float near = 1.0 - smoothstep(6.0, 45.0, -VERTEX.z);
+		vec2 q = world.xz;
+		vec2 drift = vec2(0.02, 0.035) * TIME;
+		float h = texture(noise, q * 0.06 + drift).r + texture(noise, q * 0.17 - drift.yx * 1.6).r * 0.5 * near;
+		float hx = texture(noise, (q + vec2(0.25, 0.0)) * 0.06 + drift).r + texture(noise, (q + vec2(0.25, 0.0)) * 0.17 - drift.yx * 1.6).r * 0.5 * near;
+		float hz = texture(noise, (q + vec2(0.0, 0.25)) * 0.06 + drift).r + texture(noise, (q + vec2(0.0, 0.25)) * 0.17 - drift.yx * 1.6).r * 0.5 * near;
+		vec3 n = normalize(vec3((h - hx) * 0.55, 1.0, (h - hz) * 0.55));
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		float graze = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+		base = COLOR.rgb * 0.16;
+		t = vec4(0.5, 0.5, 0.5, 0.0);
+		// Lit by the same light as everything else, so it goes dark at night.
+		base += vec3(0.42, 0.46, 0.48) * graze * 0.75;
 	}
 	// A light edge keeps people from melting into the background.
 	EMISSION += base * rim * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * sky + vec3(0.9, 0.85, 0.75) * heat;
@@ -281,6 +297,56 @@ static func leaves() -> ShaderMaterial:
 	if not _made.has("leaves"):
 		_made.leaves = from_code(LEAVES)
 	return _made.leaves
+
+## Burning powder: ragged tongues seen from the front on the left half, and thrown forward on the right half.
+static func fire(which: int) -> StandardMaterial3D:
+	var key := "fire%d" % which
+	if not _made.has(key):
+		var grain := FastNoiseLite.new()
+		grain.seed = 11 + which * 7
+		grain.frequency = 0.045
+		grain.fractal_octaves = 3
+		var image := Image.create(192, 96, false, Image.FORMAT_RGBA8)
+		for y in 96:
+			for x in 96:
+				var to := Vector2(x - 47.5, y - 47.5) / 48.0
+				var r := to.length()
+				var way := to.normalized() if r > 0.01 else Vector2.RIGHT
+				# Long and short tongues around the middle.
+				var reach := 0.42 + 0.75 * grain.get_noise_2d(way.x * 30.0 + 200.0, way.y * 30.0)
+				var heat := clampf(1.0 - r / maxf(reach, 0.16) + 0.5 * grain.get_noise_2d(x * 1.6, y * 1.6), 0.0, 1.0) * smoothstep(1.0, 0.7, r)
+				image.set_pixel(x, y, _burn(heat))
+				# Along the barrel it starts narrow, swells and tears apart.
+				var u := x / 95.0
+				var wide := 0.1 + 0.55 * sin(minf(u * 2.6, PI)) * (0.75 + grain.get_noise_2d(x * 1.3, 400.0))
+				var side := absf(to.y + 0.3 * u * grain.get_noise_2d(x * 1.1, 700.0))
+				var jet := clampf(1.0 - side / maxf(wide, 0.02) + 0.55 * grain.get_noise_2d(x * 1.2 + 300.0, y * 2.2), 0.0, 1.0) * smoothstep(1.0, 0.45, u) * smoothstep(0.0, 0.04, u)
+				image.set_pixel(x + 96, y, _burn(jet * smoothstep(1.0, 0.8, absf(to.y))))
+		var m := glow(Color.WHITE, true)
+		m.albedo_texture = ImageTexture.create_from_image(image)
+		_made[key] = m
+	return _made[key]
+
+static func _burn(heat: float) -> Color:
+	var c := Color(0.75, 0.2, 0.04).lerp(Color(1.0, 0.55, 0.16), smoothstep(0.1, 0.45, heat)).lerp(Color(1.0, 0.93, 0.74), smoothstep(0.4, 0.8, heat))
+	return Color(c, smoothstep(0.0, 0.4, heat))
+
+## The shape the fire is drawn on: one square across the muzzle and two along the barrel, `long` meters forward.
+static func fire_shape(across: float, long: float) -> ArrayMesh:
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, left: float) -> void:
+		var at: Array[Vector3] = [a, b, c, a, c, d]
+		var uv: Array[Vector2] = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]
+		for i in 6:
+			t.set_uv(Vector2(left + uv[i].x * 0.5, uv[i].y))
+			t.add_vertex(at[i])
+	var h := across / 2
+	quad.call(Vector3(-h, h, -0.03), Vector3(h, h, -0.03), Vector3(h, -h, -0.03), Vector3(-h, -h, -0.03), 0.0)
+	for side: Vector3 in [Vector3.UP, Vector3.RIGHT]:
+		var s := side * h * 0.7
+		quad.call(s, s + Vector3(0, 0, -long), -s + Vector3(0, 0, -long), -s, 0.5)
+	return t.commit()
 
 static func glow(color: Color, add := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

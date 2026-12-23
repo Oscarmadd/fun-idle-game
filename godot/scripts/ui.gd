@@ -22,12 +22,11 @@ static var _fonts := {}
 static func font(heavy := false) -> Font:
 	return load("res://fonts/Inter-SemiBold.otf" if heavy else "res://fonts/Inter-Medium.otf")
 
-## Narrow and heavy, for titles. `open` puts more air between the letters.
+## Heavier, for titles. `open` puts more air between the letters, which only small capitals need.
 static func title_font(open := 0) -> Font:
 	if not _fonts.has(open):
 		var f := FontVariation.new()
-		f.base_font = load("res://fonts/InterDisplay-Bold.otf")
-		f.variation_transform = Transform2D(Vector2(0.84, 0), Vector2(0, 1), Vector2.ZERO)
+		f.base_font = load("res://fonts/InterDisplay-Bold.otf") if open == 0 else font(true)
 		f.spacing_glyph = open
 		_fonts[open] = f
 	return _fonts[open]
@@ -53,6 +52,8 @@ static func look() -> Theme:
 	_look = Theme.new()
 	_look.default_font = font()
 	_look.default_font_size = 16
+	# Signs in the world and anything without a theme use it too.
+	ThemeDB.fallback_font = font(true)
 	_look.set_color("font_color", "Label", INK)
 	for type: String in ["Button", "OptionButton"]:
 		_look.set_color("font_color", type, INK)
@@ -94,19 +95,19 @@ static func look() -> Theme:
 ## A large title.
 static func title(to: Control, text: String, size := 26, color := INK) -> Label:
 	var l := label(to, text, size, color)
-	l.add_theme_font_override("font", title_font(1))
+	l.add_theme_font_override("font", title_font())
 	return l
 
 ## The small heading over a group of things.
 static func heading(to: Control, text: String, color := DIM) -> Label:
-	var l := label(to, text.to_upper(), 13, color)
-	l.add_theme_font_override("font", title_font(2))
+	var l := label(to, text.to_upper(), 12, color)
+	l.add_theme_font_override("font", title_font(1))
 	return l
 
 ## The one button on a page that moves things along.
 static func main_button(to: Control, text: String, press: Callable, off := false, size := 20) -> Button:
 	var b := button(to, text, press, off)
-	b.add_theme_font_override("font", title_font(1))
+	b.add_theme_font_override("font", title_font())
 	b.add_theme_font_size_override("font_size", size)
 	for state: Array in [["normal", ACCENT], ["hover", ACCENT.lightened(0.3)], ["pressed", ACCENT.darkened(0.15)]]:
 		b.add_theme_stylebox_override(state[0], _wide(state[1]))
@@ -264,6 +265,30 @@ static func picture(to: Control, id: String, size := Vector2(64, 48)) -> Texture
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	to.add_child(t)
 	return t
+
+## Everything behind it out of focus and darker. Put it first in a screen that covers the view.
+static func blurred(light: float, soft := 1.0) -> ColorRect:
+	var r := ColorRect.new()
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.material = Looks.from_code("
+shader_type canvas_item;
+uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
+uniform float light = 0.4;
+uniform float soft = 1.0;
+void fragment() {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 12; i++) {
+		float a = float(i) * 2.4;
+		sum += textureLod(screen, SCREEN_UV + vec2(cos(a), sin(a)) * sqrt(float(i) + 0.5) * vec2(0.0034, 0.006) * soft, 3.5 * soft).rgb;
+	}
+	sum /= 12.0;
+	sum = mix(sum, vec3(dot(sum, vec3(0.3, 0.55, 0.15))), 0.35);
+	COLOR = vec4(sum * light * (1.15 - 0.6 * length(UV - 0.5)), 1.0);
+}")
+	r.material.set_shader_parameter("light", light)
+	r.material.set_shader_parameter("soft", soft)
+	return r
 
 static func clear(of: Control) -> void:
 	for c in of.get_children():

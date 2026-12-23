@@ -27,6 +27,11 @@ var gear := "":
 		_tint.material.set_shader_parameter("ink", Color(0.45, 1.0, 0.5) if to == "nvg" else Color(0.85, 0.92, 1.0))
 var _tint := ColorRect.new()
 
+## Seconds since this raid began, for the opening.
+var _open := 99.0
+## What the opening says: where, and under what sky.
+var opening := ["", ""]
+
 ## Seconds left to show each part of the display.
 var _up := { body = 0.0, gun = 0.0, way = 0.0 }
 var _shown := { body = 0.0, gun = 0.0, way = 0.0 }
@@ -100,6 +105,7 @@ func reset() -> void:
 	_red = 0.0
 	_marker = 0.0
 	_last.clear()
+	_open = 0.0
 	check()
 	_up.way = 12.0
 
@@ -138,6 +144,7 @@ func note(text: String) -> void:
 
 func _process(dt: float) -> void:
 	_marker -= dt
+	_open += minf(dt, 0.05)
 	_red = maxf(0.0, _red - dt * 1.3)
 	for list: Array in [_wounds, _notes]:
 		for i in range(list.size() - 1, -1, -1):
@@ -151,7 +158,8 @@ func _process(dt: float) -> void:
 func _text(at: Vector2, text: String, height := 18, color := INK, align := 0) -> void:
 	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
 	color.a *= _fade
-	var x := at.x - wide * align * 0.5
+	var x := roundf(at.x - wide * align * 0.5)
+	at.y = roundf(at.y)
 	draw_string_outline(_font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 4, Color(0, 0, 0, color.a * 0.5))
 	draw_string(_font, Vector2(x, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, color)
 
@@ -178,6 +186,16 @@ func _draw() -> void:
 	var red := clampf(_red * 0.5 + maxf(0.0, hurt - 0.5) * 0.9, 0.0, 0.85)
 	if red > 0.01:
 		draw_texture_rect(_vignette, Rect2(Vector2.ZERO, area), false, Color(0.45, 0.04, 0.02, red))
+	if _open < 6.0 and game.dying <= 0.0:
+		# Your eyes open, and you are told where you are.
+		draw_rect(Rect2(Vector2.ZERO, area), Color(0.015, 0.017, 0.015, 1.0 - smoothstep(0.35, 1.7, _open)))
+		_fade = smoothstep(0.3, 1.0, _open) * (1.0 - smoothstep(4.4, 5.8, _open))
+		var spot := Vector2(72, area.y * 0.62)
+		var big := Ui.title_font()
+		draw_string_outline(big, spot, opening[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 4, Color(0, 0, 0, 0.45 * _fade))
+		draw_string(big, spot, opening[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(INK, _fade))
+		_text(spot + Vector2(1, 30), opening[1], 17, Color(INK, 0.8))
+		_fade = 1.0
 	if game.dying > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, area), Color(0, 0, 0, smoothstep(1.2, 0.0, game.dying) * 0.75))
 		return
@@ -192,36 +210,37 @@ func _draw() -> void:
 	for hit in _wounds:
 		var to: Vector3 = hit.from - p.global_position
 		var a := -(atan2(-to.x, -to.z) - p.yaw) - PI / 2
-		draw_arc(mid, 120, a - 0.28, a + 0.28, 14, Color(0.8, 0.16, 0.1, minf(1.0, hit.left)), 6.0)
-	# Bottom left: you, part by part. The bag pushes it over.
-	var aside := 420.0 if game.bag_open else 0.0
-	var low := Vector2(118 + aside, area.y - 34)
+		# A soft smear on the side it came from.
+		for i in 6:
+			draw_arc(mid, 168 + i * 3, a - 0.3 + i * 0.035, a + 0.3 - i * 0.035, 18, Color(0.62, 0.09, 0.05, 0.2 * minf(1.0, hit.left)), 14.0 - i * 2.0)
+	if game.bag_open:
+		return
+	# Bottom left: you, part by part.
+	var low := Vector2(80, area.y - 34)
 	_fade = _shown.body
 	if _fade > 0.01:
-		_figure(Vector2(28 + aside, area.y - 142), p.body)
-		_text(low + Vector2(0, -66), "%d" % ceili(p.health), 24, BAD if p.health < 40.0 else INK)
-		_gear(low + Vector2(0, -44), Body.HELMETS, p.body.helmet, p.body.helmet_left)
-		_gear(low + Vector2(0, -26), Body.ARMORS, p.body.armor, p.body.armor_left)
-		_text(low + Vector2(0, -4), "Bandages %d  [X]     Medkits %d  [Q]     Grenades %d  [G]" % [p.bandages, p.medkits, p.grenades], 14, INK if p.bandages + p.medkits > 0 else DIM)
+		Outfit.paint(self, Vector2(24, area.y - 134), 0.42, p.body, 0.72 * _fade)
+		_text(low + Vector2(0, -36), "%d" % ceili(p.health), 20, BAD if p.health < 40.0 else INK)
+		_gear(low + Vector2(0, -18), Body.HELMETS, p.body.helmet, p.body.helmet_left)
+		_gear(low, Body.ARMORS, p.body.armor, p.body.armor_left)
+		_quick(Vector2(mid.x, area.y - 70), p)
 	_fade = 1.0
 	if p.body.bleeding > 0:
-		_text(low + Vector2(52, -66), "Bleeding  [X]", 16, Color(BAD.lightened(0.25), 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008)))
+		_text(low + Vector2(44, -36), "Bleeding  [X]", 16, Color(BAD.lightened(0.25), 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008)))
 	var breath: float = p.stamina / Tune.PLAYER.stamina
 	if breath < 0.98:
 		_fade = clampf((0.98 - breath) * 8.0, 0.0, 1.0)
-		_bar(Vector2(28 + aside, area.y - 20), 150, 2, breath, Color(0.7, 0.7, 0.62))
+		_bar(Vector2(28, area.y - 18), 150, 2, breath, Color(0.7, 0.7, 0.62))
 	# Bottom right: the gun
 	var right := Vector2(area.x - 28, area.y - 26)
 	_fade = _shown.gun
-	if not p.gun.is_empty() and not game.bag_open and _fade > 0.01:
+	if not p.gun.is_empty() and _fade > 0.01:
 		_text(right + Vector2(0, -22), "%d / %d" % [p.mag, p.spare], 26, BAD.lightened(0.15) if p.mag <= p.stats.mag * 0.2 else INK, 2)
 		_text(right, "%s, %s rounds" % [Data.name_of(p.gun.id), Data.all.ammo[p.gun.loaded.type].name.to_lower()], 14, DIM, 2)
 		var other: Variant = p.bag.kit["second" if p.slot == "gun" else "gun"]
 		if other != null:
 			_text(right + Vector2(0, -54), "[%d] %s" % [2 if p.slot == "gun" else 1, Data.name_of(other.id)], 14, DIM, 2)
 	_fade = 1.0
-	if game.bag_open:
-		return
 	if p.healing > 0.0:
 		_text(mid + Vector2(0, 90), "Using a %s" % p.using, 15, INK, 1)
 		_bar(mid + Vector2(-70, 100), 140, 2, 1.0 - p.healing / p.heal_full, INK)
@@ -276,23 +295,28 @@ func _name_tag(who: Enemy, eye: Camera3D) -> void:
 	draw_string(_font, at + Vector2(-wide / 2, -14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-5, -6), at + Vector2(5, -6), at]), c)
 
+## What is one key press away, along the bottom.
+func _quick(at: Vector2, p: Player) -> void:
+	var row := [["1", p.bag.kit.gun, 1, 104.0], ["2", p.bag.kit.second, 1, 104.0], ["X", "bandage", p.bandages, 48.0], ["Q", "medkit", p.medkits, 48.0], ["G", "grenade", p.grenades, 48.0]]
+	var x := at.x - 186.0
+	for one: Array in row:
+		var r := Rect2(x, at.y, one[3], 48)
+		x += one[3] + 5
+		var id: String = one[1] if one[1] is String else (one[1].id if one[1] != null else "")
+		var have: bool = id != "" and one[2] > 0
+		draw_rect(r, Color(0.02, 0.022, 0.02, 0.5 * _fade))
+		draw_rect(r, Color(1, 1, 1, (0.4 if one[0] == ("1" if p.slot == "gun" else "2") else 0.12) * _fade), false, 1.0)
+		if id != "":
+			var icon := Data.icon(id)
+			var k := minf((r.size.x - 12) / icon.get_width(), (r.size.y - 18) / icon.get_height())
+			draw_texture_rect(icon, Rect2(r.get_center() - icon.get_size() * k / 2, icon.get_size() * k), false, Color(1, 1, 1, (0.9 if have else 0.2) * _fade))
+		_text(r.position + Vector2(4, 13), one[0], 11, DIM)
+		if one[1] is String:
+			_text(Vector2(r.end.x - 4, r.end.y - 5), str(one[2]), 13, INK if have else DIM, 2)
+
 func _gear(at: Vector2, table: Dictionary, id: String, left: float) -> void:
 	if id == "":
 		return
 	var share: float = left / table[id].points
 	_text(at, "%s (class %d)" % [table[id].name, table[id].grade], 13, INK if share > 0.0 else DIM)
 	_bar(at + Vector2(170, -6), 44, 3, share, Color(0.6, 0.62, 0.6))
-
-func _figure(at: Vector2, body: Body) -> void:
-	# A plain outline of a person, darker red the worse each part is.
-	for piece: Array in [["head", [36, 0, 45, 5, 44, 17, 36, 23, 28, 17, 27, 5]], ["chest", [30, 25, 42, 25, 56, 30, 53, 58, 19, 58, 16, 30]], ["stomach", [20, 60, 52, 60, 53, 80, 19, 80]],
-			["arm_l", [14, 31, 17, 58, 10, 84, 4, 83, 7, 40]], ["arm_r", [58, 31, 65, 40, 68, 83, 62, 84, 55, 58]], ["leg_l", [19, 82, 35, 82, 33, 128, 23, 128]], ["leg_r", [37, 82, 53, 82, 49, 128, 39, 128]]]:
-		var share: float = body.hp[piece[0]] / Body.PARTS[piece[0]].hp
-		var c := Color(0.09, 0.06, 0.055) if share <= 0.0 else BAD.lerp(Color(0.62, 0.62, 0.56), share)
-		var line := PackedVector2Array()
-		for i in range(0, piece[1].size(), 2):
-			line.append(at + Vector2(piece[1][i], piece[1][i + 1]) * 0.86)
-		draw_colored_polygon(line, Color(c, 0.75 * _fade))
-		if share <= 0.0:
-			line.append(line[0])
-			draw_polyline(line, Color(BAD, _fade), 1.5)

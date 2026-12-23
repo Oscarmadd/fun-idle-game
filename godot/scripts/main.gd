@@ -68,6 +68,7 @@ var _air := WorldEnvironment.new()
 var _scene := Camera3D.new()
 var _bombs: Array[Dictionary] = []
 var _rustle := 0.0
+var _scene_at := Vector3.ZERO
 ## Seconds since the search began.
 var _looked := 0.0
 ## The scavenger you are looking at on a scav run, and for how much longer their label stays up.
@@ -124,6 +125,7 @@ func _ready() -> void:
 	fx.warm(_scene.global_position - _scene.global_basis.z * 5.0)
 	screens.visible = false
 	menu.open()
+	menu.home()
 
 func quit(how: String) -> void:
 	_record(how)
@@ -189,9 +191,9 @@ func _weather() -> void:
 	var e := _air.environment
 	var gloom: float = { clear = 0.0, rain = 0.45, fog = 0.3, storm = 0.8 }[raid.weather]
 	_sun.light_color = Color(0.55, 0.68, 1.0) if night else Color(1.0, 0.93, 0.82).lerp(Color(0.85, 0.9, 0.95), gloom)
-	_sun.light_energy = (0.62 if night else 1.6) * (1.0 - gloom * 0.75)
+	_sun.light_energy = (0.62 if night else 1.95) * (1.0 - gloom * 0.75)
 	e.ambient_light_color = Color(0.32, 0.42, 0.6) if night else Color(0.60, 0.66, 0.72)
-	_ambient = (0.68 if night else 0.92) * (1.0 - gloom * 0.12)
+	_ambient = (0.68 if night else 0.78) * (1.0 - gloom * 0.12)
 	e.ambient_light_energy = _ambient
 	e.fog_light_color = Color(0.06, 0.08, 0.11) if night else Color(0.53, 0.55, 0.545).lerp(Color(0.36, 0.385, 0.4), maxf(gloom, 0.75 if raid.weather == "fog" else 0.0))
 	_haze = { clear = 0.0042, rain = 0.0085, fog = 0.026, storm = 0.014 }[raid.weather]
@@ -340,6 +342,7 @@ func load_map(id: String) -> void:
 func _look_over() -> void:
 	_scene.position = world.view[0]
 	_scene.look_at(world.view[1])
+	_scene_at = _scene.rotation
 
 func start(setup := {}) -> void:
 	raid = setup if not setup.is_empty() else profile.raid_setup()
@@ -360,6 +363,7 @@ func start(setup := {}) -> void:
 	_fill()
 	_weather()
 	hud.reset()
+	hud.opening = [world.title, "%s%s. %d minutes to get out." % ["Scav run. " if raid.scav else "", ("Night, " + str(Data.all.weather[raid.weather].name).to_lower()) if raid.night else Data.all.weather[raid.weather].name, roundi(Data.all.limit / 60.0)]]
 	bag.shut()
 	kill_list = []
 	tally = { searched = 0, containers = 0, vaults = 0, places = [], longest = 0.0 }
@@ -658,6 +662,10 @@ func _blast(at: Vector3) -> void:
 			player.take_hit(part[0], Data.all.grenade.damage * mine * part[1], 3.0, at, "your own grenade")
 
 func _process(dt: float) -> void:
+	if menu.visible:
+		# The view behind the menu never quite stands still.
+		var t := Time.get_ticks_msec() * 0.001
+		_scene.rotation = _scene_at + Vector3(sin(t * 0.11) * 0.012, sin(t * 0.07) * 0.05, 0)
 	meter.tick(running and not bag_open, clock)
 	if not running:
 		return
@@ -790,8 +798,8 @@ func _search(dt: float) -> void:
 	searching.nudge(0.6 if busy else 0.0)
 	_rustle -= dt
 	if busy and _rustle <= 0.0:
-		_rustle = randf_range(0.65, 0.95)
-		sfx.near("search", -9.0, 0.12)
+		_rustle = randf_range(0.9, 1.3)
+		sfx.near("search", -17.0, 0.12)
 	if not busy and not searching.has_meta("seen"):
 		searching.set_meta("seen", true)
 		tally.searched += 1
@@ -854,6 +862,21 @@ func _end(won: bool, by := "") -> void:
 			item.erase("hid")
 	var report := profile.finish_scav(r, raid.kit) if raid.scav else profile.finish_raid(r)
 	menu.open(report)
+	_dip()
+
+## Comes up out of black after a raid, instead of cutting straight to the results.
+func _dip() -> void:
+	if quiet:
+		return
+	var cover := ColorRect.new()
+	cover.color = Color(0.015, 0.017, 0.015)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.get_parent().add_child(cover)
+	var t := create_tween()
+	t.tween_interval(0.25)
+	t.tween_property(cover, "color:a", 0.0, 0.7)
+	t.tween_callback(cover.queue_free)
 
 ## Writes down how the raid ran, once, and returns it in words.
 func _record(how: String) -> String:

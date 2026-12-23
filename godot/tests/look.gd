@@ -30,6 +30,7 @@ func _shot(title: String) -> void:
 	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [out, title], 0.85)
 
 func menus() -> void:
+	await _shot("menu_home")
 	var own: Profile = main.profile
 	own.money = 400000
 	own.level = 16
@@ -90,12 +91,30 @@ func raid() -> void:
 	for part: String in main.hud._up:
 		main.hud._up[part] = 0.0
 		main.hud._shown[part] = 0.0
+	main.hud._open = 99.0
 	await _shot("raid_quiet")
 	await _wait(24)
 	main.open_bag(null)
 	await _wait(6)
 	await _shot("raid_bag")
+	main.bag.board.select(p.gun.uid)
+	await _wait(4)
+	await _shot("raid_inspect")
+	main.bag.board.select(0)
+	p.body.hp.chest = 41.0
+	p.body.hp.leg_l = 0.0
 	main.close_bag()
+	p.global_position = main.boxes[0].global_position + Vector3(0.9, 0.1, 0)
+	await _wait(3)
+	main.searching = main.boxes[0]
+	main.boxes[0].loot = Haul.box(Data.open_container(main.boxes[0].type, main.profile.luck) + [Data.make("bolts"), Data.make("scope8")])
+	main.open_bag(main.boxes[0])
+	await _wait(20)
+	await _shot("raid_loot")
+	main.close_bag()
+	main.hud.check()
+	await _wait(24)
+	await _shot("raid_check")
 	main.start(main.profile.scav_setup())
 	p.bot = { ready = true }
 	var e: Enemy = main.enemies.filter(func(x: Enemy) -> bool: return x.kind == "scav")[0]
@@ -258,3 +277,57 @@ func people() -> void:
 			for c in get_children():
 				if c is Enemy:
 					c.free()
+
+## How each gun is held: at the hip, walking, running, aiming, firing and loading. Nothing else is drawn, so it is quick.
+func hold() -> void:
+	var only := OS.get_cmdline_user_args().slice(2)
+	for id: String in only if not only.is_empty() else Data.all.guns.keys():
+		_begin(_kit(id))
+		main.world.visible = false
+		main.hud.visible = false
+		for e: Enemy in main.enemies:
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+			e.global_position.y -= 50
+		p.gun.loaded.n = p.stats.mag
+		for pose: Array in [["hip", { ready = true }, 40], ["walk", { ready = true, move = Vector2(0, -1) }, 17], ["walk2", { ready = true, move = Vector2(0, -1) }, 9],
+				["run", { ready = true, move = Vector2(0, -1), run = true }, 26], ["run2", { ready = true, move = Vector2(0, -1), run = true }, 10], ["aim", { ready = true, aim = true }, 45]]:
+			p.bot = pose[1]
+			await _wait(pose[2])
+			await _shot("hold_%s_%s" % [id, pose[0]])
+		p.bot = { ready = true }
+		await _wait(25)
+		p.bot = { ready = true, fire = true }
+		await _wait(1)
+		p._flash_time = 1.0
+		p._flash.visible = true
+		await _shot("hold_%s_fire" % id)
+		p.bot = { ready = true }
+		await _wait(90)
+		p.gun.loaded.n = 0
+		p.reload()
+		for i in 5:
+			await _wait(int(p._reload_full * 60.0 / 5.5) - 2)
+			await _shot("hold_%s_load%d" % [id, i])
+
+## The first seconds of a raid, and the water.
+func opening() -> void:
+	_begin(_kit("kr5"))
+	p.bot = { ready = true }
+	for spot: Array in [["valley", Vector3(0, 0, 6)], ["docks", Vector3(-60, 0, 57)]]:
+		var setup: Dictionary = main.profile.raid_setup()
+		setup.kit = _kit("breaker")
+		setup.map = spot[0]
+		setup.weather = "clear"
+		main.start(setup)
+		main.hud._open = 99.0
+		p.bot = { ready = true }
+		p.set_physics_process(false)
+		var at: Vector3 = spot[1]
+		if spot[0] == "valley":
+			at.x = main.world.river_x(6.0) - main.world.river_wide * 0.5 - 2.5
+		p.global_position = at
+		p._was = at
+		p.yaw = -PI / 2 - 0.5 if spot[0] == "valley" else PI
+		p.pitch = -0.12
+		await _wait(20)
+		await _shot("water_" + spot[0])

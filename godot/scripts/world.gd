@@ -199,7 +199,7 @@ func _river(crossings: Array) -> void:
 		var b := Vector3(river_x(z + length), 0, z + length)
 		var turn := Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z))
 		var mid := (a + b) * 0.5
-		blocks.box(mid + Vector3.DOWN * 0.62, w(river_wide + 0.6, 0.1, length + 0.4), Color(0.13, 0.165, 0.16), "", turn)
+		blocks.box(mid + Vector3.DOWN * 0.62, w(river_wide + 0.6, 0.1, length + 0.4), Color(0.13, 0.165, 0.16), "", turn, Looks.WATER)
 		_clear.append(Rect2(mid.x - river_wide / 2, z, river_wide, length))
 		var bridged := crossings.any(func(c: Array) -> bool: return absf(mid.z - c[0]) < length * 0.5 + c[1] * 0.5)
 		if absf(mid.z) < half.y + 1.0 and not bridged:

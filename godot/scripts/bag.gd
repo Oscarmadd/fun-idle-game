@@ -6,8 +6,7 @@ var game: Node
 var board: Board
 ## What is being searched, or null when only looking through your own bag.
 var thing: Node3D
-var _loot_name := Label.new()
-var _loot_side: Control
+var _vitals: Label
 var _note := Label.new()
 var _note_left := 0.0
 var _full: Button
@@ -45,33 +44,40 @@ func open(what: Node3D) -> void:
 		return ""
 	board.more = func(to: Control, item: Dictionary, _found: Dictionary) -> void:
 		Ui.button(to, "Drop", func() -> void: board.act(board.drop.call(item)))
+	add_child(Ui.blurred(0.5))
 	add_child(board)
 	board.said.connect(say)
 	board.changed.connect(func() -> void: game.player.refit())
-	var left := Ui.panel(self, Color(Ui.PAPER, 0.92))
-	left.mouse_filter = MOUSE_FILTER_STOP
-	left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE, PRESET_MODE_MINSIZE, 24)
-	left.custom_minimum_size.x = 380
-	board.gear(Ui.scroll(left))
-	var bench := Ui.panel(self, Color(Ui.PAPER, 0.95), 20)
-	bench.mouse_filter = MOUSE_FILTER_STOP
-	bench.set_anchors_and_offsets_preset(PRESET_CENTER_TOP, PRESET_MODE_MINSIZE, 24)
-	bench.grow_horizontal = GROW_DIRECTION_BOTH
-	bench.visible = false
-	bench.custom_minimum_size.x = 700
-	board.bench(bench)
-	_loot_side = Ui.panel(self, Color(Ui.PAPER, 0.92))
-	_loot_side.mouse_filter = MOUSE_FILTER_STOP
-	_loot_side.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE, PRESET_MODE_MINSIZE, 24)
-	_loot_side.grow_horizontal = GROW_DIRECTION_BEGIN
-	var right := Ui.scroll(_loot_side, 330)
+	var all := HBoxContainer.new()
+	all.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 34)
+	all.offset_top = 26
+	all.add_theme_constant_override("separation", 30)
+	all.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(all)
+	var worn := _column(all, "Gear", Outfit.WIDE)
+	board.worn(worn, 430, game.player.body)
+	_vitals = Ui.label(worn, "", 15)
+	board.carried(_column(all, "Carrying", 324))
+	var gap := Control.new()
+	gap.size_flags_horizontal = SIZE_EXPAND_FILL
+	gap.mouse_filter = MOUSE_FILTER_IGNORE
+	all.add_child(gap)
+	var right := _column(all, title(thing) if thing != null else "On the ground", 330)
 	if thing != null:
-		_loot_name = Ui.title(right, title(thing), 26)
-		_state = Ui.label(right, "", 15, Ui.DIM)
+		_state = Ui.label(right, "", 14, Ui.DIM)
 		board.grid_view(right, "loot")
 		_full = Ui.button(right, "Take everything", _take_all)
 		_wait = 0.0 if thing.has_meta("seen") else (Tune.SEARCH.empty if thing.loot.items.is_empty() else Tune.SEARCH.first)
-	board.details(right)
+	else:
+		Ui.label(right, "Drag something out here to drop it.", 14, Ui.DIM, true)
+	var help := Ui.label(self, "Drag to move     R to turn     Double-click to send across     Click to inspect     Tab to close", 13, Ui.DIM)
+	help.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 18)
+	help.grow_horizontal = GROW_DIRECTION_BOTH
+	var pane := Ui.panel(self, Color(0.05, 0.054, 0.05, 0.97), 16)
+	pane.mouse_filter = MOUSE_FILTER_STOP
+	pane.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	pane.position = Vector2(808, 26)
+	board.window(pane, 380)
 	_note = Ui.label(self, "", 18)
 	_note.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 70)
 	_note.grow_horizontal = GROW_DIRECTION_BOTH
@@ -80,6 +86,19 @@ func open(what: Node3D) -> void:
 	if thing == null and board.whose.kit[game.player.slot] != null:
 		board.selected = board.whose.kit[game.player.slot].uid
 	board.refresh()
+
+## A titled column with a thin line under its name.
+func _column(to: Control, text: String, wide: float) -> VBoxContainer:
+	var c := Ui.column(to, 10)
+	c.custom_minimum_size.x = wide
+	# So that letting go between two slots doesn't drop anything.
+	c.mouse_filter = MOUSE_FILTER_STOP
+	Ui.title(c, text, 20)
+	var line := ColorRect.new()
+	line.color = Color(1, 1, 1, 0.16)
+	line.custom_minimum_size.y = 1
+	c.add_child(line)
+	return c
 
 static func title(what: Node3D) -> String:
 	if what is Door:
@@ -138,7 +157,7 @@ func turn_up(dt: float) -> bool:
 		if board.turning.part >= 1.0:
 			item.erase("hid")
 			board.turning = {}
-			game.sfx.near("search", -14.0, 0.12)
+			game.sfx.near("search", -20.0, 0.12)
 			if Data.items[item.id].rarity in ["epic", "legendary"]:
 				game.sfx.near("tick", -6.0)
 			board.refresh()
@@ -152,3 +171,7 @@ func _process(dt: float) -> void:
 		return
 	_note_left -= dt
 	_note.modulate.a = clampf(_note_left, 0.0, 1.0)
+	var b: Body = game.player.body
+	var hurt := b.bleeding > 0
+	_vitals.text = "Health %d%s" % [ceili(game.player.health), "     Bleeding, press X" if hurt else ""]
+	_vitals.add_theme_color_override("font_color", Ui.BAD if hurt or game.player.health < 40.0 else Ui.INK)

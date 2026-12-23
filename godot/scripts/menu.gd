@@ -19,6 +19,9 @@ var _level: ProgressBar
 var _money: Label
 var _body: MarginContainer
 var _shade: ColorRect
+var _pages: Control
+var _home: Control
+var _home_line: Label
 var _note_box: PanelContainer
 var _note: Label
 var _note_left := 0.0
@@ -36,6 +39,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = Ui.look()
 	visible = false
+	add_child(Ui.blurred(1.15, 0.6))
 	_shade = ColorRect.new()
 	_shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(_shade)
@@ -43,6 +47,7 @@ func _ready() -> void:
 	all.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	all.add_theme_constant_override("separation", 0)
 	add_child(all)
+	_pages = all
 	_rail(all)
 	var frame := MarginContainer.new()
 	frame.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -67,12 +72,62 @@ func _ready() -> void:
 	_body = MarginContainer.new()
 	_body.size_flags_vertical = SIZE_EXPAND_FILL
 	right.add_child(_body)
+	_title_screen()
 	_note_box = Ui.panel(self, Color(0.17, 0.18, 0.155, 0.98), 13)
 	_note_box.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 34)
 	_note_box.grow_horizontal = GROW_DIRECTION_BOTH
 	_note_box.grow_vertical = GROW_DIRECTION_BEGIN
 	_note_box.mouse_filter = MOUSE_FILTER_IGNORE
 	_note = Ui.label(_note_box, "", 17)
+
+## What the game opens on: its name over the valley, and where to go.
+func home() -> void:
+	report = {}
+	_pages.visible = false
+	_home.visible = true
+	_shade.color = Color(0.03, 0.034, 0.03, 0.12)
+	_home_line.text = "Level %d     %s" % [p.level, Data.cash(p.money)]
+
+func _title_screen() -> void:
+	_home = Control.new()
+	_home.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_home.visible = false
+	add_child(_home)
+	# Darker down the left, where the words are.
+	var side := TextureRect.new()
+	var fade := GradientTexture2D.new()
+	fade.gradient = Gradient.new()
+	fade.gradient.colors = PackedColorArray([Color(0.02, 0.023, 0.02, 0.92), Color(0.02, 0.023, 0.02, 0.0)])
+	side.texture = fade
+	side.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	side.set_anchors_preset(PRESET_FULL_RECT)
+	side.anchor_right = 0.75
+	_home.add_child(side)
+	var words := Ui.column(_home, 2)
+	words.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT, PRESET_MODE_MINSIZE, 120)
+	words.grow_vertical = GROW_DIRECTION_BOTH
+	Ui.title(words, "GREYLINE", 112)
+	_home_line = Ui.label(words, "", 18, Ui.DIM)
+	var space := Control.new()
+	space.custom_minimum_size.y = 44
+	words.add_child(space)
+	for one: Array in [["Raid", show_tab.bind("raid")], ["Stash", show_tab.bind("stash")], ["Vendors", show_tab.bind("vendors")], ["Hideout", show_tab.bind("hideout")],
+			["Character", show_tab.bind("skills")], ["Settings", func() -> void: game.screens.open("Settings")], ["Quit", func() -> void: game.quit("quit")]]:
+		var b := Ui.button(words, one[0], func() -> void:
+			game.sfx.near("tick", -14.0)
+			one[1].call())
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.size_flags_horizontal = SIZE_SHRINK_BEGIN
+		b.custom_minimum_size = Vector2(300, 50)
+		b.add_theme_font_override("font", Ui.title_font())
+		b.add_theme_font_size_override("font_size", 28)
+		b.add_theme_color_override("font_color", Color(0.78, 0.77, 0.71))
+		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		var over := Ui.flat(Color(Ui.ACCENT, 0.12), Ui.ACCENT, 0)
+		over.border_width_left = 3
+		over.content_margin_left = 16
+		b.add_theme_stylebox_override("hover", over)
+		b.add_theme_stylebox_override("pressed", over)
 
 ## The list down the left side, always in the same place.
 func _rail(to: Control) -> void:
@@ -85,7 +140,12 @@ func _rail(to: Control) -> void:
 	for side: Array in [["left", 24], ["top", 22], ["bottom", 26]]:
 		name_box.add_theme_constant_override("margin_" + side[0], side[1])
 	col.add_child(name_box)
-	Ui.title(name_box, "GREYLINE", 32)
+	var back := Ui.button(name_box, "GREYLINE", home)
+	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	back.add_theme_font_override("font", Ui.title_font())
+	back.add_theme_font_size_override("font_size", 32)
+	for state: String in ["normal", "hover", "pressed"]:
+		back.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	for i in TABS.size():
 		var b := Tab.new(TABS[i][0], TABS[i][1], str(i + 1))
 		b.pressed.connect(show_tab.bind(TABS[i][0]))
@@ -148,7 +208,7 @@ func _process(dt: float) -> void:
 		return
 	_tick = 1.0
 	var news := p.catch_up()
-	if not news.is_empty() and (_board == null or _board.held.is_empty()):
+	if not news.is_empty() and not _home.visible and (_board == null or _board.held.is_empty()):
 		_news(news)
 		show_tab(tab)
 	for pair: Array in _live:
@@ -163,6 +223,8 @@ func _top() -> void:
 	_money.text = Data.cash(p.money)
 
 func show_tab(which: String) -> void:
+	_pages.visible = true
+	_home.visible = false
 	# Stay where the list was scrolled to when only something on it changed.
 	var at := []
 	if which == tab:
@@ -212,7 +274,7 @@ func _raid_page() -> void:
 			game.load_map(id)
 			p.settings.map = id
 			act(""))
-		b.add_theme_font_override("font", Ui.title_font(1))
+		b.add_theme_font_override("font", Ui.title_font())
 		b.add_theme_font_size_override("font_size", 20)
 	Ui.label(left, game.world.about, 15, Ui.DIM, true)
 	var map := Chart.new()
@@ -226,7 +288,7 @@ func _raid_page() -> void:
 	_kit_card(right)
 	_plan_card(right)
 	Ui.gap(right)
-	var go := Ui.main_button(right, "START RAID", func() -> void: game.start(), false, 30)
+	var go := Ui.main_button(right, "START RAID", func() -> void: game.start(), false, 26)
 	go.custom_minimum_size.y = 68
 	var rest := ceili(p.scav_minutes())
 	var drift := Ui.button(right, "Scav run, ready in %d min" % rest if rest > 0 else "Scav run", func() -> void: game.start(p.scav_setup()), rest > 0)
@@ -401,7 +463,9 @@ func _stash_page() -> void:
 	_board.changed.connect(func() -> void:
 		p.save()
 		_top())
-	_board.gear(Ui.scroll(Ui.panel(page), 356))
+	var mine := Ui.scroll(Ui.panel(page), Outfit.WIDE + 12)
+	_board.worn(mine, 214)
+	_board.carried(mine)
 	var middle := Ui.column(Ui.panel(page))
 	var line := Ui.row(middle)
 	Ui.title(line, "%d / %d full" % [Carry.used(p.stash), p.stash.w * p.stash.h], 18, Ui.DIM)

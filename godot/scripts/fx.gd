@@ -109,7 +109,7 @@ func flash(at: Vector3, energy := 2.6) -> void:
 	dimmest.light_energy = energy
 
 func shell(at: Vector3, speed: Vector3) -> void:
-	_bit(at, speed, Vector3(0.011, 0.011, 0.034), Color(0.66, 0.48, 0.2), 1.6, true)
+	_bit(at, speed, Vector3(0.011, 0.011, 0.034), Color(0.4, 0.29, 0.13), 1.6, true)
 
 func impact(at: Vector3, normal: Vector3, kind: String) -> void:
 	var dust: Color = { concrete = Color(0.56, 0.54, 0.5), metal = Color(0.45, 0.42, 0.38), wood = Color(0.42, 0.33, 0.23), dirt = Color(0.32, 0.27, 0.19) }.get(kind, Color(0.5, 0.5, 0.5))

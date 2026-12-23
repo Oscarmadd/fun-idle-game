@@ -64,7 +64,7 @@ func _streets() -> void:
 		_drop(w(-92 + i * 8.0, 0, 61.6))
 	for i in 12:
 		for j in 7:
-			blocks.box(w(-330 + i * 60.0, -1.75, 92 + j * 60.0), w(60, 0.1, 60), Color(0.15, 0.185, 0.195))
+			blocks.box(w(-330 + i * 60.0, -1.75, 92 + j * 60.0), w(60, 0.1, 60), Color(0.15, 0.185, 0.195), "", Basis.IDENTITY, Looks.WATER)
 	for i in 5:
 		_flood(w(-44 + i * 32.0, 0, 44.4), PI)
 	for i in 6:

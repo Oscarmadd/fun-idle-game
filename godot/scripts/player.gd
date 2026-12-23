@@ -9,7 +9,9 @@ signal died(by: String)
 const STAND := 1.68
 const CROUCH := 1.02
 const KNEEL := 0.92
-const AIM_AT := -0.27
+## The left hand round an upright grip: fingers across the front, thumb behind, wrist below and back.
+const WRAP := Basis(Vector3(0, -0.5, -0.866), Vector3(1, 0, 0), Vector3(0, -0.866, 0.5))
+const AIM_AT := -0.31
 
 var game: Node
 var active := false
@@ -71,6 +73,15 @@ var _winded := false
 var _punch := Vector2.ZERO
 var _kick := 0.0
 var _bloom := 0.0
+## The gun's weight: it trails behind when you move off, stop, land or fire, and swings past before it settles.
+var _heft := Vector3.ZERO
+var _heft_speed := Vector3.ZERO
+var _twist := Vector3.ZERO
+var _twist_speed := Vector3.ZERO
+var _pace := Vector3.ZERO
+## Seconds since you last did anything with the gun. It sinks a little when nothing is going on.
+var _idle := 0.0
+var _slack := 0.0
 var _sway := Vector2.ZERO
 var _look := Vector2.ZERO
 var _stride := 0.0
@@ -204,22 +215,9 @@ func _build_hands() -> void:
 	disc.size = Vector2.ONE * 0.0021
 	_dot.mesh = disc
 	_dot.material_override = Looks.glow(Color(1.0, 0.16, 0.1))
-	var star := SurfaceTool.new()
-	star.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 7:
-		var a := TAU * i / 7.0
-		var tip := Vector3(cos(a), sin(a), 0) * (0.13 if i % 2 == 0 else 0.075)
-		var across := Vector3(-sin(a), cos(a), 0) * 0.018
-		for p: Vector3 in [-across, tip, across]:
-			star.set_color(Color.WHITE)
-			star.add_vertex(p)
-	for turn: float in [0.0, PI / 2]:
-		var out := Vector3(cos(turn), sin(turn), 0) * 0.022
-		for p: Vector3 in [-out, Vector3(0, 0, -0.24), out]:
-			star.add_vertex(p)
 	_flash = MeshInstance3D.new()
-	_flash.mesh = star.commit()
-	_flash.material_override = Looks.glow(Color(1.0, 0.72, 0.36, 0.95), true)
+	_flash.mesh = Looks.fire_shape(0.2, 0.32)
+	_flash.material_override = Looks.fire(0)
 	_flash.visible = false
 	for node: Node in camera.find_children("*", "MeshInstance3D", true, false):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -270,6 +268,8 @@ func reset(at: Vector3, turn: float, kit: Dictionary, effects: Dictionary) -> vo
 	_throw = 9.0
 	_pulled = false
 	_lower = 1.0
+	for v: String in ["_heft", "_heft_speed", "_twist", "_twist_speed", "_pace"]:
+		set(v, Vector3.ZERO)
 	for turn_of in _wraps:
 		turn_of.visible = false
 	draw("gun" if kit.gun != null else "second")
@@ -694,10 +694,15 @@ func _shoot() -> void:
 	_punch += Vector2(side * 0.5, up * 0.8)
 	_kick = 1.0
 	_roll = randf_range(-1.0, 1.0)
+	_idle = 0.0
+	var light := 1.0 / _weight()
+	_heft_speed += Vector3(_roll * 0.08, 0.1, 0.55) * light
+	_twist_speed += Vector3(1.5, _roll * 0.5, _roll * 1.1) * light
 	if not muffled:
 		_flash.visible = true
+		_flash.material_override = Looks.fire(randi() % 3)
 		_flash.rotation.z = randf() * TAU
-		_flash.scale = Vector3.ONE * randf_range(0.75, 1.25)
+		_flash.scale = Vector3.ONE * randf_range(0.75, 1.2)
 		_flash_time = 0.035
 	if not _spec.has("cycles"):
 		var port := _gun.global_transform * Vector3(0.03, 0.04, -0.05)
@@ -765,7 +770,7 @@ func _view(dt: float) -> void:
 	var going := clampf(Vector2(velocity.x, velocity.z).length() / Tune.PLAYER.walk, 0.0, 1.7) if is_on_floor() else 0.0
 	var ease_aim := smoothstep(0.0, 1.0, aim)
 	var steady := 1.0 - ease_aim * 0.82
-	var bob := Vector2(sin(_stride) * 0.5, -absf(cos(_stride))) * going
+	var bob := Vector2(sin(_stride) * 0.5, cos(_stride * 2.0) * -0.5 - 0.5) * going
 	bob *= 1.0 + 0.9 * body.lost("leg")
 	var jolt := Vector2(sin(Time.get_ticks_msec() * 0.071), cos(Time.get_ticks_msec() * 0.053)) * _shake * 0.007
 	var breath := Time.get_ticks_msec() * 0.001
@@ -803,36 +808,67 @@ func _view(dt: float) -> void:
 	_look = _look.lerp(Vector2.ZERO, minf(1.0, dt * 14.0))
 	_sway = _sway.lerp(_look.limit_length(60.0) * 0.0007, minf(1.0, dt * 12.0))
 	var small: bool = gun.get("id", "") in Guns.SMALL
-	var hip := Vector3(0.1, -0.16, -0.5) if small else Vector3(0.13, -0.185, -0.44)
+	_carry_weight(dt)
+	# Canted a little, with the butt tucked in to the right shoulder.
+	var hip := Vector3(0.085, -0.15, -0.46) if small else Vector3(0.125, -0.17, -0.39)
 	var at := hip.lerp(Vector3(0.0, -_eye_line, AIM_AT - (0.16 if small else 0.0)), ease_aim)
-	at += Vector3(bob.x * 0.016, bob.y * 0.014 + sin(breath * 1.6) * 0.0018, 0) * steady
+	var turn := (Vector3(0.015, 0.05, -0.05) if small else Vector3(0.03, 0.055, -0.09)) * (1.0 - ease_aim)
+	# On its way up to the eye it dips and rolls, instead of sliding there in a straight line.
+	var rise := sin(aim * PI)
+	at += Vector3(0.012, -0.022, 0.012) * rise
+	turn += Vector3(-0.05, 0.02, -0.13) * rise
+	# The hands follow the feet a moment late.
+	var step := _stride - 0.45
+	at += Vector3(sin(step) * 0.0085, cos(step * 2.0) * -0.0055, cos(step * 2.0 + 0.6) * 0.004) * going * steady
+	turn += Vector3(cos(step * 2.0) * 0.008, sin(step) * 0.012, sin(step) * -0.02) * going * steady
+	at += Vector3(sin(breath * 0.8) * 0.0009, sin(breath * 1.6) * 0.0022, 0) * steady
+	turn.x += sin(breath * 1.6 - 0.7) * 0.004 * steady
+	# Nothing happening: it sinks an inch and the muzzle drops.
+	at += Vector3(0.006, -0.022, 0.012) * _slack * (1.0 - ease_aim)
+	turn += Vector3(-0.07, 0.05, -0.03) * _slack * (1.0 - ease_aim)
 	# A bad arm can't hold it still.
 	var tremble := body.lost("arm") * 0.004
 	turn_shake = Vector2(sin(breath * 5.3), cos(breath * 6.1)) * tremble
 	at += Vector3(turn_shake.x, turn_shake.y, 0) * 0.4
-	at += Vector3(-_sway.x, _sway.y, 0) * steady + Vector3(0, 0, _kick * (0.026 - 0.008 * ease_aim)) + Vector3.DOWN * _land * 0.4
-	var turn := Vector3(_kick * 0.022 * steady + _sway.y * 1.2, _sway.x * -1.6 + _kick * _roll * 0.012, bob.x * 0.03 + _sway.x * -1.5 + _kick * _roll * 0.05) * steady
+	at += Vector3(-_sway.x, _sway.y, 0) * steady + Vector3(0, 0, _kick * (0.014 - 0.004 * ease_aim)) + Vector3.DOWN * _land * 0.4
+	at += Vector3(_heft.x, _heft.y, _heft.z) * lerpf(1.0, 0.3, ease_aim)
+	turn += (Vector3(_kick * 0.012 + _sway.y * 1.2, _sway.x * -1.6, _sway.x * -2.2) + _twist) * steady
 	var s := smoothstep(0.0, 1.0, _sprint)
-	at += Vector3(-0.05, -0.05, 0.05) * s
-	turn += Vector3(-0.42, 0.75, 0.22) * s
-	at += Vector3(0.0, -0.05, 0.14) * _lower
-	turn += Vector3(0.5, 0.25, 0.0) * _lower
-	# One weapon goes down, the other comes up.
-	var away := sin(clampf(_swap / Tune.PLAYER.swap, 0.0, 1.0) * PI)
-	at += Vector3(0.02, -0.42, 0.1) * away
-	turn += Vector3(-0.9, 0.2, 0.3) * away
+	if s > 0.0:
+		# Running: across the chest with the muzzle up and to the left, pumping with each stride.
+		var pump := Vector3(sin(step) * 0.022, cos(step * 2.0) * -0.014, sin(step) * 0.012)
+		var roll := Vector3(cos(step * 2.0) * 0.035, sin(step) * 0.06, sin(step) * 0.05)
+		at = at.lerp((Vector3(0.1, -0.21, -0.42) if small else Vector3(0.15, -0.255, -0.42)) + pump, s)
+		turn = turn.lerp((Vector3(0.62, 0.3, 0.1) if small else Vector3(0.36, 0.82, 0.2)) + roll, s)
+	# Too close to a wall: pulled in and tipped up out of the way.
+	at += Vector3(0.01, -0.05, 0.12) * _lower
+	turn += Vector3(0.62, 0.22, 0.08) * _lower
+	# One weapon goes down past the hip, the other comes up.
+	var gone := clampf(_swap / Tune.PLAYER.swap, 0.0, 1.0)
+	var away := smoothstep(0.0, 1.0, 1.0 - absf(gone * 2.0 - 1.0))
+	at += Vector3(0.05, -0.42, 0.12) * away
+	turn += (Vector3(-0.9, 0.35, -0.5) if gone > 0.5 else Vector3(0.7, 0.5, 0.45)) * away
 	# Slung out of the way while you look something over.
 	at += Vector3(0.24, -0.75, 0.2) * reach
 	turn += Vector3(-0.95, -0.35, -0.6) * reach
 	var rest: Vector3 = _spec.hold
+	# How the left hand sits: turned in under the barrel, or wrapped round an upright grip.
+	var rest_basis := Basis.from_euler(Vector3(0.1, -0.3, 0.14))
+	if small or gun.get("mods", {}).get("grip", "") == "vgrip":
+		rest_basis = WRAP
+		if not small:
+			rest += Vector3(-0.012, minf(-rest.y, 0.0) - 0.05, 0.012)
 	var hand := rest
 	var hand_turn := Vector3.ZERO
+	## How far the left hand has let go of the gun.
+	var off := 0.0
 	var mag_at := Vector3.ZERO
 	var mag_seen := true
 	var slide: bool = small
 	var bolt_at := (0.05 if small else 0.04) if _kick > 0.5 and not _spec.has("cycles") else 0.0
 	if small and mag == 0 and reloading <= 0.0:
 		bolt_at = 0.05
+	hand += Vector3(-0.05, -0.12, 0.06) * smoothstep(0.35, 1.0, away)
 	var tilt := 0.0
 	var grab := 0.0
 	if _spec.has("cycles") and _cycle < 8.0 and not gun.is_empty():
@@ -854,6 +890,7 @@ func _view(dt: float) -> void:
 		var port: Vector3 = _spec.mag
 		hand = Enemy.keys(t, [[0.0, port + Vector3(0, -0.05, 0.03)], [0.28, Vector3(-0.08, -0.36, 0.16)], [0.36, Vector3(-0.08, -0.36, 0.16)], [0.62, port + Vector3(0, -0.05, 0.02)], [0.78, port + Vector3(0, -0.015, -0.03)], [1.0, port + Vector3(0, -0.05, 0.03)]])
 		hand_turn = Vector3(0.5, 0.1, 0.9)
+		off = 1.0
 		at.y += _bump(t, 0.76, 0.15) * 0.012
 	elif reloading > 0.0:
 		var t := _reload_clock()
@@ -884,6 +921,7 @@ func _view(dt: float) -> void:
 		hand = Enemy.keys(t, stops)
 		var grip := Vector3(0.35, 0.1, 0.5)
 		hand_turn = Enemy.keys(t, [[0.0, Vector3.ZERO], [0.28, grip], [1.46, grip], [1.68, Vector3(0.1, 0.3, -1.1) if _empty else Vector3.ZERO], [1.95, Vector3(0.1, 0.3, -1.1) if _empty else Vector3.ZERO], [2.25, Vector3.ZERO]])
+		off = Enemy.keys(t, [[0.0, 0.0], [0.26, 1.0], [end - 0.55, 1.0], [end - 0.2, 0.0]])
 		if t > 0.42 and t < 1.22:
 			mag_at = hand - on_mag
 			mag_seen = t > 0.8 or (not _empty and t < 0.72)
@@ -902,7 +940,7 @@ func _view(dt: float) -> void:
 	_mag.visible = mag_seen
 	_bolt.position.z = bolt_at
 	var held := _gun.transform
-	var left := held * Transform3D(Basis.from_euler(hand_turn), hand)
+	var left := held * Transform3D(rest_basis.slerp(Basis.from_euler(hand_turn), clampf(off, 0.0, 1.0)), hand)
 	var right := held
 	if grab > 0.0:
 		var knob: Vector3 = _spec.bolt
@@ -923,7 +961,7 @@ func _view(dt: float) -> void:
 		left = left.interpolate_with(Transform3D(Basis.from_euler(Vector3(0.35, -1.25, 0.2)), Vector3(0.1 - 0.02 * tug, -0.1 + sin(heal_t * 7.0) * 0.004, -0.43)), busy)
 	_left.transform = left
 	world = camera.global_transform
-	Models.reach(_arms[2], _arms[3], 0.34, 0.34, world * Vector3(-0.2, -0.36, -0.1).lerp(Vector3(-0.36, -0.2, -0.2), busy).lerp(Vector3(-0.24, -0.26, -0.12), reach), world * (left * Vector3(-0.02, -0.05, 0.05)), world.basis * Vector3(-0.6, -1.0, 0.1))
+	Models.reach(_arms[2], _arms[3], 0.34, 0.34, world * Vector3(-0.2, -0.36, -0.1).lerp(Vector3(-0.36, -0.2, -0.2), busy).lerp(Vector3(-0.24, -0.26, -0.12), reach), world * (left * Vector3(-0.004, -0.045, 0.075)), world.basis * Vector3(-0.6, -1.0, 0.1))
 	_roll_of_cloth.visible = busy > 0.3
 	if busy > 0.0:
 		var wound := smoothstep(0.55, 2.3, heal_t)
@@ -942,6 +980,33 @@ func _view(dt: float) -> void:
 	var eye_in_gun := _gun.transform.affine_inverse() * Vector3.ZERO
 	_dot.position = Vector3(eye_in_gun.x, eye_in_gun.y, -0.075)
 	_dot.visible = not gun.is_empty() and gun.mods.get("sight", "") == "dot" and healing <= 0.0 and reloading <= 0.0 and absf(eye_in_gun.x) < 0.019 and absf(eye_in_gun.y - _eye_line) < 0.023
+
+## How heavy the gun feels, 1 for a carbine.
+func _weight() -> float:
+	return clampf(float(_spec.get("muzzle", 0.6)) / 0.62, 0.55, 1.45)
+
+## Two springs, one for where the gun is and one for how it is turned.
+func _carry_weight(dt: float) -> void:
+	var speed := Basis(Vector3.UP, -yaw) * velocity
+	_pace = _pace.lerp(speed, minf(1.0, dt * 7.0))
+	var pull := (_pace - speed).limit_length(5.0) * 0.0075
+	var lean := Vector3((_pace.z - speed.z) * 0.012 - speed.y * 0.018, 0, speed.x * -0.014)
+	var heavy := _weight()
+	var stiff := 190.0 / heavy
+	var damp := 15.0 / sqrt(heavy)
+	# In small steps, so it feels the same at any frame rate.
+	var left := minf(dt, 0.1)
+	while left > 0.0:
+		var h := minf(left, 0.008)
+		left -= h
+		_heft_speed += ((pull - _heft) * stiff - _heft_speed * damp) * h
+		_heft += _heft_speed * h
+		_twist_speed += ((lean - _twist) * stiff - _twist_speed * damp) * h
+		_twist += _twist_speed * h
+	_heft = _heft.limit_length(0.06)
+	_twist = _twist.limit_length(0.3)
+	_idle = _idle + dt if aim <= 0.0 and speed.length() < 0.4 and _free_hands() else 0.0
+	_slack = lerpf(_slack, 1.0 if _idle > 2.5 else 0.0, minf(1.0, dt * (2.0 if _idle > 0.0 else 9.0)))
 
 ## The barrel never holds quite still. Walking swings it in time with your steps, and turning drags it behind.
 func _wander(dt: float, going: float, ease_aim: float, breath: float) -> void:

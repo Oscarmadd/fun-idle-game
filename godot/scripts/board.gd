@@ -28,7 +28,9 @@ var turning := {}
 var views: Array[View] = []
 var held := {}
 var _details: VBoxContainer
-var _bench: Control
+var _window: PanelContainer
+var _roll: ScrollContainer
+var _wide := 340.0
 var _shown := 0
 var _ghost := Ghost.new()
 
@@ -60,22 +62,24 @@ func _view(to: Control, place: String, worn: bool) -> View:
 	v.tree_exiting.connect(func() -> void: views.erase(v))
 	return v
 
-## Everything worn and carried, in one column.
-func gear(to: Control) -> void:
-	var guns := Ui.column(to, 6)
+## Everything worn: the outline with its slots, and the two guns. `of` is the body to report on.
+func worn(to: Control, tall: float, of: Body = null) -> void:
+	to.add_child(Outfit.new(self, tall, of))
 	for pair: Array in [["gun", "Main gun  [1]"], ["second", "Second gun  [2]"]]:
-		Ui.label(guns, pair[1], 13, Ui.DIM)
-		slot_view(guns, pair[0], Vector2(CELL * 5, CELL * 1.7))
-	var worn := Ui.row(to, 6)
-	for pair: Array in [["armor", "Armor"], ["helmet", "Helmet"], ["eyes", "Night gear"], ["pack", "Backpack"]]:
-		var one := Ui.column(worn, 2)
-		Ui.label(one, pair[1], 13, Ui.DIM)
-		slot_view(one, pair[0], Vector2(82, 82))
-	for pair: Array in [["pockets", "Pockets"], ["pack", "In the backpack"], ["pouch", "Pouch, kept when you die"]]:
-		var l := Ui.label(to, pair[1], 13, Ui.DIM)
-		var v := grid_view(to, pair[0])
-		v.title = l
-		v.refresh()
+		slot_view(to, pair[0], Vector2(Outfit.WIDE, 80)).caption = pair[1]
+
+## Everything carried: pockets and pouch side by side, and the backpack under them.
+func carried(to: Control) -> void:
+	var small := Ui.row(to, 16)
+	for pair: Array in [["pockets", "Pockets"], ["pouch", "Pouch, kept if you die"]]:
+		_carried(Ui.column(small, 4), pair[0], pair[1])
+	_carried(to, "pack", "Backpack")
+
+func _carried(to: Control, place: String, text: String) -> void:
+	var l := Ui.label(to, text, 13, Ui.DIM)
+	var v := grid_view(to, place)
+	v.title = l
+	v.refresh()
 
 func knows(id: String) -> bool:
 	return profile.knows(id)
@@ -230,7 +234,11 @@ func _pull_off(was: Dictionary, v: View) -> void:
 ## Whether the mouse is over a window rather than the world behind it.
 func _on_panel() -> bool:
 	var c := _ghost.get_viewport().gui_get_hovered_control()
-	return c != null and c.mouse_filter == Control.MOUSE_FILTER_STOP
+	while c != null:
+		if c.mouse_filter == Control.MOUSE_FILTER_STOP:
+			return true
+		c = c.get_parent() as Control
+	return false
 
 # ---- Details --------------------------------------------------------------
 
@@ -238,16 +246,34 @@ func details(to: Control) -> void:
 	_details = Ui.column(to, 7)
 	_details.custom_minimum_size.x = 290
 
-## Shows the attachments of the selected gun in a window of its own instead of among the details.
-func bench(to: PanelContainer) -> void:
-	_bench = to
+## Shows the details in a window that is only there while something is selected.
+func window(to: PanelContainer, wide: float) -> void:
+	_window = to
+	_wide = wide
+	var all := Ui.column(to, 10)
+	var line := Ui.row(all)
+	Ui.heading(line, "Inspect").size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.gap(line)
+	Ui.button(line, "Close", func() -> void: select(0))
+	_roll = ScrollContainer.new()
+	_roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	all.add_child(_roll)
+	details(_roll)
+	_details.custom_minimum_size.x = wide
+
+## Makes the window as tall as what it says, up to most of the screen.
+func _fit() -> void:
+	await get_tree().process_frame
+	if is_instance_valid(_roll):
+		_roll.custom_minimum_size = Vector2(_wide + 10, minf(_details.get_combined_minimum_size().y, 790))
+		_window.reset_size()
 
 ## The gun as it is fitted out, with a slot for every attachment. Each comes off by itself.
 func _fittings(to: Control, item: Dictionary, wide: float) -> void:
 	Ui.heading(to, "Attachments")
 	var picture := CenterContainer.new()
 	to.add_child(picture)
-	picture.add_child(GunView.new(item, Vector2(minf(wide, 560), minf(wide, 560) * 0.36)))
+	picture.add_child(GunView.new(item, Vector2(minf(wide, 560), minf(wide, 560) * 0.32)))
 	var many := HFlowContainer.new()
 	many.add_theme_constant_override("h_separation", 8)
 	many.add_theme_constant_override("v_separation", 12)
@@ -261,12 +287,9 @@ func _fittings(to: Control, item: Dictionary, wide: float) -> void:
 		var v := slot_view(one, slot, Vector2(cell, cell * 0.62))
 		v.gun = item.uid
 		var on: String = item.mods.get(slot, "")
-		var known := on != "" and knows(on)
-		var l := Ui.label(one, "Empty" if on == "" else (Data.name_of(on) if known else "Unknown"), 14, Ui.DIM if on == "" else Ui.INK, true)
-		l.tooltip_text = Data.items[on].use if known else ""
-		l.mouse_filter = Control.MOUSE_FILTER_PASS
-		l.custom_minimum_size = Vector2(cell, 38)
+		v.tooltip_text = Data.items[on].use if on != "" and knows(on) else ""
 		var b := Ui.button(one, "Take off", func() -> void: act(Carry.detach(whose, item.uid, slot)), on == "")
+		b.modulate.a = 0.0 if on == "" else 1.0
 		b.add_theme_font_size_override("font_size", 14)
 	# Whatever is lying around that would go on it.
 	var spare := {}
@@ -290,16 +313,9 @@ func show_details() -> void:
 	Ui.clear(_details)
 	var item := item_of(selected)
 	var fitted: bool = item.has("mods") and not item.get("hid", false) and knows(item.id)
-	if _bench != null:
-		Ui.clear(_bench)
-		_bench.visible = fitted
-		if fitted:
-			var all := Ui.column(_bench, 10)
-			var line := Ui.row(all)
-			Ui.title(line, Data.name_of(item.id), 26, ink_for(item.id))
-			Ui.gap(line)
-			Ui.button(line, "Close", func() -> void: select(0))
-			_fittings(all, item, 640)
+	if _window != null:
+		_window.visible = not item.is_empty() and not item.get("hid", false)
+		_fit()
 	if item.is_empty() or item.get("hid", false):
 		Ui.label(_details, "Drag things to move them, and press R to turn them.\n\nDouble-click to send something across quickly.\n\nClick something new to work out what it is.", 14, Ui.DIM, true)
 		return
@@ -311,9 +327,9 @@ func show_details() -> void:
 	var info: Dictionary = Data.items[item.id]
 	Ui.title(_details, info.name, 24, ink_for(item.id)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Ui.label(_details, "%s   %s" % [Data.all.rarities[info.rarity].name, Data.all.kinds[info.kind]], 14, Ui.DIM)
-	if fitted and _bench == null:
-		_fittings(_details, item, 340)
-	elif not fitted:
+	if fitted:
+		_fittings(_details, item, _wide)
+	else:
 		Ui.picture(_details, item.id, Vector2(290, 90))
 	Ui.label(_details, info.about, 15, Ui.INK, true)
 	for line in facts(item):
@@ -383,7 +399,7 @@ func paint(on: Control, item: Dictionary, r: Rect2, rot: bool, solid := true) ->
 	var s := icon.get_size()
 	var room := r.size - Vector2(6, 6)
 	var k := minf(room.x / (s.y if rot else s.x), room.y / (s.x if rot else s.y))
-	on.draw_set_transform(r.get_center(), PI / 2 if rot else 0.0, Vector2.ONE * k)
+	on.draw_set_transform(r.get_center() + Vector2(0, 5 if known and r.size.x > CELL * 1.5 and r.size.y > CELL * 1.2 else 0), PI / 2 if rot else 0.0, Vector2.ONE * k)
 	# An unknown thing is only an outline.
 	on.draw_texture(icon, -s / 2, Color.WHITE if known else Color(0.0, 0.0, 0.0, 0.85))
 	on.draw_set_transform(Vector2.ZERO)
@@ -410,7 +426,12 @@ func paint(on: Control, item: Dictionary, r: Rect2, rot: bool, solid := true) ->
 		var share: float = item.points / Data.full_points(item.id)
 		on.draw_rect(Rect2(r.position.x + 4, r.end.y - 7, (r.size.x - 8) * share, 3), Color(0.45, 0.62, 0.78))
 	for i in item.get("mods", {}).size():
-		on.draw_rect(Rect2(r.position + Vector2(5 + i * 8, 5), Vector2(5, 5)), Ui.GOLD)
+		on.draw_rect(Rect2(r.position + Vector2(5 + i * 8, r.size.y - 11), Vector2(5, 5)), Ui.GOLD)
+	# Its name, where there is room for one.
+	if r.size.x > CELL * 1.5:
+		var short: String = Data.name_of(item.id).get_slice(" (", 0)
+		on.draw_string_outline(font, r.position + Vector2(5, 14), short, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 18, 11, 3, Color(0, 0, 0, 0.7))
+		on.draw_string(font, r.position + Vector2(5, 14), short, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 18, 11, Color(0.8, 0.8, 0.74))
 	var color := Ui.JOB if profile.job_wants(item.id) else (Ui.GOLD if profile.wants(item.id) > 0 else Color.TRANSPARENT)
 	if color.a > 0.0:
 		var c := Vector2(r.end.x - 1, r.position.y + 1)
@@ -423,6 +444,8 @@ class View extends Control:
 	var worn := false
 	## Set on a slot for an attachment: the uid of the gun it is part of.
 	var gun := 0
+	## What goes in it, written in the corner of an empty slot.
+	var caption := ""
 	## A label that hides along with an empty grid.
 	var title: Label
 
@@ -483,20 +506,31 @@ class View extends Control:
 		if worn:
 			var r := Rect2(Vector2.ZERO, size)
 			var fits: bool = moving and (Data.kind(held.item.id) == "mod" and Data.all.mods[held.item.id].slot == place if gun != 0 else Data.kind(held.item.id) == place or (place == "second" and Data.kind(held.item.id) == "gun"))
-			draw_rect(r, Color(0.055, 0.058, 0.052))
-			draw_rect(r, Ui.GOOD if fits else Color(0.24, 0.24, 0.2), false, 1.0)
+			draw_rect(r, Color(0.028, 0.031, 0.028, 0.82))
+			draw_rect(r, Ui.GOOD if fits else Color(1, 1, 1, 0.13), false, 1.0)
 			var it := item()
 			if not it.is_empty() and not (moving and held.item.uid == it.uid and held.gun == gun and held.slot == place):
 				board.paint(self, it, r, false)
+				return
+			# Empty: a faint outline of the kind of thing it takes.
+			var hint: String = { gun = "kr5", second = "breaker", armor = "plate3", helmet = "helm3", eyes = "nvg", pack = "field", sight = "dot", muzzle = "brake", magazine = "bigmag", grip = "vgrip", stock = "padstock" }.get(place, "")
+			if hint != "":
+				var icon := Data.icon(hint)
+				var k := minf((size.x - 20) / icon.get_width(), (size.y - 26) / icon.get_height())
+				var s := icon.get_size() * k
+				draw_texture_rect(icon, Rect2((size - s) / 2 + Vector2(0, 5), s), false, Color(0.0, 0.0, 0.0, 0.8))
+				draw_texture_rect(icon, Rect2((size - s) / 2 + Vector2(0, 5), s), false, Color(1, 1, 1, 0.2))
+			if caption != "":
+				draw_string(Ui.font(), Vector2(6, 15), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Ui.DIM, 0.8))
 			return
 		var g := grid()
 		if g.is_empty():
 			return
-		draw_rect(Rect2(Vector2.ZERO, Vector2(g.w, g.h) * CELL), Color(0.055, 0.058, 0.052))
+		draw_rect(Rect2(Vector2.ZERO, Vector2(g.w, g.h) * CELL), Color(0.028, 0.031, 0.028, 0.82))
 		for x in g.w + 1:
-			draw_line(Vector2(x * CELL, 0), Vector2(x * CELL, g.h * CELL), Color(0.17, 0.175, 0.155))
+			draw_line(Vector2(x * CELL, 0), Vector2(x * CELL, g.h * CELL), Color(1, 1, 1, 0.085))
 		for y in g.h + 1:
-			draw_line(Vector2(0, y * CELL), Vector2(g.w * CELL, y * CELL), Color(0.17, 0.175, 0.155))
+			draw_line(Vector2(0, y * CELL), Vector2(g.w * CELL, y * CELL), Color(1, 1, 1, 0.085))
 		for it: Dictionary in g.items:
 			if not (moving and held.item.uid == it.uid):
 				board.paint(self, it, Rect2(Vector2(it.x, it.y) * CELL, Vector2(Carry.size_of(it, it.rot)) * CELL), it.rot)

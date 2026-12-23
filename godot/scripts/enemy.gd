@@ -177,19 +177,8 @@ func _build() -> void:
 	add_child(_gun)
 	_mag_part = _gun.get_node("Mag")
 	_flash = MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * 0.36
-	_flash.mesh = quad
-	var glow := Looks.glow(Color(1.0, 0.75, 0.4), true)
-	glow.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	var blob := GradientTexture2D.new()
-	blob.fill = GradientTexture2D.FILL_RADIAL
-	blob.fill_from = Vector2(0.5, 0.5)
-	blob.fill_to = Vector2(1, 0.5)
-	blob.gradient = Gradient.new()
-	blob.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
-	glow.albedo_texture = blob
-	_flash.material_override = glow
+	_flash.mesh = Looks.fire_shape(0.42, 0.5)
+	_flash.material_override = Looks.fire(randi() % 3)
 	_flash.position = Vector3(0, Guns.BORE, -Guns.muzzle(gun.id, gun.mods) - 0.03)
 	_flash.visible = false
 	_gun.add_child(_flash)

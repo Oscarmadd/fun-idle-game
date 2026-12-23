@@ -13,7 +13,7 @@ const BORE := 0.028
 ## barrel reaches, `hold` where the left hand goes, `mag` where it takes the magazine, and `bolt` where it works the bolt.
 ## `works` is how it loads: "mag", or "shell" for one at a time. `cycles` marks guns worked by hand after each shot.
 const SPEC := {
-	pm9 = { sight = 0.071, rail = Vector2(0.056, -0.06), muzzle = 0.2, hold = Vector3(-0.012, -0.075, 0.035), mag = Vector3(-0.004, -0.16, 0.05), bolt = Vector3(0, 0.055, 0.0), voice = 1.28 },
+	pm9 = { sight = 0.071, rail = Vector2(0.056, -0.06), muzzle = 0.2, hold = Vector3(-0.007, -0.086, 0.004), mag = Vector3(-0.004, -0.16, 0.05), bolt = Vector3(0, 0.055, 0.0), voice = 1.28 },
 	breaker = { sight = 0.071, rail = Vector2(0.055, -0.06), muzzle = 0.74, hold = Vector3(0, -0.045, -0.38), mag = Vector3(0, -0.05, -0.1), bolt = Vector3(0, -0.045, -0.38), works = "shell", cycles = true, voice = 0.8 },
 	kestrel = { sight = 0.09, rail = Vector2(0.065, -0.06), muzzle = 0.42, hold = Vector3(0, -0.005, -0.23), mag = Vector3(-0.004, -0.14, -0.12), bolt = Vector3(-0.055, 0.05, -0.12), voice = 1.16 },
 	kr5 = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.62, hold = Vector3(0, 0, -0.3), mag = Vector3(-0.004, -0.135, -0.13), bolt = Vector3(-0.055, 0.06, -0.14), voice = 1.0 },
@@ -22,7 +22,7 @@ const SPEC := {
 	wisp = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.62, hold = Vector3(0, 0, -0.29), mag = Vector3(-0.004, -0.135, -0.13), bolt = Vector3(-0.055, 0.06, -0.14), voice = 1.3 },
 	vk308 = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.78, hold = Vector3(0, -0.002, -0.33), mag = Vector3(-0.004, -0.115, -0.14), bolt = Vector3(-0.055, 0.06, -0.14), voice = 0.87 },
 	longbow = { sight = 0.085, rail = Vector2(0.062, -0.06), muzzle = 0.92, hold = Vector3(0, -0.012, -0.33), mag = Vector3(-0.004, -0.07, -0.13), bolt = Vector3(0.055, 0.04, 0.0), cycles = true, voice = 0.74 },
-	rook = { sight = 0.074, rail = Vector2(0.056, -0.05), muzzle = 0.24, hold = Vector3(-0.012, -0.075, 0.035), mag = Vector3(-0.03, 0.02, -0.03), bolt = Vector3(0, 0.05, 0.03), works = "shell", voice = 0.98 },
+	rook = { sight = 0.074, rail = Vector2(0.056, -0.05), muzzle = 0.24, hold = Vector3(-0.007, -0.086, 0.004), mag = Vector3(-0.03, 0.02, -0.03), bolt = Vector3(0, 0.05, 0.03), works = "shell", voice = 0.98 },
 	tusk = { sight = 0.06, rail = Vector2(0.048, -0.06), muzzle = 0.4, hold = Vector3(0, -0.03, -0.2), mag = Vector3(-0.01, 0.05, -0.03), bolt = Vector3(0, -0.03, -0.2), works = "shell", voice = 0.76 },
 	sparrow = { sight = 0.077, rail = Vector2(0.062, -0.06), muzzle = 0.24, hold = Vector3(-0.004, -0.03, -0.14), mag = Vector3(-0.004, -0.17, 0.035), bolt = Vector3(0, 0.06, -0.02), voice = 1.36 },
 	dray = { sight = 0.094, rail = Vector2(0.072, -0.06), muzzle = 0.72, hold = Vector3(0, -0.002, -0.32), mag = Vector3(-0.004, -0.135, -0.15), bolt = Vector3(0.055, 0.05, -0.1), voice = 0.92 },
@@ -123,6 +123,13 @@ const LEVEL := Transform3D(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0)
 static func _level(ring: Array) -> Array:
 	return [Vector3(ring[0].x, ring[0].z, -ring[0].y)] + ring.slice(1)
 
+## Rounds off the back of a receiver, down to where the stock begins at height `to`.
+static func _tang(b: Blocks, top: float, bottom: float, wide: float, from: float, to: float) -> void:
+	var mid := (top + bottom) / 2
+	var tall := (top - bottom) / 2
+	b.loft([[_v(0, mid, from), wide * 0.49, tall * 0.98], [_v(0, mid, from + 0.004), wide * 0.48, tall * 0.94], [_v(0, lerpf(mid, to, 0.3), from + 0.014), wide * 0.44, tall * 0.76], [_v(0, lerpf(mid, to, 0.75), from + 0.027), wide * 0.38, minf(tall * 0.6, 0.02)], [_v(0, to, from + 0.034), wide * 0.3, 0.012]].map(_level),
+		METAL, Looks.GUNMETAL, 14, 0.55, LEVEL)
+
 static func _rail(b: Blocks, y: float, from: float, to: float) -> void:
 	b.box(_v(0, y - 0.01, -(from + to) / 2), _v(0.02, 0.01, to - from), METAL)
 	for i in int((to - from) / 0.03):
@@ -148,6 +155,7 @@ static func _body(id: String, b: Blocks) -> void:
 			_barrel(b, 0.17, 0.2, 0.0075)
 		"breaker":
 			b.box(_v(0, 0.02, -0.05), _v(0.042, 0.07, 0.22), METAL)
+			_tang(b, 0.055, -0.015, 0.042, 0.058, -0.014)
 			b.box(_v(0.0215, 0.022, -0.07), _v(0.003, 0.025, 0.08), BLACK)
 			b.box(_v(0, -0.018, -0.1), _v(0.026, 0.004, 0.08), BLACK)
 			_barrel(b, 0.15, 0.74, 0.0125)
@@ -169,6 +177,7 @@ static func _body(id: String, b: Blocks) -> void:
 			b.box(_v(0, 0.0, 0.28), _v(0.018, 0.12, 0.012), METAL)
 		"harrow":
 			b.box(_v(0, 0.024, -0.06), _v(0.038, 0.05, 0.24), METAL)
+			_tang(b, 0.049, -0.001, 0.038, 0.058, -0.012)
 			b.box(_v(0.02, 0.034, -0.06), _v(0.002, 0.02, 0.07), BLACK)
 			b.box(_v(0, -0.004, -0.27), _v(0.044, 0.042, 0.36), WALNUT)
 			b.box(_v(0, 0.026, -0.3), _v(0.036, 0.03, 0.26), WALNUT * 1.15)
@@ -177,6 +186,7 @@ static func _body(id: String, b: Blocks) -> void:
 			_furniture(b, WALNUT)
 		"mauler":
 			b.box(_v(0, 0.03, -0.06), _v(0.052, 0.07, 0.34), METAL)
+			_tang(b, 0.065, -0.005, 0.052, 0.108, 0.02)
 			b.box(_v(0, 0.068, -0.06), _v(0.046, 0.014, 0.24), LIGHT)
 			b.box(_v(0, -0.014, -0.12), _v(0.042, 0.04, 0.14), METAL)
 			b.box(_v(0, 0.02, -0.33), _v(0.05, 0.056, 0.22), LIGHT * 0.9)
@@ -192,6 +202,7 @@ static func _body(id: String, b: Blocks) -> void:
 			b.box(_v(0, -0.012, 0.29), _v(0.04, 0.12, 0.04), BLACK * 1.6)
 		"longbow":
 			b.box(_v(0, 0.034, -0.05), _v(0.034, 0.036, 0.26), LIGHT)
+			_tang(b, 0.052, 0.016, 0.034, 0.078, 0.0)
 			b.box(_v(0, -0.006, -0.2), _v(0.046, 0.044, 0.46), OLIVE)
 			b.box(_v(0, 0.0, -0.44), _v(0.04, 0.034, 0.06), OLIVE * 0.85)
 			_barrel(b, 0.18, 0.92, 0.0115)
@@ -230,6 +241,7 @@ static func _body(id: String, b: Blocks) -> void:
 			b.box(_v(0, 0.02, 0.215), _v(0.03, 0.08, 0.008), LIGHT)
 		"dray":
 			b.box(_v(0, 0.028, -0.05), _v(0.042, 0.06, 0.29), METAL)
+			_tang(b, 0.058, -0.002, 0.042, 0.093, 0.0)
 			b.box(_v(0, 0.062, -0.04), _v(0.034, 0.012, 0.25), LIGHT)
 			b.box(_v(0.0215, 0.036, -0.06), _v(0.002, 0.018, 0.1), BLACK)
 			b.box(_v(0, 0.004, -0.31), _v(0.046, 0.044, 0.2), WALNUT * 1.2)
@@ -247,6 +259,7 @@ static func _body(id: String, b: Blocks) -> void:
 			b.box(_v(0, -0.026, 0.328), _v(0.038, 0.115, 0.012), BLACK)
 		"anvil":
 			b.box(_v(0, 0.03, -0.06), _v(0.054, 0.07, 0.32), BLACK * 2.0)
+			_tang(b, 0.065, -0.005, 0.054, 0.098, 0.02)
 			b.box(_v(0, -0.012, -0.13), _v(0.046, 0.04, 0.13), METAL)
 			b.box(_v(0.0275, 0.036, -0.06), _v(0.002, 0.03, 0.09), BLACK)
 			b.box(_v(0, 0.022, -0.31), _v(0.056, 0.058, 0.2), BLACK * 1.6)
@@ -282,6 +295,7 @@ static func _carbine(id: String, b: Blocks) -> void:
 	# Receiver
 	b.box(_v(0, 0.03, -0.03), _v(0.044, 0.05, 0.27), LIGHT)
 	b.box(_v(0, -0.008, -0.05), _v(0.04, 0.04, 0.2), METAL)
+	_tang(b, 0.055, 0.005, 0.044, 0.103, 0.025)
 	b.box(_v(0.0225, 0.034, -0.05), _v(0.002, 0.022, 0.075), Color(0.05, 0.05, 0.05))
 	b.box(_v(0.024, 0.02, 0.05), _v(0.006, 0.012, 0.03), METAL)
 	b.box(_v(-0.024, 0.0, 0.02), _v(0.006, 0.01, 0.03), METAL)
