@@ -324,7 +324,7 @@ func opening() -> void:
 		setup.weather = "clear"
 		main.start(setup)
 		main.hud._open = 99.0
-			p.bot = { ready = true }
+		p.bot = { ready = true }
 		p.set_physics_process(false)
 		var at: Vector3 = spot[1]
 		if spot[0] == "valley":
