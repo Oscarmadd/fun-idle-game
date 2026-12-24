@@ -335,3 +335,14 @@ func opening() -> void:
 		p.pitch = -0.12
 		await _wait(20)
 		await _shot("water_" + spot[0])
+
+## Leaning out past a corner, both ways, and a front grip in the hand.
+func lean() -> void:
+	_begin(_kit("kr5", { grip = "vgrip", sight = "dot" }))
+	for e: Enemy in main.enemies:
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+	p.global_position = main.world.path(main.world.places[0].at, main.world.places[0].at + Vector3(12, 0, 12))[0]
+	for way: Array in [["none", {}], ["left", { lean_left = true }], ["right", { lean_right = true }], ["aim", { lean_right = true, aim = true }]]:
+		p.bot = { ready = true }.merged(way[1])
+		await _wait(26)
+		await _shot("lean_" + way[0])

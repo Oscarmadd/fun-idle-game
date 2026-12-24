@@ -11,23 +11,24 @@ const BORE := 0.028
 
 ## `sight` is the height you aim along with iron sights, `rail` where glass sits (height, depth), `muzzle` how far the
 ## barrel reaches, `hold` where the left hand goes, `mag` where it takes the magazine, and `bolt` where it works the bolt.
-## `works` is how it loads: "mag", or "shell" for one at a time. `cycles` marks guns worked by hand after each shot.
+## `works` is how it loads: "mag", or "shell" for one at a time. `wrist` is for guns held by
+## the wrist of a stock instead of a pistol grip. `cycles` marks guns worked by hand after each shot.
 const SPEC := {
-	pm9 = { model = "pistol", fist = Vector3(0, 0.025, 0), sight = 0.0475, rail = Vector2(0.046, -0.04), muzzle = 0.146, hold = Vector3(-0.007, -0.086, 0.004), mag = Vector3(-0.004, -0.16, 0.05), bolt = Vector3(0, 0.055, 0.0), voice = 1.28 },
-	breaker = { sight = 0.071, rail = Vector2(0.055, -0.06), muzzle = 0.74, hold = Vector3(0, -0.045, -0.38), mag = Vector3(0, -0.05, -0.1), bolt = Vector3(0, -0.045, -0.38), works = "shell", cycles = true, voice = 0.8 },
-	kestrel = { sight = 0.09, rail = Vector2(0.065, -0.06), muzzle = 0.42, hold = Vector3(0, -0.005, -0.23), mag = Vector3(-0.004, -0.14, -0.12), bolt = Vector3(-0.055, 0.05, -0.12), voice = 1.16 },
-	kr5 = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.62, hold = Vector3(0, 0, -0.3), mag = Vector3(-0.004, -0.135, -0.13), bolt = Vector3(-0.055, 0.06, -0.14), voice = 1.0 },
-	harrow = { sight = 0.08, rail = Vector2(0.06, -0.06), muzzle = 0.78, hold = Vector3(0, -0.01, -0.32), mag = Vector3(-0.004, -0.08, -0.13), bolt = Vector3(0.05, 0.045, -0.06), voice = 0.9 },
-	mauler = { sight = 0.1, rail = Vector2(0.078, -0.06), muzzle = 0.8, hold = Vector3(0, -0.01, -0.34), mag = Vector3(-0.004, -0.13, -0.15), bolt = Vector3(-0.06, 0.05, -0.14), voice = 0.93 },
-	wisp = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.62, hold = Vector3(0, 0, -0.29), mag = Vector3(-0.004, -0.135, -0.13), bolt = Vector3(-0.055, 0.06, -0.14), voice = 1.3 },
-	vk308 = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.78, hold = Vector3(0, -0.002, -0.33), mag = Vector3(-0.004, -0.115, -0.14), bolt = Vector3(-0.055, 0.06, -0.14), voice = 0.87 },
-	longbow = { sight = 0.085, rail = Vector2(0.062, -0.06), muzzle = 0.92, hold = Vector3(0, -0.012, -0.33), mag = Vector3(-0.004, -0.07, -0.13), bolt = Vector3(0.055, 0.04, 0.0), cycles = true, voice = 0.74 },
-	rook = { sight = 0.074, rail = Vector2(0.056, -0.05), muzzle = 0.24, hold = Vector3(-0.007, -0.086, 0.004), mag = Vector3(-0.03, 0.02, -0.03), bolt = Vector3(0, 0.05, 0.03), works = "shell", voice = 0.98 },
-	tusk = { sight = 0.06, rail = Vector2(0.048, -0.06), muzzle = 0.4, hold = Vector3(0, -0.03, -0.2), mag = Vector3(-0.01, 0.05, -0.03), bolt = Vector3(0, -0.03, -0.2), works = "shell", voice = 0.76 },
-	sparrow = { sight = 0.077, rail = Vector2(0.062, -0.06), muzzle = 0.24, hold = Vector3(-0.004, -0.03, -0.14), mag = Vector3(-0.004, -0.17, 0.035), bolt = Vector3(0, 0.06, -0.02), voice = 1.36 },
-	dray = { sight = 0.094, rail = Vector2(0.072, -0.06), muzzle = 0.72, hold = Vector3(0, -0.002, -0.32), mag = Vector3(-0.004, -0.135, -0.15), bolt = Vector3(0.055, 0.05, -0.1), voice = 0.92 },
-	anvil = { sight = 0.1, rail = Vector2(0.078, -0.06), muzzle = 0.66, hold = Vector3(0, -0.008, -0.31), mag = Vector3(-0.004, -0.13, -0.15), bolt = Vector3(-0.055, 0.055, -0.14), voice = 0.84 },
-	lynx = { sight = 0.098, rail = Vector2(0.076, -0.06), muzzle = 0.66, hold = Vector3(0, -0.004, -0.24), mag = Vector3(-0.004, -0.09, 0.15), bolt = Vector3(-0.05, 0.05, -0.16), voice = 0.89 },
+	pm9 = { model = "pistol", sight = 0.0475, rail = Vector2(0.046, -0.04), muzzle = 0.146, hold = Vector3(0, -0.045, 0.04), mag = Vector3(-0.004, -0.16, 0.05), bolt = Vector3(0, 0.055, 0.0), voice = 1.28 },
+	breaker = { wrist = true, sight = 0.071, rail = Vector2(0.055, -0.06), muzzle = 0.74, hold = Vector3(0, -0.028, -0.38), mag = Vector3(0, -0.05, -0.1), bolt = Vector3(0, -0.045, -0.38), works = "shell", cycles = true, voice = 0.8 },
+	kestrel = { sight = 0.09, rail = Vector2(0.065, -0.06), muzzle = 0.42, hold = Vector3(0, -0.001, -0.23), mag = Vector3(-0.004, -0.14, -0.12), bolt = Vector3(-0.055, 0.05, -0.12), voice = 1.16 },
+	kr5 = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.62, hold = Vector3(0, -0.01, -0.3), mag = Vector3(-0.004, -0.135, -0.13), bolt = Vector3(-0.055, 0.06, -0.14), voice = 1.0 },
+	harrow = { wrist = true, sight = 0.08, rail = Vector2(0.06, -0.06), muzzle = 0.78, hold = Vector3(0, -0.025, -0.32), mag = Vector3(-0.004, -0.08, -0.13), bolt = Vector3(0.05, 0.045, -0.06), voice = 0.9 },
+	mauler = { sight = 0.1, rail = Vector2(0.078, -0.06), muzzle = 0.8, hold = Vector3(0, -0.008, -0.34), mag = Vector3(-0.004, -0.13, -0.15), bolt = Vector3(-0.06, 0.05, -0.14), voice = 0.93 },
+	wisp = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.62, hold = Vector3(0, -0.01, -0.29), mag = Vector3(-0.004, -0.135, -0.13), bolt = Vector3(-0.055, 0.06, -0.14), voice = 1.3 },
+	vk308 = { sight = 0.092, rail = Vector2(0.07, -0.06), muzzle = 0.78, hold = Vector3(0, -0.01, -0.33), mag = Vector3(-0.004, -0.115, -0.14), bolt = Vector3(-0.055, 0.06, -0.14), voice = 0.87 },
+	longbow = { wrist = true, sight = 0.085, rail = Vector2(0.062, -0.06), muzzle = 0.92, hold = Vector3(0, -0.028, -0.33), mag = Vector3(-0.004, -0.07, -0.13), bolt = Vector3(0.055, 0.04, 0.0), cycles = true, voice = 0.74 },
+	rook = { sight = 0.074, rail = Vector2(0.056, -0.05), muzzle = 0.24, hold = Vector3(0, -0.07, 0.03), mag = Vector3(-0.03, 0.02, -0.03), bolt = Vector3(0, 0.05, 0.03), works = "shell", voice = 0.98 },
+	tusk = { sight = 0.06, rail = Vector2(0.048, -0.06), muzzle = 0.4, hold = Vector3(0, -0.022, -0.2), mag = Vector3(-0.01, 0.05, -0.03), bolt = Vector3(0, -0.03, -0.2), works = "shell", voice = 0.76 },
+	sparrow = { sight = 0.077, rail = Vector2(0.062, -0.06), muzzle = 0.24, hold = Vector3(0, -0.07, 0.025), mag = Vector3(-0.004, -0.17, 0.035), bolt = Vector3(0, 0.06, -0.02), voice = 1.36 },
+	dray = { sight = 0.094, rail = Vector2(0.072, -0.06), muzzle = 0.72, hold = Vector3(0, -0.018, -0.32), mag = Vector3(-0.004, -0.135, -0.15), bolt = Vector3(0.055, 0.05, -0.1), voice = 0.92 },
+	anvil = { sight = 0.1, rail = Vector2(0.078, -0.06), muzzle = 0.66, hold = Vector3(0, -0.007, -0.31), mag = Vector3(-0.004, -0.13, -0.15), bolt = Vector3(-0.055, 0.055, -0.14), voice = 0.84 },
+	lynx = { sight = 0.098, rail = Vector2(0.076, -0.06), muzzle = 0.66, hold = Vector3(0, -0.008, -0.24), mag = Vector3(-0.004, -0.09, 0.15), bolt = Vector3(-0.05, 0.05, -0.16), voice = 0.89 },
 }
 ## Guns small enough to hold out in front of you.
 const SMALL := ["pm9", "rook", "sparrow"]
@@ -43,6 +44,10 @@ static func spec(id: String) -> Dictionary:
 ## The height you look along, with whatever is on the rail.
 static func eye_line(id: String, mods: Dictionary) -> float:
 	return SPEC[id].rail.x + GLASS if mods.has("sight") else SPEC[id].sight
+
+## Where a front grip is screwed on.
+static func under(id: String) -> Vector3:
+	return SPEC[id].hold + _v(0, 0.002, 0.01)
 
 static func muzzle(id: String, mods: Dictionary) -> float:
 	return SPEC[id].muzzle + float({ brake = 0.07, suppressor = 0.19 }.get(mods.get("muzzle", ""), 0.0))
@@ -82,7 +87,7 @@ static func build(id: String, mods := {}) -> Node3D:
 		gun.add_child(glass)
 	if mods.has("grip"):
 		var grip := Models._part("grip_" + mods.grip, func(b: Blocks) -> void: _front_grip(mods.grip, b), Looks.GUNMETAL)
-		grip.position = _v(0, minf(s.hold.y, 0.0) - 0.004, s.hold.z + 0.01)
+		grip.position = under(id)
 		gun.add_child(grip)
 	if mods.has("stock"):
 		var stock := Models._part("stock_%s" % mods.stock, func(b: Blocks) -> void: _stock(mods.stock, b), Looks.GUNMETAL)

@@ -140,6 +140,14 @@ func _ready() -> void:
 	_collider.shape = _shape
 	_collider.position.y = 0.9
 	add_child(_collider)
+	leaned.collision_layer = 0
+	leaned.collision_mask = 0
+	var out := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.15
+	out.shape = ball
+	leaned.add_child(out)
+	add_child(leaned)
 	camera.near = 0.03
 	camera.far = 190.0
 	camera.position.y = STAND
@@ -163,16 +171,15 @@ func _ready() -> void:
 
 func _build_hands() -> void:
 	var sleeve := Color(0.25, 0.27, 0.2)
-	_right = Models.found("hand_r")
+	_right = Models.found("hand_r_kr5")
 	camera.add_child(_right)
 	_left = Node3D.new()
-	for shape: String in ["hand_l", "hand_l_wrap", "hand_l_two"]:
-		_shapes[shape] = Models.found(shape)
-		_left.add_child(_shapes[shape])
-	_take_shape("hand_l")
+	_take_shape("hand_l_wrap")
 	camera.add_child(_left)
 	var cuff := func(b: Blocks) -> void:
 		b.loft([[Vector3(0, -0.33, 0), 0.038, 0.04], [Vector3(0, -0.3, 0), 0.043, 0.045], [Vector3(0, -0.265, 0), 0.044, 0.046], [Vector3(0, -0.262, 0), 0.036, 0.038]], sleeve * 1.05, Looks.CLOTH, 20)
+		# The dark inside of the sleeve, round the wrist.
+		b.loft([[Vector3(0, -0.3595, 0), 0.0255, 0.0265], [Vector3(0, -0.352, 0), 0.0275, 0.0285]], sleeve * 0.12, Looks.CLOTH, 20)
 		b.loft([[Vector3(0, -0.2, 0), 0.042, 0.045], [Vector3(0, -0.185, 0), 0.047, 0.05], [Vector3(0, -0.165, 0), 0.043, 0.046]], sleeve * 0.92, Looks.CLOTH, 20)
 	for i in 4:
 		var part := Models.limb("own_upper" if i % 2 == 0 else "own_fore", 0.34, 0.1 if i % 2 == 0 else 0.078, sleeve, Callable() if i % 2 == 0 else cuff, 20)
@@ -210,31 +217,34 @@ func _build_hands() -> void:
 	for node: Node in camera.find_children("*", "MeshInstance3D", true, false):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+## Every gun has its own left hand, closed on that gun. They load the first time they are needed.
 func _take_shape(what: String) -> void:
 	if what == _shape_now:
 		return
+	if not _shapes.has(what):
+		var made := Models.found(what)
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_left.add_child(made)
+		_shapes[what] = made
 	_shape_now = what
 	for shape: String in _shapes:
 		_shapes[shape].visible = shape == what
 
 ## Where the left hand rests on a gun, and which of its shapes it takes there.
 static func rest_on(id: String, mods: Dictionary) -> Array:
-	var s := Guns.spec(id)
-	if id in ["pm9", "rook"]:
-		return ["hand_l_two", Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0.02) + s.get("fist", Vector3.ZERO))]
-	if id in Guns.SMALL or mods.get("grip", "") == "vgrip":
-		var at: Vector3 = s.hold
-		if not id in Guns.SMALL:
-			at += Vector3(0, minf(-at.y, 0.0) - 0.05, 0.012)
-		return ["hand_l_wrap", Transform3D(Basis.IDENTITY, at)]
-	return ["hand_l", Transform3D(Basis.IDENTITY, s.hold)]
+	if mods.has("grip"):
+		return ["hand_l_" + mods.grip, Transform3D(Basis.IDENTITY, Guns.under(id))]
+	return ["hand_l_" + id, Transform3D(Basis.IDENTITY, Guns.spec(id).hold)]
 
-## The left hand by itself, resting on a gun.
-static func left_on(id: String, mods: Dictionary) -> Node3D:
+## Both hands by themselves, on a gun.
+static func hands_on(id: String, mods: Dictionary) -> Node3D:
+	var both := Node3D.new()
+	both.add_child(Models.found("hand_r_" + id))
 	var how := rest_on(id, mods)
-	var node := Models.found(how[0])
-	node.transform = how[1]
-	return node
+	var left := Models.found(how[0])
+	left.transform = how[1]
+	both.add_child(left)
+	return both
 
 static func grenade() -> Node3D:
 	return Models.part("grenade", func(b: Blocks) -> void:
@@ -334,6 +344,7 @@ func draw(which: String) -> void:
 		_eye_line = Guns.eye_line(gun.id, gun.mods)
 		zoom = { scope4 = 3.4, scope8 = 6.2 }.get(gun.mods.get("sight", ""), 1.0)
 		_gun = Guns.build(gun.id, gun.mods)
+		_right.mesh = load("res://models/hand_r_%s.res" % gun.id)
 		_mag = _gun.get_node("Mag")
 		_bolt = _gun.get_node("Bolt")
 	_gun.add_child(_dot)
@@ -501,6 +512,7 @@ func _physics_process(dt: float) -> void:
 	speed *= lerpf(1.0, Tune.PLAYER.aiming, aim) * fx.get("pace", 1.0)
 	if healing > 0.0:
 		speed *= 0.5
+	speed *= 1.0 - 0.3 * absf(lean)
 	speed *= [1.0, 0.65, 0.45][body.lost("leg")]
 	if body.armor != "":
 		speed *= Body.ARMORS[body.armor].slow
@@ -594,6 +606,10 @@ var _dry := false
 var _shot_held := false
 ## Leans the view a little with whatever the hands are doing.
 var _tilt := 0.0
+## How far you lean out: -1 is left, 1 is right.
+var lean := 0.0
+## Your head and shoulder while they are out past the rest of you, so they can be shot.
+var leaned := StaticBody3D.new()
 
 func _treat() -> void:
 	if randf() >= fx.get("thrift", 0.0):
@@ -753,6 +769,23 @@ func _fall_over(by: String) -> void:
 	work = {}
 	died.emit(by)
 
+## Leans out as far as there is room to.
+func _lean(dt: float, height: float) -> void:
+	var want := (1.0 if _held("lean_right") else 0.0) - (1.0 if _held("lean_left") else 0.0)
+	if running or not work.is_empty() or healing > 0.0 or game.bag_open:
+		want = 0.0
+	if want != 0.0:
+		var from := global_position + Vector3.UP * height
+		var out := Basis(Vector3.UP, yaw).x * signf(want)
+		var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + out * (Tune.LEAN.out + 0.18), 1))
+		if wall:
+			want *= clampf((from.distance_to(wall.position) - 0.18) / Tune.LEAN.out, 0.0, 1.0)
+	lean = lerpf(lean, want, minf(1.0, dt * Tune.LEAN.speed))
+	if absf(lean) < 0.002:
+		lean = 0.0
+	leaned.collision_layer = 2 if absf(lean) > 0.3 else 0
+	leaned.position = Vector3(lean * Tune.LEAN.out, height - Tune.LEAN.drop * absf(lean) - 0.02, 0)
+
 ## Looking through a scope, which hides the gun and draws the glass instead.
 func scoped() -> bool:
 	return zoom > 1.0 and aim > 0.9 and active
@@ -782,23 +815,24 @@ func _view(dt: float) -> void:
 	# Drawn between physics steps, so it stays smooth above 60 FPS.
 	var lag := (_was - global_position) * (1.0 - Engine.get_physics_interpolation_fraction())
 	# Down on one knee beside whatever is being searched.
-	var lean := Vector3.ZERO
+	var bend := Vector3.ZERO
 	var stoop := Vector2.ZERO
 	var height := _head
 	if reach > 0.0:
 		var to: Vector3 = _last_work.look - global_position
 		var flat := Vector3(to.x, 0, to.z)
 		height = lerpf(_head, minf(_head, clampf(to.y + 0.7, KNEEL, 1.55)), reach)
-		lean = flat.normalized() * clampf(flat.length() - 0.72, 0.0, 0.8) * reach
-		var from := Vector3(0, height, 0) + lean
+		bend = flat.normalized() * clampf(flat.length() - 0.72, 0.0, 0.8) * reach
+		var from := Vector3(0, height, 0) + bend
 		var want := to - from
 		stoop.y = (atan2(want.y, Vector2(want.x, want.z).length()) - pitch) * reach * 0.85
 		stoop.x = angle_difference(yaw, atan2(-want.x, -want.z)) * reach * 0.85
 	_wander(dt, going, ease_aim, breath)
 	var drift := wander if scoped() else Vector2.ZERO
-	camera.position = Vector3(bob.x * 0.018 * steady, height + bob.y * 0.022 * steady - _land, 0) + Basis(Vector3.UP, -yaw) * (lag + lean)
+	_lean(dt, height)
+	camera.position = Vector3(bob.x * 0.018 * steady + lean * Tune.LEAN.out, height + bob.y * 0.022 * steady - _land - absf(lean) * Tune.LEAN.drop, 0) + Basis(Vector3.UP, -yaw) * (lag + bend)
 	rotation.y = yaw
-	camera.rotation = Vector3(pitch + _punch.y + jolt.y + turn_shake.y + stoop.y + drift.y, _punch.x + jolt.x + turn_shake.x + stoop.x + drift.x, -bob.x * 0.004 * steady + _tilt)
+	camera.rotation = Vector3(pitch + _punch.y + jolt.y + turn_shake.y + stoop.y + drift.y, _punch.x + jolt.x + turn_shake.x + stoop.x + drift.x, -bob.x * 0.004 * steady + _tilt - lean * Tune.LEAN.tilt)
 	var narrow: float = 1.0 / zoom if scoped() else 0.7
 	camera.fov = lerpf(game.settings.fov, game.settings.fov * narrow, ease_aim) + (3.0 if running else 0.0) * _sprint
 	var hidden := scoped()
@@ -856,7 +890,7 @@ func _view(dt: float) -> void:
 	# Slung out of the way while you look something over.
 	at += Vector3(0.24, -0.75, 0.2) * reach
 	turn += Vector3(-0.95, -0.35, -0.6) * reach
-	var how := rest_on(gun.id, gun.mods) if not gun.is_empty() else ["hand_l", Transform3D(Basis.IDENTITY, _spec.hold)]
+	var how := rest_on(gun.id, gun.mods) if not gun.is_empty() else ["hand_l_wrap", Transform3D(Basis.IDENTITY, _spec.hold)]
 	var rest: Vector3 = how[1].origin
 	var rest_basis: Basis = how[1].basis
 	var hand := rest
@@ -942,7 +976,7 @@ func _view(dt: float) -> void:
 	_bolt.position.z = bolt_at
 	var held := _gun.transform
 	var left := held * Transform3D(rest_basis.slerp(Basis.from_euler(hand_turn), clampf(off, 0.0, 1.0)), hand)
-	var right := held * Transform3D(Basis.IDENTITY, _spec.get("fist", Vector3.ZERO))
+	var right := held
 	if grab > 0.0:
 		var knob: Vector3 = _spec.bolt
 		right = held.interpolate_with(held * Transform3D(Basis.from_euler(Vector3(0.2, -0.2, 0.5)), knob + Vector3(0.015, 0.05, 0.03 + bolt_at)), grab)
@@ -978,7 +1012,7 @@ func _view(dt: float) -> void:
 		var facing := Basis.from_euler(Vector3(-0.2 + sin(angle) * 0.35, 0.5, 0.9 + cos(angle) * 0.4))
 		right = right.interpolate_with(Transform3D(facing, hold - facing * Vector3(-0.03, -0.05, -0.02)), busy)
 	_right.transform = right
-	Models.reach(_arms[0], _arms[1], 0.34, 0.34, world * Vector3(0.21, -0.38, 0.06).lerp(Vector3(0.22, -0.28, -0.08), reach), world * (right * (_right.mesh.get_meta("wrist") as Vector3)), world.basis * Vector3(0.7, -1.0, 0.2))
+	Models.reach(_arms[0], _arms[1], 0.34, 0.34, world * Vector3(0.21, -0.38, 0.06).lerp(Vector3(0.22, -0.28, -0.08), reach), world * (right * (_right.mesh.get_meta("wrist") as Vector3)), world.basis * (Vector3(0.5, -1.0, 0.65) if _spec.get("wrist", false) else Vector3(0.7, -1.0, 0.2)))
 	# The dot sits where the eye's line, parallel to the bore, crosses the glass.
 	var eye_in_gun := _gun.transform.affine_inverse() * Vector3.ZERO
 	_dot.position = Vector3(eye_in_gun.x, eye_in_gun.y, -0.075)

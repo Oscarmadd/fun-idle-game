@@ -69,7 +69,16 @@ const MOVING_KICK := 0.45
 ## A miss this close to your head can be heard going past.
 const WHIZ := 3.2
 
+## Leaning out: meters to the side and down, how far your view tips in radians, and how quickly.
+const LEAN := { out = 0.4, drop = 0.07, tilt = 0.2, speed = 9.0 }
+
 const SIGHT := 60.0
+## Meters a gun is any good for in their hands, for each unit of its range: about 35 for a carbine, 19 for a pistol.
+const WORKS_TO := 0.15
+## How much wider they shoot at the end of that.
+const FAR_SHAKE := 0.5
+## How far off they place a sound, for each meter it is away.
+const EARS := 0.14
 ## The most people who come after you at once. The rest get ready and hold.
 const HUNTERS := 2
 ## Seconds before anyone else from farther off comes to see what the shooting is about.

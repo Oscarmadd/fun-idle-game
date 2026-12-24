@@ -4,16 +4,16 @@ extends Node3D
 const SAVE := "user://settings.cfg"
 const KEYS := {
 	forward = [KEY_W, KEY_UP], back = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT],
-	run = [KEY_SHIFT], crouch = [KEY_C, KEY_CTRL], jump = [KEY_SPACE], reload = [KEY_R], medkit = [KEY_Q], bandage = [KEY_X], search = [KEY_E, KEY_F],
+	run = [KEY_SHIFT], crouch = [KEY_C, KEY_CTRL], jump = [KEY_SPACE], reload = [KEY_R], medkit = [KEY_H], bandage = [KEY_X], search = [KEY_F], lean_left = [KEY_Q], lean_right = [KEY_E],
 	first = [KEY_1], other = [KEY_2], rounds = [KEY_T], grenade = [KEY_G], bag = [KEY_TAB, KEY_I], chart = [KEY_M], gear = [KEY_N], check = [KEY_Z],
 	pause = [KEY_ESCAPE], fullscreen = [KEY_F11],
 }
 ## What each key does, for the settings and pause screens.
 const CONTROLS := [
-	["W A S D", "Move"], ["Shift", "Run"], ["C", "Crouch"], ["Space", "Jump"],
+	["W A S D", "Move"], ["Shift", "Run"], ["C", "Crouch"], ["Q  E", "Lean left or right, held down"], ["Space", "Jump"],
 	["Left click", "Fire"], ["Right click", "Aim"], ["R", "Reload"], ["T", "Change rounds"],
-	["1  2  Wheel", "Change guns"], ["G", "Throw a grenade"], ["E", "Search a body or container"], ["Tab", "Bag and attachments"],
-	["M", "Map"], ["N", "Night gear"], ["Z", "Check yourself, your gun and the way out"], ["X", "Bandage, stops bleeding"], ["Q", "Medkit, heals a lot"],
+	["1  2  Wheel", "Change guns"], ["G", "Throw a grenade"], ["F", "Search a body or container"], ["Tab", "Bag and attachments"],
+	["M", "Map"], ["N", "Night gear"], ["Z", "Check yourself, your gun and the way out"], ["X", "Bandage, stops bleeding"], ["H", "Medkit, heals a lot"],
 	["Esc", "Pause and settings"], ["F11", "Full screen on or off"],
 ]
 
@@ -585,7 +585,7 @@ func enemy_shot(who: Enemy, from: Vector3, lines: Array[Vector3], muzzle: Vector
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + along * 150.0, 1 | 2))
 		var end: Vector3 = hit.position if hit else from + along * 110.0
 		fx.tracer(muzzle, end, Color(1.0, 0.74, 0.5, 0.3))
-		if hit and hit.collider == player:
+		if hit and (hit.collider == player or hit.collider == player.leaned):
 			var damage: float = who.stats.damage * Body.carry(who.stats, far) * randf_range(0.9, 1.1) * float(Tune.PLAYER.toughness)
 			player.take_hit(player.part_at(hit.position), damage, Body.bite(who.stats, far), from, who.info.name)
 			continue

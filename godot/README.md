@@ -12,12 +12,13 @@ Or run `Greyline.exe` if you have it. To make one, install the export templates 
 | Key | Does |
 | --- | --- |
 | W A S D, Shift, C, Space | Move, run, crouch, jump |
+| Q, E | Lean left or right while held |
 | Mouse | Fire and aim |
 | 1, 2, mouse wheel | Change guns |
 | R, T | Reload, change the kind of rounds |
-| Q, X, G | Medkit, bandage, grenade |
+| H, X, G | Medkit, bandage, grenade |
 | N, M | Night gear, map |
-| E | Search a body or container, open a locked room |
+| F | Search a body or container, open a locked room |
 | Tab | Backpack |
 | Esc | Pause and settings |
 

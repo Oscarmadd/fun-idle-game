@@ -276,7 +276,7 @@ func _draw() -> void:
 		_text(mid + Vector2(0, 150), "Leaving in %.1f" % maxf(0.0, Tune.EXTRACT_TIME - game.leaving), 24, GOOD, 1)
 		_bar(mid + Vector2(-110, 162), 220, 6, game.leaving / Tune.EXTRACT_TIME, GOOD)
 	elif game.near != null:
-		_text(mid + Vector2(0, 150), "[E]  %s" % Bag.title(game.near), 18, INK, 1)
+		_text(mid + Vector2(0, 150), "[F]  %s" % Bag.title(game.near), 18, INK, 1)
 		if game.near is Door:
 			_text(mid + Vector2(0, 172), "Locked. Opens with the %s" % Data.name_of(game.near.key()).to_lower(), 14, DIM, 1)
 
@@ -297,7 +297,7 @@ func _name_tag(who: Enemy, eye: Camera3D) -> void:
 
 ## What is one key press away, along the bottom.
 func _quick(at: Vector2, p: Player) -> void:
-	var row := [["1", p.bag.kit.gun, 1, 104.0], ["2", p.bag.kit.second, 1, 104.0], ["X", "bandage", p.bandages, 48.0], ["Q", "medkit", p.medkits, 48.0], ["G", "grenade", p.grenades, 48.0]]
+	var row := [["1", p.bag.kit.gun, 1, 104.0], ["2", p.bag.kit.second, 1, 104.0], ["X", "bandage", p.bandages, 48.0], ["H", "medkit", p.medkits, 48.0], ["G", "grenade", p.grenades, 48.0]]
 	var x := at.x - 186.0
 	for one: Array in row:
 		var r := Rect2(x, at.y, one[3], 48)

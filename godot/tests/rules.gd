@@ -28,6 +28,8 @@ func _ready() -> void:
 		await _doors()
 		await _night()
 		await _drifter()
+		await _leaning()
+		await _losing_you()
 		await _maps()
 		_doorways()
 	print("RULES %s" % ("all fine" if wrong == 0 else "%d WRONG" % wrong))
@@ -154,6 +156,76 @@ func _drifter() -> void:
 	_check(is_same(main.profile.kit, mine) and mine.gun != null, "a drifter run cost you your own gear")
 	_check(main.profile.tasks == jobs, "a drifter run counted for a job")
 	_check(main.profile.scav_minutes() > 10.0, "a drifter run can be repeated at once")
+
+func _leaning() -> void:
+	_start("kr5")
+	await _wait(0.2)
+	for way: float in [-1.0, 1.0]:
+		p.bot = { ready = true, lean_left = way < 0.0, lean_right = way > 0.0 }
+		await _wait(0.8)
+		var out := (p.eye() - p.global_position).dot(Basis(Vector3.UP, p.yaw).x)
+		_check(out * way > 0.3 and p.leaned.collision_layer == 2, "leaning moved the eye %.2f m" % out)
+	p.bot = { ready = true }
+	await _wait(1.0)
+	_check(absf(p.lean) < 0.05 and p.leaned.collision_layer == 0, "the lean never ended")
+
+## Out of sight, an enemy goes by where you were, and needs a moment to find you somewhere else.
+func _losing_you() -> void:
+	_start("kr5")
+	var e: Enemy = main.enemies.filter(func(o: Enemy) -> bool: return o.kind != "scav")[0]
+	var spots := []
+	var up := Vector3.UP * 1.4
+	for n in 4000:
+		var at := Vector3(randf_range(-100, 100), 0, randf_range(-100, 100))
+		var one := at + Vector3(0, 0, -26)
+		var two := at + Vector3(19, 0, -18)
+		if main.world.is_open(at) and main.world.is_open(one) and main.world.is_open(two) and p.get_world_3d() != null:
+			var free := func(o: Vector3) -> bool: return p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + up, o + up, 1)).is_empty()
+			if free.call(one) and free.call(two):
+				spots = [at, one, two]
+				break
+	if spots.is_empty():
+		_check(false, "no open ground to test on")
+		return
+	var stand := func(at: Vector3) -> void:
+		p.global_position = at
+		p.velocity = Vector3.ZERO
+		p.body = Body.new("", "", 50.0)
+	e.process_mode = Node.PROCESS_MODE_INHERIT
+	e.global_position = spots[0]
+	e._facing = 0.0
+	stand.call(spots[1])
+	var first := 0
+	while not e.sees and first < 600:
+		e.global_position = spots[0]
+		first += 1
+		await get_tree().physics_frame
+	_check(e.sees, "nobody noticed you standing in the open")
+	stand.call(Vector3(0, -40, 0))
+	await _wait(3.0)
+	_check(not e.sees and Vector2(e._last_seen.x - spots[1].x, e._last_seen.z - spots[1].z).length() < 1.5, "they still knew where you were")
+	e.global_position = spots[0]
+	e._path.clear()
+	e._duck = false
+	e._turn_to(spots[1])
+	stand.call(spots[2])
+	var again := 0
+	while not e.sees and again < 1200:
+		e.global_position = spots[0]
+		again += 1
+		await get_tree().physics_frame
+	print("seen after %.1f s the first time, %.1f s after moving" % [first / 60.0, again / 60.0])
+	_check(again > 25, "they knew at once where you had moved to")
+	_check(again < 1200, "they never found you again")
+	for i in 600:
+		stand.call(Vector3(0, -40, 0))
+		await get_tree().physics_frame
+	var here := e.global_position
+	for i in 3600:
+		await get_tree().physics_frame
+		if e.state == Enemy.PATROL:
+			break
+	_check(e.state == Enemy.PATROL and here.distance_to(spots[0]) > 0.5, "they never gave up looking")
 
 ## Every gun loads fully from the bag, and no round is made or lost.
 func _loading(from: int, every: int) -> void:

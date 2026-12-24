@@ -33,7 +33,10 @@ var _path := PackedVector3Array()
 var _step := 0
 var _wait := 0.0
 var _look_wait := 0.0
+## Where they believe you are. It is only true while they can see you.
 var _last_seen := Vector3.ZERO
+## Which way you were going when they lost you.
+var _last_way := Vector3.ZERO
 var _since_seen := 99.0
 var _react := 0.0
 var _left := 0
@@ -43,6 +46,17 @@ var _mag := 30
 var _busy := 0.0
 var _plan := 0.0
 var _duck := false
+## What they are up to while they can't see you: hold, spray, flank or patch. Empty until they have made up their mind.
+var _mood := ""
+var _mood_left := 0.0
+var _patched := false
+## Places still to be looked at, the next one first.
+var _spots: Array[Vector3] = []
+var _looks := 0
+## Stays on edge for a while after a fight.
+var _wary := 0.0
+## How far their gun is any good, in meters.
+var _range := 30.0
 var _speed := 0.0
 var _facing := 0.0
 var _hurt := 0.0
@@ -84,6 +98,7 @@ func setup(from: Node, post: Dictionary) -> void:
 	stats = Tune.handling(Data.gun_stats(gun))
 	spec = Guns.spec(gun.id)
 	_mag = stats.mag
+	_range = float(Data.all.guns[gun.id].range) * Tune.WORKS_TO
 	route = post.route
 	position = route[0]
 	_at = position
@@ -332,61 +347,105 @@ func eyes() -> Vector3:
 func _clear(from: Vector3, to: Vector3) -> bool:
 	return _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty()
 
+## Somewhere near `at`: nobody knows exactly where a sound came from.
+static func _guess(at: Vector3, off: float) -> Vector3:
+	var o := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * off
+	return at + Vector3(o.x, 0, o.y)
+
 func _notice(dt: float) -> void:
 	var p: Player = game.player
 	sees = false
+	_wary = maxf(0.0, _wary - dt)
 	if calm:
 		return
+	var shown := false
 	if p.active and p.health > 0.0:
 		var to := p.eye() - eyes()
 		var d := to.length()
-		var off := absf(angle_difference(_facing, atan2(-to.x, -to.z)))
-		var cone := deg_to_rad(115.0 if state == FIGHT else 68.0)
+		var bearing := atan2(-to.x, -to.z)
+		var off := absf(angle_difference(_facing, bearing))
+		var on_you := state == FIGHT and _since_seen < 0.7
+		var cone := deg_to_rad(115.0 if on_you else 68.0)
 		var reach: float = info.view / 330.0 * Tune.SIGHT * game.view
-		if d < reach and (off < cone or d < 2.5) and (_clear(eyes(), p.eye()) or _clear(eyes(), p.chest())):
-			var rate: float = lerpf(5.0, 0.55, clampf(d / reach, 0.0, 1.0)) * p.fx.get("spotting", 1.0)
-			if p.crouched:
-				rate *= 0.55
-			if Vector2(p.velocity.x, p.velocity.z).length() < 0.5:
-				rate *= 0.75
-			if off > deg_to_rad(35.0):
-				rate *= 0.5
-			if state != PATROL:
-				rate *= 3.0
-			if p.lit():
-				rate *= 1.5
-			notice = minf(1.0, notice + rate * dt)
-			sees = notice >= 1.0
-			if notice > 0.35 and state == PATROL:
-				_facing = lerp_angle(_facing, atan2(-to.x, -to.z), 0.25)
-				_wait = maxf(_wait, 0.8)
-		else:
-			notice = maxf(0.0, notice - dt * 0.25)
-	if sees:
-		_last_seen = p.global_position
-		_since_seen = 0.0
-		if state != FIGHT:
-			_react = float(info.react) * randf_range(0.8, 1.25)
-			_settled = 0.0
-			state = FIGHT
-			_path.clear()
-			_plan = 0.6
-			game.call_help(self, _last_seen)
-	else:
+		if d < reach and (off < cone or d < 2.5):
+			var body_shows := _clear(eyes(), p.chest())
+			shown = body_shows or _clear(eyes(), p.eye())
+			if shown:
+				var rate: float = lerpf(5.0, 0.55, clampf(d / reach, 0.0, 1.0)) * p.fx.get("spotting", 1.0)
+				if p.crouched:
+					rate *= 0.55
+				if Vector2(p.velocity.x, p.velocity.z).length() < 0.5:
+					rate *= 0.75
+				if off > deg_to_rad(35.0):
+					rate *= 0.5
+				if not body_shows:
+					# A head in a window, or round a corner.
+					rate *= 0.5
+				if on_you:
+					rate *= 6.0
+				elif state != PATROL:
+					# Quick to spot you where they expect you, slow anywhere else.
+					var believed := _last_seen - eyes()
+					var astray := absf(angle_difference(bearing, atan2(-believed.x, -believed.z)))
+					rate *= lerpf(2.4, 0.5, clampf(astray / deg_to_rad(30.0), 0.0, 1.0))
+				elif _wary > 0.0:
+					rate *= 1.4
+				if p.lit():
+					rate *= 1.5
+				notice = minf(1.0, notice + rate * dt)
+				sees = notice >= 1.0
+				if notice > 0.35 and not sees and state != FIGHT:
+					_facing = lerp_angle(_facing, bearing, 0.25)
+					_wait = maxf(_wait, 0.8)
+	if not shown:
+		# Out of sight, they soon stop knowing.
+		notice = move_toward(notice, 0.0, dt * (0.25 if state == PATROL or _since_seen < 0.4 else 0.9))
+	if not sees:
 		_since_seen += dt
+		return
+	if state != FIGHT:
+		_react = float(info.react) * randf_range(0.8, 1.25)
+		_settled = 0.0
+		state = FIGHT
+		_path.clear()
+		_plan = 0.6
+		game.call_help(self, p.global_position)
+	elif _since_seen > 1.2:
+		# There you are again. It takes a moment to bring the gun round.
+		_react = float(info.react) * randf_range(0.6, 1.0)
+		_settled = 0.0
+		_path.clear()
+		_plan = 0.8
+	_last_seen = p.global_position
+	_last_way = Vector3(p.velocity.x, 0, p.velocity.z)
+	_since_seen = 0.0
+	_mood = ""
 
-## Someone fired, ran past or shouted at `where`.
+## Someone fired, ran past or shouted at `where`. They only get a rough idea of the place.
 func hear(where: Vector3, sure: bool) -> void:
-	if state == DEAD or state == FIGHT or calm:
+	if state == DEAD or calm or (state == FIGHT and _since_seen < 0.7):
+		return
+	var far := global_position.distance_to(where)
+	where = _guess(where, 0.5 + far * Tune.EARS)
+	if state == FIGHT or (state == SEARCH and sure):
+		# Already after you: now they have something newer to go by.
+		if sure and where.distance_to(_last_seen) > 3.0:
+			_last_seen = where
+			_last_way = Vector3.ZERO
+			if state == SEARCH:
+				_spots.clear()
+				_search()
+			else:
+				_turn_to(where)
 		return
 	_last_seen = where
-	var close := global_position.distance_to(where) < Tune.HEAR_HELP
+	_last_way = Vector3.ZERO
+	var close := far < Tune.HEAR_HELP
 	if sure and game.hunters() < Tune.HUNTERS and (close or game.clock - game.answered > Tune.ANSWER):
 		if not close:
 			game.answered = game.clock
-		state = SEARCH
+		_search()
 		_busy = randf_range(0.3, 1.1)
-		_go(where + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)))
 	else:
 		# Too many already went. Turn to face it and hold.
 		_wait = maxf(_wait, randf_range(4.0, 8.0))
@@ -416,13 +475,20 @@ func hit(part: String, damage: float, pen: float, along: Vector3) -> Dictionary:
 	if out.dead:
 		_die(along, part)
 		return out
-	notice = 1.0
-	_last_seen = game.player.global_position
-	_since_seen = 0.0
-	if state != FIGHT:
+	if _since_seen > 0.7:
+		# Hit from somewhere: they know the direction, not the spot, and get out of the way first.
+		var from: Vector3 = game.player.global_position
+		_last_seen = _guess(from, global_position.distance_to(from) * Tune.EARS)
+		_last_way = Vector3.ZERO
+		notice = maxf(notice, 0.4)
+		_turn_to(_last_seen)
+		_mood = ""
+		_mood_left = 0.0
+		if state != FIGHT:
+			_react = maxf(_react, float(info.react) * 0.7)
+			game.call_help(self, _last_seen)
+			_take_cover()
 		state = FIGHT
-		_react = maxf(_react, float(info.react) * 0.7)
-		game.call_help(self, _last_seen)
 	_plan = minf(_plan, 0.15)
 	return out
 
@@ -502,19 +568,55 @@ func _think(dt: float) -> void:
 			_duck = false
 			if _busy > 0.0:
 				return
-			_speed = 2.6
+			# At a run to where they think you are, then slowly from one hiding place to the next.
+			_speed = 2.9 if _looks == 0 else 1.9
 			if _path.is_empty() or _follow(dt):
 				_path.clear()
 				_speed = 0.0
-				if _look_wait < 0.0:
-					_look_wait = randf_range(0.8, 1.6)
-					_facing += randf_range(-1.6, 1.6)
 				_look_wait -= dt
-				if _since_seen > 16.0 and _busy < -14.0:
-					state = PATROL
-					notice = 0.0
+				if _look_wait < 0.0:
+					_look_wait = randf_range(0.7, 1.5)
+					_facing += randf_range(0.6, 1.7) * (1.0 if randf() < 0.5 else -1.0)
+					_looks += 1
+					if _looks % 3 == 0:
+						if _spots.is_empty():
+							_stand_down()
+						else:
+							_go(_spots.pop_front())
 		FIGHT:
 			_fight(dt)
+
+## Goes to where they think you are, then through the places near it you could have gone to.
+func _search(first := Vector3.INF) -> void:
+	state = SEARCH
+	_mood = ""
+	_looks = 0
+	_look_wait = 0.4
+	_busy = 0.0
+	_spots.clear()
+	if first != Vector3.INF:
+		_spots.append(_last_seen)
+	var near: PackedVector3Array = game.world.cover_near(_last_seen)
+	var picked := []
+	for i in mini(24, near.size()):
+		var c := near[randi() % near.size()]
+		var d := c.distance_to(_last_seen)
+		if d < 4.0 or d > 17.0:
+			continue
+		# Sooner the way you were heading.
+		picked.append([d - (c - _last_seen).normalized().dot(_last_way) * 3.0, c])
+	picked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for pair: Array in picked:
+		if _spots.size() < 4 and _spots.all(func(o: Vector3) -> bool: return o.distance_to(pair[1]) > 4.0):
+			_spots.append(pair[1])
+	_go(_last_seen if first == Vector3.INF else first)
+
+func _stand_down() -> void:
+	state = PATROL
+	_mood = ""
+	_path.clear()
+	_wait = randf_range(1.0, 4.0)
+	_wary = 90.0
 
 func _fight(dt: float) -> void:
 	_plan -= dt
@@ -528,64 +630,136 @@ func _fight(dt: float) -> void:
 		_duck = true
 		return
 	if sees or _since_seen < 0.7:
-		_settled += dt
-		_turn_to(_last_seen)
-		if not _path.is_empty():
-			_speed = 3.3
-			_duck = false
-			if _follow(dt):
-				_plan = randf_range(1.5, 3.2)
-			_turn_to(_last_seen)
-		if _react <= 0.0 and sees:
-			_shoot()
-		if _plan <= 0.0 and _path.is_empty():
-			_plan = randf_range(2.6, 5.0)
-			if randf() < info.get("rush", 0.0) and global_position.distance_to(_last_seen) > 7.0:
-				_go(_last_seen)
-			elif randf() < 0.65:
-				_take_cover()
-			else:
-				_duck = randf() < 0.5
+		_in_sight(dt)
 	else:
-		_settled = 0.0
-		if not _path.is_empty():
-			_speed = 3.3
-			_duck = false
-			_follow(dt)
-			return
-		# Ducked behind something: wait, peek, then come and look.
-		if _duck and _since_seen > 1.6:
-			_duck = false
-		if _since_seen > 3.5 + float(get_index() % 3):
-			if game.hunters() <= Tune.HUNTERS:
-				state = SEARCH
-				_busy = 0.0
-				_go(_last_seen)
-			elif _since_seen > 14.0:
-				state = PATROL
-				notice = 0.0
+		_out_of_sight(dt)
 
-func _take_cover() -> void:
-	var threat: Vector3 = game.player.eye()
+func _in_sight(dt: float) -> void:
+	_settled += dt
+	_turn_to(_last_seen)
+	if not _path.is_empty():
+		_speed = 3.3
+		_duck = false
+		if _follow(dt):
+			_plan = randf_range(1.5, 3.2)
+		_turn_to(_last_seen)
+	if _react <= 0.0 and sees:
+		_shoot(game.player.chest() if _clear(eyes(), game.player.chest()) else game.player.eye())
+	if _plan > 0.0 or not _path.is_empty():
+		return
+	_plan = randf_range(2.6, 5.0)
+	var far := global_position.distance_to(_last_seen)
+	var bold := _bold()
+	if far > _range * 1.4:
+		# Too far for this gun: get closer or get out of sight.
+		bold = maxf(bold, 0.35)
+	if body.health() < 45.0:
+		_take_cover()
+	elif far > 7.0 and randf() < bold:
+		# From cover to cover rather than straight at you, unless they are the kind that charges.
+		if info.get("rush", 0.0) > 0.5 or not _take_cover(far - 4.0):
+			_go(_last_seen)
+	elif randf() < 0.65:
+		_take_cover()
+	else:
+		_duck = randf() < 0.5
+
+func _bold() -> float:
+	return info.get("rush", { scav = 0.12, deserter = 0.25, guard = 0.25, rival = 0.4, crew = 0.35 }.get(kind, 0.3))
+
+## They lost you. They act on where they last saw you, which you may have left long ago.
+func _out_of_sight(dt: float) -> void:
+	_settled = 0.0
+	_mood_left -= dt
+	if not _path.is_empty():
+		_speed = 3.3
+		_duck = false
+		_follow(dt)
+		return
+	_turn_to(_last_seen)
+	if _mood == "":
+		_make_up_mind()
+	match _mood:
+		"spray":
+			# Keeps your head down, or whoever's head they think it is.
+			_duck = false
+			if _react <= 0.0:
+				_shoot(_last_seen + Vector3(randf_range(-0.7, 0.7), randf_range(0.7, 1.6), randf_range(-0.7, 0.7)), 1.5)
+		"patch":
+			_duck = true
+			if _mood_left <= 0.0:
+				_patched = true
+				body.bleeding = 0
+				body.mend(35.0)
+		"hold":
+			# Watches the spot, up and down behind whatever is in front.
+			_duck = fmod(_mood_left, 3.4) > 2.0
+	if _mood_left > 0.0:
+		return
+	if _mood in ["spray", "patch"]:
+		_mood = "hold"
+		_mood_left = randf_range(2.5, 6.0)
+	elif game.hunters() <= Tune.HUNTERS or _since_seen > 25.0:
+		if randf() < 0.45 and _way_round() != Vector3.INF:
+			_search(_way_round())
+		else:
+			_search()
+	else:
+		_mood_left = randf_range(3.0, 6.0)
+
+func _make_up_mind() -> void:
+	var far := global_position.distance_to(_last_seen)
+	if body.health() < 45.0 and not _patched:
+		_mood = "patch"
+		_mood_left = 4.5
+		_take_cover()
+	elif stats.mag >= 15 and _mag > 6 and far < _range * 1.3 and _since_seen < 3.0 and randf() < 0.4:
+		_mood = "spray"
+		_mood_left = randf_range(1.2, 2.4)
+	elif randf() < _bold():
+		_mood = "hold"
+		_mood_left = 0.4
+	else:
+		_mood = "hold"
+		_mood_left = randf_range(3.5, 9.0)
+		if randf() < 0.5:
+			_take_cover()
+
+## A spot well to one side of where they think you are.
+func _way_round() -> Vector3:
+	var to := _last_seen - global_position
+	to.y = 0
+	if to.length() < 9.0:
+		return Vector3.INF
+	var side := to.normalized().cross(Vector3.UP) * (1.0 if get_index() % 2 == 0 else -1.0)
+	var at := _last_seen - to.normalized() * 3.0 + side * minf(12.0, to.length() * 0.5)
+	return at if game.world.is_open(at) else Vector3.INF
+
+## Heads for something to hide behind, nearer to you than `within` if that is given. False if there is nothing.
+func _take_cover(within := INF) -> bool:
+	var threat := _last_seen + Vector3.UP * 1.6
 	var best := Vector3.INF
 	var score := 1e9
 	var spots: PackedVector3Array = game.world.cover_near(global_position)
 	for i in mini(26, spots.size()):
 		var c := spots[randi() % spots.size()]
 		var d := c.distance_to(global_position)
-		if d > 14.0 or d < 1.0 or c.distance_to(threat) < 6.0:
+		var gap := c.distance_to(threat)
+		if d > 14.0 or d < 1.0 or gap < 6.0 or gap > within:
 			continue
 		# Hidden when crouched, able to shoot when standing.
 		if _clear(threat, c + Vector3.UP * 0.8) or not _clear(threat, c + Vector3.UP * 1.6):
 			continue
-		var s := d + absf(c.distance_to(threat) - 16.0) * 0.4
+		var s := d + absf(gap - clampf(_range * 0.6, 8.0, 30.0)) * 0.4
 		if s < score:
 			score = s
 			best = c
 	if best != Vector3.INF:
 		_go(best)
-	else:
+		return true
+	if within == INF:
 		_go(global_position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)))
+	return false
 
 ## Walks the path. True once it is finished.
 func _follow(dt: float) -> bool:
@@ -609,12 +783,17 @@ func _follow(dt: float) -> bool:
 	velocity = way.normalized() * _speed * [1.0, 0.6, 0.35][body.lost("leg")] * (Body.ARMORS[body.armor].slow if body.armor != "" else 1.0)
 	return false
 
-func _shoot() -> void:
+## `wide` is for shots at a place rather than at a person.
+func _shoot(goal: Vector3, wide := 0.0) -> void:
 	if _cool > 0.0 or absf(angle_difference(rotation.y, _facing)) > 0.35:
 		return
+	# How far this is for the gun they carry: 1 is as far as it is any good.
+	var far := global_position.distance_to(goal) / _range
 	if _left <= 0:
 		_left = maxi(1, stats.burst + (randi_range(-1, 2) if stats.burst > 1 else 0))
-		_cool = randf_range(0.45, 1.1)
+		if far > 1.0:
+			_left = ceili(_left * 0.5)
+		_cool = randf_range(0.45, 1.1) * (1.0 + 0.5 * clampf(far - 0.5, 0.0, 2.0))
 		return
 	_left -= 1
 	_mag -= 1
@@ -625,11 +804,11 @@ func _shoot() -> void:
 	_kick = 1.0
 	_flash_time = 0.0 if Guns.quiet(gun.id, gun.mods) else 0.045
 	_flash.rotation.z = randf() * TAU
-	# They start wide, then settle, and moving targets are harder.
+	# They start wide, then settle, and moving targets are harder. Past what the gun is good for they mostly miss.
 	var p: Player = game.player
-	var spread: float = info.shake * Tune.SHAKE + stats.aim_spread + 2.8 * exp(-_settled * 1.3) + p.velocity.length() * 0.22 + _hurt * 1.5 + (1.2 if _speed > 0.0 else 0.0) + 1.5 * body.lost("arm")
+	var spread: float = info.shake * Tune.SHAKE + stats.aim_spread + 2.8 * exp(-_settled * 1.3 / (1.0 + 0.6 * far)) + p.velocity.length() * 0.22 + _hurt * 1.5 + (1.2 if _speed > 0.0 else 0.0) + 1.5 * body.lost("arm")
+	spread = spread * (0.85 + Tune.FAR_SHAKE * far + 0.9 * pow(maxf(0.0, far - 1.0), 1.2)) + wide
 	var from := eyes() + Vector3.DOWN * 0.12
-	var goal := p.chest() if _clear(from, p.chest()) else p.eye()
 	var along := (goal - from).normalized()
 	var x := along.cross(Vector3.UP).normalized()
 	var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * deg_to_rad(spread)
@@ -707,7 +886,7 @@ func _process(dt: float) -> void:
 	_raise = lerpf(_raise, 1.0 if state == FIGHT else (0.55 if state == SEARCH else 0.0), minf(1.0, dt * 6.0))
 	var goal := 0.0
 	if state == FIGHT:
-		var to: Vector3 = game.player.chest() - eyes()
+		var to := _last_seen + Vector3.UP * 1.1 - eyes()
 		goal = atan2(to.y, Vector2(to.x, to.z).length())
 	_pitch = lerpf(_pitch, goal, minf(1.0, dt * 8.0))
 	_pose()
